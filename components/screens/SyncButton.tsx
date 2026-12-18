@@ -1,8 +1,7 @@
 "use client";
 
 import { RefreshCw } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useEffect, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { LAST_SYNC_ATTEMPT_KEY, SHORTCUT_CONNECTED_KEY, shortcutUrl } from "@/lib/auto-sync";
 
 const subscribe = (onChange: () => void) => {
@@ -15,20 +14,12 @@ const subscribe = (onChange: () => void) => {
  * later than usual. Only shown once the Shortcut is connected on this device.
  */
 export function SyncButton() {
-  const router = useRouter();
   const connected = useSyncExternalStore(
     subscribe,
     () => window.localStorage.getItem(SHORTCUT_CONNECTED_KEY) === "1",
     () => false,
   );
 
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === "visible") router.refresh();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [router]);
 
   if (!connected) return null;
 

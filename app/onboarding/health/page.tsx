@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { OnboardingHealth } from "@/components/screens/OnboardingHealth";
 import { BackLink } from "@/components/ui/BackLink";
@@ -14,7 +15,10 @@ export default function OnboardingHealthPage() {
 }
 
 async function HealthStep() {
-  await requireViewer();
+  const viewer = await requireViewer();
+  // Reached directly: send the user to the first step that is still missing.
+  if (viewer.settings.goal === null) redirect("/onboarding/goal");
+  if (viewer.settings.folder_id === null) redirect("/onboarding/folder");
   return (
     <LargeTitlePage title="Apple Health" left={<BackLink href="/onboarding/days" />}>
       <StepLabel step={4} of={4} />

@@ -287,13 +287,12 @@ export function TodayTargets({ routineId, title, unit, defaultStepKg, exercises,
         className="fixed inset-x-0 bottom-[calc(49px+env(safe-area-inset-bottom))] z-30 border-t-[0.5px] border-separator bg-app px-4 pt-3 pb-3"
       >
         {error !== null ? (
-          <p role="alert" className="pb-2 text-[15px] leading-[20px] text-destructive">
+          <p role="alert" className="pb-2 text-[15px] leading-[20px] text-label">
             {error.message}
             {error.code === "hevy_disconnected" ? (
               <>
-                {" "}
-                <Link href="/connect" className="text-accent">
-                  Connect Hevy
+                <Link href="/connect" className="flex min-h-[44px] items-center text-accent">
+                  Sign in with Hevy
                 </Link>
               </>
             ) : null}

@@ -48,7 +48,7 @@ export function OnboardingHealth() {
         Optional. Without it, HIT works the same and you can tell it how you feel. This is not medical advice.
       </p>
       {error !== null ? (
-        <p role="alert" className="px-4 pt-4 text-[15px] text-destructive">
+        <p role="alert" className="px-4 pt-4 text-[15px] text-label">
           {error}
         </p>
       ) : null}

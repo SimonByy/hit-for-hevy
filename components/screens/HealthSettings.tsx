@@ -137,7 +137,7 @@ export function HealthSettings({ initial, appUrl }: Props) {
 
   const errorText =
     error !== null ? (
-      <p role="alert" className="px-8 pb-4 text-center text-[15px] leading-[20px] text-destructive">
+      <p role="alert" className="px-8 pb-4 text-center text-[15px] leading-[20px] text-label">
         {error}
       </p>
     ) : null;

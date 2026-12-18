@@ -259,7 +259,7 @@ export function SettingsForm({
         <p className="pb-4 text-center text-[15px] leading-[20px] text-secondary">
           This deletes your settings, plan and note backups from HIT. Targets already in your Hevy notes stay there.
         </p>
-        {disconnectError !== null ? <p className="pb-3 text-center text-[15px] text-destructive">{disconnectError}</p> : null}
+        {disconnectError !== null ? <p className="pb-3 text-center text-[15px] text-label">{disconnectError}</p> : null}
         <DestructiveButton onClick={onDisconnect} disabled={disconnecting}>
           Disconnect and delete
         </DestructiveButton>

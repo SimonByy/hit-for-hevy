@@ -173,7 +173,7 @@ export function FolderPicker({ mode, currentFolderId, currentFolderTitle }: Fold
       {loadError !== null && loadError.code === "hevy_disconnected" ? (
         <InsetGroup>
           <Row label={loadError.message} destructive />
-          <Row label="Connect Hevy again" href="/connect" chevron />
+          <Row label="Sign in with Hevy again" href="/connect" chevron />
         </InsetGroup>
       ) : null}
 

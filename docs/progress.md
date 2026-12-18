@@ -90,3 +90,14 @@ Status: fase 3 klaar. Wacht op akkoord voor fase 4.
 - Opdracht definitief via iCloud-link (D18) en zonder automatisering (D19).
 - Haiku-agents liepen tegen hun weeklimiet; deze ronde zelf afgewerkt. Vitest 291/291, Playwright 40/40, build groen, live.
 - Niet nagekeken in de browser: ingelogde schermen na deze ronde (sessie in de testbrowser verlopen); controle op Simons iPhone.
+
+## 2026-12-18: Fase 4 (afwerking, README, screenshots)
+
+- Screenshots in `docs/screenshots/` (390 × 844 @3x, licht en donker) met `scripts/screenshots.mjs`. Voor een trainingsdag: `HIT_DEV_NOW` pint de klok, alleen buiten productie.
+- Fouten: eigen `app/error.tsx` (Try again) en `app/not-found.tsx`. Foutteksten niet meer rood (rood alleen voor verwijderen).
+- Uitlegvenster: iOS-sheetkleuren, zodat groepen in donkere modus zichtbaar zijn; uitleg gebruikt ×, de Hevy-notitie blijft x volgens het formaat.
+- Onderste balk ondoorzichtig (geen glaseffect).
+- Review (aparte agent) verwerkt: oude "Connect Hevy"-teksten, tikdoel 44 px, Apple Health-stap stuurt door naar een ontbrekende stap, dubbele refresh weg.
+- Bewust niet overgenomen: het token in de `shortcuts://`-link (gaat alleen naar de Opdrachten-app, nooit naar een server of browsergeschiedenis; D19) en het automatisch starten van de Opdracht (expliciete wens van Simon).
+- Nog open: sheet zet de pagina erachter niet `inert` (schermlezer); backfill `onboarded_at` niet nodig (enige gebruiker is al klaar).
+- README in het Engels, lokale git-repo met eerste commit. Vitest 291/291, Playwright 40/40, build groen, live.

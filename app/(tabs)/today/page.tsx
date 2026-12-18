@@ -35,7 +35,7 @@ function TodayFailure({ title, error, top }: { title: string; error: unknown; to
       </InsetGroup>
       {disconnected ? (
         <div className="mx-4">
-          <PrimaryButton href="/connect">Connect Hevy</PrimaryButton>
+          <PrimaryButton href="/connect">Sign in with Hevy</PrimaryButton>
         </div>
       ) : null}
     </LargeTitlePage>

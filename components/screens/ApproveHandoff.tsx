@@ -40,10 +40,10 @@ export function ApproveHandoff({ hash }: { hash: string }) {
         Tap Continue to finish signing in.
       </p>
       <p className="pb-6 text-[13px] leading-[18px] text-secondary">
-        Only tap Continue if you just tapped Connect Hevy in the HIT app on this iPhone.
+        Only tap Continue if you just tapped Continue with Hevy in the HIT app on this iPhone.
       </p>
       {state === "error" ? (
-        <p role="alert" className="pb-4 text-[15px] text-destructive">
+        <p role="alert" className="pb-4 text-[15px] text-label">
           This sign-in has expired. Start again in the app.
         </p>
       ) : null}

@@ -59,7 +59,7 @@ export function SleepCard({ date, rating, healthTexts }: { date: string; rating:
           <span className="tnum text-[13px] leading-[18px] text-secondary">{healthTexts.join(" · ")}</span>
         ) : null}
         {error !== null ? (
-          <span role="alert" className="text-[13px] leading-[18px] text-destructive">
+          <span role="alert" className="text-[13px] leading-[18px] text-label">
             {error}
           </span>
         ) : null}
@@ -139,7 +139,7 @@ export function RoughNightCard({ trigger, stored, moveSummary, routineTitle }: R
         <ChoiceRow label="Skip workout" checked={selected === "skip"} onClick={() => setPending("skip")} />
         <ChoiceRow label="Train as planned" checked={selected === "train"} onClick={() => void choose("train")} />
         {error !== null ? (
-          <p role="alert" className="px-4 py-3 text-[15px] leading-[20px] text-destructive">
+          <p role="alert" className="px-4 py-3 text-[15px] leading-[20px] text-label">
             {error}
           </p>
         ) : null}
@@ -205,7 +205,7 @@ export function UndoChoice({ stored }: { stored: "move" | "skip" }) {
         </button>
       </div>
       {error !== null ? (
-        <p role="alert" className="px-4 pb-3 text-[15px] leading-[20px] text-destructive">
+        <p role="alert" className="px-4 pb-3 text-[15px] leading-[20px] text-label">
           {error}
         </p>
       ) : null}

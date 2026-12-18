@@ -94,7 +94,13 @@ export function isAsleepValue(value: unknown): boolean {
   return !(typeof value === "string" && NOT_ASLEEP.test(value));
 }
 
-/** Sleep minutes from segments: the union of the intervals. Null when there are none. */
+/**
+ * Segments that end this long before the last one still belong to the same night. Earlier ones are
+ * other nights: a Shortcut may send a week of sleep (for example "start date in the last 7 days").
+ */
+const SAME_NIGHT_MS = 18 * 60 * 60 * 1000;
+
+/** Sleep minutes of the last night in the segments: the union of its intervals. Null when there are none. */
 function segmentMinutes(segments: { start: string; end: string; value?: unknown }[]): number | null | "invalid" {
   segments = segments.filter((s) => isAsleepValue(s.value));
   if (segments.length === 0) return null;
@@ -104,7 +110,8 @@ function segmentMinutes(segments: { start: string; end: string; value?: unknown 
     return Number.isFinite(start) && Number.isFinite(end) && end > start;
   });
   if (usable.length === 0) return "invalid";
-  return mergeSleepSegments(usable);
+  const lastEnd = Math.max(...usable.map((s) => Date.parse(s.end)));
+  return mergeSleepSegments(usable.filter((s) => Date.parse(s.end) > lastEnd - SAME_NIGHT_MS));
 }
 
 /** Intermediate result before validation: raw numbers, date not yet checked. */

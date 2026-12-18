@@ -62,6 +62,19 @@ describe("parseHealthPayload: Shortcut shape", () => {
     expect(result).toMatchObject({ sleepMinutes: 300 });
   });
 
+  it("counts only the last night when the Shortcut sends a week of sleep", () => {
+    const week = [];
+    for (let night = 1; night <= 7; night++) {
+      const day = String(17 - night + 1).padStart(2, "0");
+      const prev = String(17 - night).padStart(2, "0");
+      week.push({ start: `2026-12-${prev}T23:00:00+01:00`, end: `2026-12-${day}T06:00:00+01:00` });
+    }
+    // Last night: 23:00 to 06:00 plus a short second part after waking briefly.
+    week.push({ start: "2026-12-17T06:20:00+01:00", end: "2026-12-17T07:00:00+01:00" });
+    const result = parseHealthPayload({ date: TODAY, source: "apple_shortcut", sleep_segments: week }, TZ, NOW);
+    expect(result).toMatchObject({ sleepMinutes: 7 * 60 + 40 });
+  });
+
   it("accepts sleep_segments as an array", () => {
     const result = parseHealthPayload(
       {

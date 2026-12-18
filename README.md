@@ -8,15 +8,19 @@ Live: **https://hit-for-hevy.vercel.app** (open it on your iPhone and add it to 
 
 > HIT for Hevy is an independent companion app. It is not made by, affiliated with or endorsed by Hevy.
 
-| Today | Why this target | Your week |
+| Today | After your workout | A later day |
 |---|---|---|
-| ![Today with the next target for every set](docs/screenshots/1-today-light.png) | ![Explanation of a target](docs/screenshots/4-why-dark.png) | ![Weekly plan](docs/screenshots/2-plan-light.png) |
+| ![Today with last night's rings and the next target for every set](docs/screenshots/1-today-light.png) | ![Sleep and resting heart rate rings, and the workout marked done](docs/screenshots/6-done-light.png) | ![Preview of the next workout with Rough night and Good night plans](docs/screenshots/7-plan-preview-dark.png) |
+
+| Why this target | Change a set yourself | Your week |
+|---|---|---|
+| ![Explanation of a target](docs/screenshots/4-why-dark.png) | ![Changing the weight and reps of one set](docs/screenshots/5-edit-set-light.png) | ![Weekly plan](docs/screenshots/2-plan-light.png) |
 
 ## What it does
 
 1. **Sign in with Hevy.** Your HIT account is your Hevy account. No new password.
 2. **Pick your goal, your routine folder and your training days.**
-3. **Open Today.** Every set of today's routine shows what you did last time and your target for today. Tap an exercise to see why.
+3. **Open Today.** Every set of today's routine shows what you did last time and your target for today. Tap the info button to see why. Tap a set to change its weight or reps yourself, for an injury or a day that calls for something else.
 4. **Tap Add to Hevy.** The targets go into the exercise notes of your routine, like this:
 
    ```
@@ -25,7 +29,9 @@ Live: **https://hit-for-hevy.vercel.app** (open it on your iPhone and add it to 
    ```
 
    Only HIT's own lines (marked with `| 🎯`) are replaced. Your own notes, such as "seat 4", always stay. **Undo** puts the routine back the same day.
-5. **Apple Health (optional).** An iPhone Shortcut sends last night's sleep, heart rate variability and resting heart rate. After a rough night, HIT offers **Match last time**, **Move workout** or **Skip**. You can also just tell it how you feel.
+5. **Apple Health (optional).** An iPhone Shortcut sends last night's sleep, heart rate variability and resting heart rate. Today shows them as three rings under **Last night**: sleep against 8 hours, HRV and resting heart rate against *your own* normal. After a rough night, HIT offers **Match last time**, **Move workout** or **Skip**. You can also just tell it how you feel.
+6. **Look ahead or back.** Swipe, or use the arrows around **Today**, to move a week back or ahead. Past days show what you logged. Later days show that workout's targets as two plans, **Rough night** (match last time) and **Good night** (one step further). They go into Hevy only on the day itself.
+7. **Done for today.** Once today's routine is logged in Hevy, Today marks it done and links to the targets for the next time.
 
 HIT never writes to Hevy, moves or skips anything on its own.
 

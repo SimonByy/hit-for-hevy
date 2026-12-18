@@ -101,3 +101,6 @@ Status: fase 3 klaar. Wacht op akkoord voor fase 4.
 - Bewust niet overgenomen: het token in de `shortcuts://`-link (gaat alleen naar de Opdrachten-app, nooit naar een server of browsergeschiedenis; D19) en het automatisch starten van de Opdracht (expliciete wens van Simon).
 - Nog open: sheet zet de pagina erachter niet `inert` (schermlezer); backfill `onboarded_at` niet nodig (enige gebruiker is al klaar).
 - README in het Engels, lokale git-repo met eerste commit. Vitest 291/291, Playwright 40/40, build groen, live.
+- Openbare repo: https://github.com/SimonByy/hit-for-hevy (commits op SimonByy, GitHub-noreply-adres).
+- **Fase 4 goedgekeurd door Simon op 2026-12-18.**
+- Rest: controle op Simons iPhone (tab bar, sync-knop, onboarding), test met een tweede Hevy-account, inzending Hevy Labs vóór 16 januari 2027.

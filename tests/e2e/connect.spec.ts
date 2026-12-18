@@ -51,3 +51,37 @@ test.describe("welcome", () => {
     expect(width).toBeLessThanOrEqual(390);
   });
 });
+
+test.describe("login approved in Safari, app reopened on the welcome screen", () => {
+  test("claims the session from the welcome screen and continues", async ({ page }) => {
+    const secret = "s".repeat(43);
+    let claimed: unknown = null;
+    await page.route("**/api/auth/handoff", async (route) => {
+      claimed = route.request().postDataJSON();
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) });
+    });
+    await page.goto("/welcome");
+    await page.evaluate((s) => {
+      window.localStorage.setItem("hit_handoff", JSON.stringify({ secret: s, createdAt: Date.now() }));
+    }, secret);
+    // A cold start of the app: the page loads fresh with the pending login in storage.
+    await page.reload();
+    await expect.poll(() => claimed).toEqual({ secret });
+    await expect.poll(() => page.evaluate(() => window.localStorage.getItem("hit_handoff"))).toBeNull();
+  });
+
+  test("ignores and clears a login older than ten minutes", async ({ page }) => {
+    let calls = 0;
+    await page.route("**/api/auth/handoff", async (route) => {
+      calls += 1;
+      await route.fulfill({ status: 404, contentType: "application/json", body: "{}" });
+    });
+    await page.goto("/welcome");
+    await page.evaluate(() => {
+      window.localStorage.setItem("hit_handoff", JSON.stringify({ secret: "x".repeat(43), createdAt: Date.now() - 11 * 60 * 1000 }));
+    });
+    await page.reload();
+    await expect.poll(() => page.evaluate(() => window.localStorage.getItem("hit_handoff"))).toBeNull();
+    expect(calls).toBe(0);
+  });
+});

@@ -28,6 +28,8 @@ export function OnboardingHealth() {
       setBusy(false);
       return;
     }
+    // Next keeps this page's state when you navigate away and come back (Activity): reset it.
+    setBusy(false);
     router.push(next);
   }
 

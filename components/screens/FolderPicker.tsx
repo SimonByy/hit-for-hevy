@@ -114,11 +114,14 @@ export function FolderPicker({ mode, currentFolderId, currentFolderTitle }: Fold
         setSaving(false);
         return;
       }
+      // Next keeps this page's state when you navigate away and come back (Activity): reset it.
+      setSaving(false);
       router.push("/onboarding/days");
       return;
     }
 
     if (!changingFolder) {
+      setSaving(false);
       router.push("/plan");
       return;
     }
@@ -148,6 +151,7 @@ export function FolderPicker({ mode, currentFolderId, currentFolderTitle }: Fold
       }
     }
 
+    setSaving(false);
     router.push("/plan");
     router.refresh();
   }

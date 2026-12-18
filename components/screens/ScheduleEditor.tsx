@@ -98,6 +98,8 @@ export function ScheduleEditor({ mode, folderId }: ScheduleEditorProps) {
       setContinuing(false);
       return;
     }
+    // Next keeps this page's state when you navigate away and come back (Activity): reset it.
+    setContinuing(false);
     router.push("/onboarding/health");
   }
 

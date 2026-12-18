@@ -41,6 +41,8 @@ export function GoalForm({ initialGoal }: { initialGoal: Goal | null }) {
       setSaving(false);
       return;
     }
+    // Next keeps this page's state when you navigate away and come back (Activity): reset it.
+    setSaving(false);
     router.push("/onboarding/folder");
   }
 

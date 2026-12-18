@@ -156,12 +156,10 @@ async function mapWithLimit<T, R>(items: readonly T[], limit: number, fn: (item:
   return results;
 }
 
-async function targetsForExercise(
-  userId: string,
-  ex: HevyExercise,
-  settings: TargetSettings,
-  options: TargetOptions,
-): Promise<ExerciseTargets> {
+/** What Hevy knows about one exercise: its template type and its history. */
+type ExerciseInputs = { type: string; entries: HevyHistoryEntry[] };
+
+async function exerciseInputs(userId: string, ex: HevyExercise): Promise<ExerciseInputs> {
   const templateId = ex.exercise_template_id;
   const type = await templateType(userId, templateId);
 
@@ -174,6 +172,25 @@ async function targetsForExercise(
     );
     entries = history.exercise_history ?? [];
   }
+  return { type, entries };
+}
+
+async function targetsForExercise(
+  userId: string,
+  ex: HevyExercise,
+  settings: TargetSettings,
+  options: TargetOptions,
+): Promise<ExerciseTargets> {
+  return targetsFromInputs(ex, await exerciseInputs(userId, ex), settings, options);
+}
+
+function targetsFromInputs(
+  ex: HevyExercise,
+  { type, entries }: ExerciseInputs,
+  settings: TargetSettings,
+  options: TargetOptions,
+): ExerciseTargets {
+  const templateId = ex.exercise_template_id;
   const historyHasWeight = entries.some((entry) => entry.weight_kg !== null);
   const kind = kindFromTemplateType(type, historyHasWeight);
 
@@ -232,4 +249,26 @@ export async function loadRoutineTargets(
   const settings = await loadTargetSettings(userId);
   const exercises = await computeRoutineTargets(userId, routine, settings, options);
   return { routine, exercises };
+}
+
+/**
+ * Targets of one routine for several choices at once (the preview of a later day: Rough night and
+ * Good night). Hevy is asked once per exercise; only the rules run per choice.
+ */
+export async function loadRoutinePreview<C extends RoughChoice>(
+  userId: string,
+  routineId: string,
+  options: Omit<TargetOptions, "choice">,
+  choices: readonly C[],
+): Promise<{ routine: HevyRoutine; byChoice: Record<C, ExerciseTargets[]> }> {
+  const routine = await fetchRoutine(userId, routineId);
+  const settings = await loadTargetSettings(userId);
+  const inputs = await mapWithLimit(routine.exercises, LOOKUP_CONCURRENCY, (ex) => exerciseInputs(userId, ex));
+  const byChoice = {} as Record<C, ExerciseTargets[]>;
+  for (const choice of choices) {
+    byChoice[choice] = routine.exercises.map((ex, i) =>
+      targetsFromInputs(ex, inputs[i] as ExerciseInputs, settings, { ...options, choice }),
+    );
+  }
+  return { routine, byChoice };
 }

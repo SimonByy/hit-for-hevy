@@ -1,10 +1,20 @@
 import { z } from "zod";
 import { assertSameOrigin, jsonError, readJson, requireUser } from "@/lib/api";
 import { loadTodayContext, targetOptionsOf } from "@/lib/today-server";
+import { EDIT_LIMITS, SetEditError } from "@/lib/edits";
 import { applyTargets, writeErrorResponse } from "@/lib/write-server";
+
+const setEdit = z.object({
+  exercise: z.number().int().min(0).max(200),
+  set: z.number().int().min(0).max(200),
+  weightKg: z.number().finite().min(0).max(EDIT_LIMITS.maxWeightKg).nullable(),
+  reps: z.number().int().min(1).max(EDIT_LIMITS.maxReps),
+});
 
 const applyBody = z.object({
   routineId: z.string().min(1).max(200),
+  /** Targets the user changed by hand on Today. Optional; empty means the computed targets. */
+  edits: z.array(setEdit).max(EDIT_LIMITS.maxEdits).default([]),
 });
 
 export async function POST(request: Request) {
@@ -18,7 +28,7 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return jsonError(400, "invalid_body", "Check the routine and try again.");
   }
-  const { routineId } = parsed.data;
+  const { routineId, edits } = parsed.data;
 
   try {
     // The effective routine of today (after moves and skips) and the same options Today uses.
@@ -27,9 +37,12 @@ export async function POST(request: Request) {
       return jsonError(400, "not_today", "That routine isn't scheduled for today.");
     }
 
-    const result = await applyTargets(userId, routineId, targetOptionsOf(ctx));
+    const result = await applyTargets(userId, routineId, targetOptionsOf(ctx), edits);
     return Response.json(result);
   } catch (error) {
+    if (error instanceof SetEditError) {
+      return jsonError(400, "invalid_edit", "Your routine changed in Hevy. Reload Today and try again.");
+    }
     return writeErrorResponse(error);
   }
 }

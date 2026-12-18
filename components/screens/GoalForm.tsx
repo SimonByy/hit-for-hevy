@@ -61,7 +61,7 @@ export function GoalForm({ initialGoal }: { initialGoal: Goal | null }) {
 
       {error ? (
         <InsetGroup>
-          <Row label={error} destructive />
+          <Row label={error} />
         </InsetGroup>
       ) : null}
 

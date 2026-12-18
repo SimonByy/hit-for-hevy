@@ -25,8 +25,8 @@ const TRIGGER_TEXT = {
 
 type Trigger = keyof typeof TRIGGER_TEXT;
 
-/** "How do you feel?": the manual rating of today's date, plus the Apple Health values that exist for it. */
-export function SleepCard({ date, rating, healthTexts }: { date: string; rating: Rating | null; healthTexts: string[] }) {
+/** "How do you feel?": the manual rating of today's date. The Apple Health values show as rings above it. */
+export function SleepCard({ date, rating }: { date: string; rating: Rating | null }) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,9 +55,6 @@ export function SleepCard({ date, rating, healthTexts }: { date: string; rating:
             if (!saving) void save(next === rating ? null : next);
           }}
         />
-        {healthTexts.length > 0 ? (
-          <span className="tnum text-[13px] leading-[18px] text-secondary">{healthTexts.join(" · ")}</span>
-        ) : null}
         {error !== null ? (
           <span role="alert" className="text-[13px] leading-[18px] text-label">
             {error}

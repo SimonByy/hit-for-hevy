@@ -27,7 +27,7 @@ const ROUGH_SLEEP_MINUTES = 300;
 export const BASELINE_DAYS = 28;
 /** Nights are only judged this far back (today included). */
 export const JUDGED_NIGHTS = 60;
-const MIN_BASELINE_VALUES = 14;
+export const MIN_BASELINE_VALUES = 14;
 
 /** Calendar date n days from an ISO date (YYYY-MM-DD), UTC math. */
 function shiftDate(date: string, n: number): string {
@@ -56,7 +56,7 @@ export function pickNightSample(date: string, history: NightSample[]): NightSamp
 }
 
 /** Values of one metric for one source over the 28 days before `date` (date itself excluded). */
-function baselineValues(
+export function baselineValues(
   history: NightSample[],
   source: string,
   date: string,

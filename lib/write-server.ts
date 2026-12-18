@@ -2,6 +2,7 @@ import "server-only";
 import { getDb } from "@/lib/db";
 import { mapHevyError, jsonError } from "@/lib/api";
 import { hevyFetch } from "@/lib/hevy/client";
+import { applySetEdits, type SetEdit } from "@/lib/edits";
 import { mergePinnedNotes, TARGET_MARK } from "@/lib/notes";
 import {
   buildPutBody,
@@ -97,10 +98,12 @@ export async function applyTargets(
   userId: string,
   routineId: string,
   options: TargetOptions = {},
+  edits: readonly SetEdit[] = [],
 ): Promise<ApplyResult> {
   const before = await fetchRoutine(userId, routineId);
   const settings: TargetSettings = await loadTargetSettings(userId);
-  const computed = await computeRoutineTargets(userId, before, settings, options);
+  // The user's own changes on Today replace those targets before the notes are built.
+  const computed = applySetEdits(await computeRoutineTargets(userId, before, settings, options), edits, settings.unit);
 
   const notesBefore = notesOf(before);
   const notesAfter = computed.map((ex, i) => mergePinnedNotes(notesBefore[i] ?? [], ex.note));

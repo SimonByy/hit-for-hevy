@@ -19,6 +19,9 @@
   --switch-on: #34c759;
   --success: #34c759;
   --tab-bar: #f9f9f9;
+  --ring-sleep: #30b0c7;
+  --ring-hrv: #34c759;
+  --ring-rhr: #ff9500;
 }
 
 :root[data-theme="dark"] {
@@ -38,6 +41,9 @@
   --switch-on: #30d158;
   --success: #30d158;
   --tab-bar: #161616;
+  --ring-sleep: #40c8e0;
+  --ring-hrv: #30d158;
+  --ring-rhr: #ff9f0a;
 }
 
 @media (prefers-color-scheme: dark) {

@@ -1,6 +1,7 @@
 import { CircleCheck } from "lucide-react";
 import { Suspense, type ReactNode } from "react";
 import { AutoSync } from "@/components/screens/AutoSync";
+import { DayNav, DayRings } from "@/components/screens/DayParts";
 import { RoughNightCard, SleepCard, UndoChoice } from "@/components/screens/TodayChoices";
 import { TodayTargets } from "@/components/screens/TodayTargets";
 import { InsetGroup } from "@/components/ui/InsetGroup";
@@ -10,8 +11,8 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Row } from "@/components/ui/Row";
 import { Spinner } from "@/components/ui/Spinner";
 import { HevyDisconnectedError } from "@/lib/hevy/errors";
-import { healthTexts } from "@/lib/health";
 import { weekdayName } from "@/lib/dates";
+import { nextDateOfRoutine } from "@/lib/days";
 import { isoWeekdayOf } from "@/lib/schedule";
 import { loadRoutineTargets } from "@/lib/targets-server";
 import { isRestChoice } from "@/lib/today";
@@ -21,28 +22,27 @@ import { requireOnboardedViewer } from "@/lib/viewer-server";
 
 /**
  * Shown when the targets cannot be loaded: a Hevy problem, or a Hevy connection that has ended.
- * `top` (sleep and rough-night cards) still shows above the message.
+ * `top` (rings, sleep and rough-night cards) still shows above the message.
  */
 function TodayFailure({
   title,
   error,
   top,
+  center,
   healthConnected = false,
 }: {
   title: string;
   error: unknown;
   top?: ReactNode;
+  center?: ReactNode;
   healthConnected?: boolean;
 }) {
   const disconnected = error instanceof HevyDisconnectedError;
   return (
-    <LargeTitlePage title={title} right={<SyncButton connected={healthConnected} />}>
+    <LargeTitlePage title={title} center={center} right={<SyncButton connected={healthConnected} />}>
       {top}
       <InsetGroup>
-        <Row
-          label={disconnected ? "Your Hevy connection has ended. Connect again." : "Could not load the targets. Try again."}
-          destructive
-        />
+        <Row label={disconnected ? "Your Hevy connection has ended. Connect again." : "Could not load the targets. Try again."} />
       </InsetGroup>
       {disconnected ? (
         <div className="mx-4">
@@ -80,8 +80,12 @@ async function TodayScreen() {
   } catch (error) {
     return <TodayFailure title="Today" error={error} />;
   }
+  const center = <DayNav ctx={ctx} date={ctx.today} />;
 
   if (ctx.training && ctx.plan.routineId !== null && ctx.plan.title !== null) {
+    if (ctx.logged) {
+      return <TodayDone ctx={ctx} routineId={ctx.plan.routineId} title={ctx.plan.title} center={center} />;
+    }
     return (
       <TodayRoutine
         userId={viewer.userId}
@@ -90,6 +94,7 @@ async function TodayScreen() {
         fallbackTitle={ctx.plan.title}
         unit={viewer.settings.unit}
         defaultStepKg={viewer.settings.weight_step_kg}
+        center={center}
       />
     );
   }
@@ -97,8 +102,8 @@ async function TodayScreen() {
   const next = ctx.nextTraining;
   const moved = isRestChoice(ctx.stored) ? (ctx.stored as "move" | "skip") : null;
   return (
-    <LargeTitlePage title="Rest day" right={<SyncButton connected={ctx.healthConnected} />}>
-      {sleepCard(ctx)}
+    <LargeTitlePage title="Rest day" center={center} right={<SyncButton connected={ctx.healthConnected} />}>
+      {lastNight(ctx)}
       <InsetGroup>
         <Row
           label="Next training"
@@ -110,6 +115,45 @@ async function TodayScreen() {
   );
 }
 
+/** The "Last night" rings, plus "How do you feel?" while it can still change today's plan. */
+function lastNight(ctx: TodayContext, withRating = true) {
+  return (
+    <>
+      <AutoSync hasTodayData={ctx.health !== null && ctx.health.sleepMinutes !== null} connected={ctx.healthConnected} />
+      <DayRings ctx={ctx} date={ctx.today} />
+      {withRating ? <SleepCard date={ctx.today} rating={ctx.rating} /> : null}
+    </>
+  );
+}
+
+/** Today's routine is already in Hevy: the day is done, and the next time of it can be previewed. */
+function TodayDone({ ctx, routineId, title, center }: { ctx: TodayContext; routineId: string; title: string; center: ReactNode }) {
+  const nextDate = nextDateOfRoutine(ctx.today, routineId, ctx.weekly, ctx.overrides);
+  const next = ctx.nextTraining;
+  return (
+    <LargeTitlePage title={title} center={center} right={<SyncButton connected={ctx.healthConnected} />}>
+      {lastNight(ctx, false)}
+      <InsetGroup>
+        <Row
+          label={
+            <span className="flex items-center gap-3">
+              <CircleCheck size={22} strokeWidth={2} className="shrink-0 text-success" aria-hidden="true" />
+              {title} done
+            </span>
+          }
+          value="In Hevy"
+        />
+        {nextDate !== null ? <Row label={`Next ${title} targets`} href={`/today/${nextDate}/targets`} chevron /> : null}
+      </InsetGroup>
+      {next ? (
+        <InsetGroup>
+          <Row label="Next training" value={`${weekdayName(isoWeekdayOf(next.date))}: ${next.title}`} />
+        </InsetGroup>
+      ) : null}
+    </LargeTitlePage>
+  );
+}
+
 type TodayRoutineProps = {
   userId: string;
   ctx: TodayContext;
@@ -117,45 +161,13 @@ type TodayRoutineProps = {
   fallbackTitle: string;
   unit: "kg" | "lb";
   defaultStepKg: number;
+  center: ReactNode;
 };
 
-/** The "Last night" card: manual rating plus the Apple Health line. Shown on training and rest days. */
-function sleepCard(ctx: TodayContext) {
-  return (
-    <>
-      <AutoSync hasTodayData={ctx.health !== null && ctx.health.sleepMinutes !== null} connected={ctx.healthConnected} />
-      <SleepCard
-        date={ctx.today}
-        rating={ctx.rating}
-        healthTexts={ctx.health ? healthTexts({ sleep_minutes: ctx.health.sleepMinutes, hrv_ms: ctx.health.hrvMs, resting_hr: ctx.health.restingHr }) : []}
-      />
-    </>
-  );
-}
-
-/** Shown once today's routine is logged in Hevy: the targets below are then for the next time. */
-function DoneCard({ title, next }: { title: string; next: TodayContext["nextTraining"] }) {
-  return (
-    <InsetGroup footer={`The targets below are for your next ${title}.`}>
-      <Row
-        label={
-          <span className="flex items-center gap-3">
-            <CircleCheck size={22} strokeWidth={2} className="shrink-0 text-success" aria-hidden="true" />
-            Done for today
-          </span>
-        }
-        value="Logged in Hevy"
-      />
-      {next ? <Row label="Next training" value={`${weekdayName(isoWeekdayOf(next.date))}: ${next.title}`} /> : null}
-    </InsetGroup>
-  );
-}
-
-async function TodayRoutine({ userId, ctx, routineId, fallbackTitle, unit, defaultStepKg }: TodayRoutineProps) {
+async function TodayRoutine({ userId, ctx, routineId, fallbackTitle, unit, defaultStepKg, center }: TodayRoutineProps) {
   const top = (
     <>
-      {ctx.logged ? <DoneCard title={fallbackTitle} next={ctx.nextTraining} /> : null}
-      {sleepCard(ctx)}
+      {lastNight(ctx)}
       {ctx.panel && ctx.rough.trigger !== null ? (
         <RoughNightCard
           trigger={ctx.rough.trigger}
@@ -173,7 +185,7 @@ async function TodayRoutine({ userId, ctx, routineId, fallbackTitle, unit, defau
     const backup = await lastBackupToday(userId, routineId);
     loaded = { ...targets, initialBackupId: backup?.id ?? null };
   } catch (error) {
-    return <TodayFailure title={fallbackTitle} error={error} top={top} healthConnected={ctx.healthConnected} />;
+    return <TodayFailure title={fallbackTitle} error={error} top={top} center={center} healthConnected={ctx.healthConnected} />;
   }
 
   return (
@@ -185,6 +197,7 @@ async function TodayRoutine({ userId, ctx, routineId, fallbackTitle, unit, defau
       exercises={loaded.exercises}
       initialBackupId={loaded.initialBackupId}
       top={top}
+      center={center}
       healthConnected={ctx.healthConnected}
     />
   );

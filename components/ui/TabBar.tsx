@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Suspense } from "react";
 import { CalendarDays, Dumbbell, Settings as SettingsIcon, type LucideIcon } from "lucide-react";
 
 const TABS: readonly { href: string; label: string; icon: LucideIcon }[] = [
@@ -10,9 +11,23 @@ const TABS: readonly { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/settings", label: "Settings", icon: SettingsIcon },
 ];
 
-/** Fixed bottom tab bar for the three main screens. */
+/**
+ * Fixed bottom tab bar for the three main screens. The address is runtime data on pages with a date
+ * in it, so the bar first renders without a selected tab and fills that in as it streams.
+ */
 export function TabBar() {
-  const pathname = usePathname();
+  return (
+    <Suspense fallback={<TabBarView pathname={null} />}>
+      <TabBarWithPath />
+    </Suspense>
+  );
+}
+
+function TabBarWithPath() {
+  return <TabBarView pathname={usePathname()} />;
+}
+
+function TabBarView({ pathname }: { pathname: string | null }) {
   return (
     <nav
       aria-label="Main"
@@ -20,7 +35,7 @@ export function TabBar() {
     >
       <ul className="flex h-[49px]">
         {TABS.map(({ href, label, icon: Icon }) => {
-          const active = pathname === href || pathname.startsWith(`${href}/`);
+          const active = pathname !== null && (pathname === href || pathname.startsWith(`${href}/`));
           return (
             <li key={href} className="flex flex-1">
               <Link

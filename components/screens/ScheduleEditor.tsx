@@ -104,7 +104,7 @@ export function ScheduleEditor({ mode, folderId }: ScheduleEditorProps) {
   if (loadError !== null) {
     return (
       <InsetGroup>
-        <Row label={loadError} destructive />
+        <Row label={loadError} />
         <Row label="Try again" onClick={retry} />
       </InsetGroup>
     );
@@ -155,7 +155,7 @@ export function ScheduleEditor({ mode, folderId }: ScheduleEditorProps) {
 
       {saveError !== null ? (
         <InsetGroup>
-          <Row label={saveError} destructive />
+          <Row label={saveError} />
         </InsetGroup>
       ) : null}
 

@@ -172,14 +172,14 @@ export function FolderPicker({ mode, currentFolderId, currentFolderTitle }: Fold
 
       {loadError !== null && loadError.code === "hevy_disconnected" ? (
         <InsetGroup>
-          <Row label={loadError.message} destructive />
+          <Row label={loadError.message} />
           <Row label="Sign in with Hevy again" href="/connect" chevron />
         </InsetGroup>
       ) : null}
 
       {loadError !== null && loadError.code !== "hevy_disconnected" ? (
         <InsetGroup>
-          <Row label={loadError.message} destructive />
+          <Row label={loadError.message} />
           <Row label="Try again" onClick={retry} />
         </InsetGroup>
       ) : null}
@@ -213,7 +213,7 @@ export function FolderPicker({ mode, currentFolderId, currentFolderTitle }: Fold
 
       {saveError !== null ? (
         <InsetGroup>
-          <Row label={saveError} destructive />
+          <Row label={saveError} />
         </InsetGroup>
       ) : null}
 

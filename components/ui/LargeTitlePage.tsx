@@ -6,6 +6,8 @@ type LargeTitlePageProps = {
   title: string;
   left?: ReactNode;
   right?: ReactNode;
+  /** Shown in the middle of the bar at all times, instead of the small title (the day switcher). */
+  center?: ReactNode;
   children?: ReactNode;
 };
 
@@ -13,7 +15,7 @@ type LargeTitlePageProps = {
  * iOS navigation bar with a large title. The large title scrolls away; once it is out of view a
  * 44px bar shows the same title at 17px, centered, with a hairline and an opaque background.
  */
-export function LargeTitlePage({ title, left, right, children }: LargeTitlePageProps) {
+export function LargeTitlePage({ title, left, right, center, children }: LargeTitlePageProps) {
   const barRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [collapsed, setCollapsed] = useState(false);
@@ -41,12 +43,16 @@ export function LargeTitlePage({ title, left, right, children }: LargeTitlePageP
       >
         <div className="relative grid h-[44px] grid-cols-[1fr_auto_1fr] items-center px-4">
           <div className="min-w-0 justify-self-start">{left}</div>
-          <div
-            aria-hidden="true"
-            className={`col-start-2 max-w-[60vw] truncate text-center text-[17px] font-semibold nav-collapse ${collapsed ? "opacity-100" : "opacity-0"}`}
-          >
-            {title}
-          </div>
+          {center !== undefined ? (
+            <div className="col-start-2">{center}</div>
+          ) : (
+            <div
+              aria-hidden="true"
+              className={`col-start-2 max-w-[60vw] truncate text-center text-[17px] font-semibold nav-collapse ${collapsed ? "opacity-100" : "opacity-0"}`}
+            >
+              {title}
+            </div>
+          )}
           <div className="min-w-0 justify-self-end">{right}</div>
           <div
             aria-hidden="true"

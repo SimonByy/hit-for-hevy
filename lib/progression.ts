@@ -27,6 +27,7 @@ export type SetTarget = {
   target: { weightKg: number | null; reps: number } | null; // null = no target, nothing written for this set
   reason: Reason;
   detail?: { average?: number; lastReps?: number; range?: { min: number; max: number } }; // for the explanation sheet
+  edited?: boolean; // the user changed this target by hand before Add to Hevy
 };
 
 type Target = NonNullable<SetTarget["target"]>;

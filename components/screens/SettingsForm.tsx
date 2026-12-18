@@ -226,7 +226,7 @@ export function SettingsForm({
 
       {saveError !== null ? (
         <InsetGroup>
-          <Row label={saveError} destructive />
+          <Row label={saveError} />
         </InsetGroup>
       ) : null}
 

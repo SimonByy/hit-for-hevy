@@ -12,6 +12,7 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Row } from "@/components/ui/Row";
 import { Stepper } from "@/components/ui/Stepper";
 import { apiRequest } from "@/lib/client-api";
+import { EDIT_LIMITS } from "@/lib/edits";
 import { formatWeight } from "@/lib/notes";
 import type { SetTarget } from "@/lib/progression";
 import type { ExerciseTargets } from "@/lib/targets-server";
@@ -35,6 +36,8 @@ type TodayTargetsProps = {
   initialBackupId: string | null;
   /** Rendered above the exercises: the sleep rating and the rough-night card. */
   top?: ReactNode;
+  /** The day switcher for the middle of the navigation bar. */
+  center?: ReactNode;
   /** Apple Health is connected (server state), so the sync button shows. */
   healthConnected?: boolean;
 };
@@ -44,23 +47,52 @@ function formatValue(weightKg: number | null, reps: number, unit: WeightUnit): s
   return weightKg === null ? `${reps} reps` : `${formatWeight(weightKg, unit)} × ${reps}`;
 }
 
-function TargetRow({ target, unit }: { target: SetTarget; unit: WeightUnit }) {
-  return (
-    <div className="flex min-h-[44px] items-center gap-3 px-4 py-[11px]">
+type SetValue = { weightKg: number | null; reps: number };
+
+/**
+ * One set: its last result and its target. With onEdit the row is a button that opens the editor;
+ * `own` is the user's own number, shown instead of the computed target.
+ */
+export function TargetRow({
+  target,
+  unit,
+  own,
+  onEdit,
+}: {
+  target: SetTarget;
+  unit: WeightUnit;
+  own?: SetValue;
+  onEdit?: () => void;
+}) {
+  const shown = own ?? target.target;
+  const content = (
+    <>
       <div className="min-w-0 flex-1">
         <div className="text-[17px] text-label">{target.label}</div>
         <div className="tnum text-[13px] leading-[16px] text-secondary">
           {target.basis ? `Last ${formatValue(target.basis.weightKg, target.basis.reps, unit)}` : "Last –"}
+          {own ? " · your change" : ""}
         </div>
       </div>
-      {target.target ? (
-        <div className="tnum text-[17px] font-semibold text-label">
-          {formatValue(target.target.weightKg, target.target.reps, unit)}
-        </div>
+      {shown ? (
+        <div className="tnum text-[17px] font-semibold text-label">{formatValue(shown.weightKg, shown.reps, unit)}</div>
       ) : (
         <div className="text-[17px] text-secondary">–</div>
       )}
-    </div>
+    </>
+  );
+  if (onEdit === undefined) {
+    return <div className="flex min-h-[44px] items-center gap-3 px-4 py-[11px]">{content}</div>;
+  }
+  return (
+    <button
+      type="button"
+      onClick={onEdit}
+      aria-label={`${target.label}: change target`}
+      className="flex min-h-[44px] w-full items-center gap-3 px-4 py-[11px] text-left active:bg-fill"
+    >
+      {content}
+    </button>
   );
 }
 
@@ -73,6 +105,7 @@ export function TodayTargets({
   exercises,
   initialBackupId,
   top,
+  center,
   healthConnected = false,
 }: TodayTargetsProps) {
   const router = useRouter();
@@ -80,6 +113,9 @@ export function TodayTargets({
   const [backupId, setBackupId] = useState<string | null>(initialBackupId);
   const [error, setError] = useState<ErrorState | null>(null);
   const [openIndex, setOpenIndex] = useState<number | null>(null);
+  // The user's own numbers per set ("exercise:set"), used instead of the computed targets on Add to Hevy.
+  const [own, setOwn] = useState<Record<string, SetValue>>({});
+  const [editing, setEditing] = useState<{ exercise: number; set: number } | null>(null);
   const [steps, setSteps] = useState<Record<string, number>>(() =>
     Object.fromEntries(exercises.map((exercise) => [exercise.templateId, exercise.stepKg])),
   );
@@ -116,6 +152,22 @@ export function TodayTargets({
   const bounds = weightStepBounds(unit);
   const hasTargets = exercises.some((exercise) => exercise.targets.some((target) => target.target !== null));
   const open = openIndex === null ? null : (exercises[openIndex] ?? null);
+  const editedExercise = editing === null ? null : (exercises[editing.exercise] ?? null);
+  const editedSet = editing === null || editedExercise === null ? null : (editedExercise.targets[editing.set] ?? null);
+  const editedKey = editing === null ? "" : `${editing.exercise}:${editing.set}`;
+  const editedValue: SetValue | null =
+    editedSet === null ? null : (own[editedKey] ?? editedSet.target ?? { weightKg: editedExercise?.kind === "weight" ? (editedSet.basis?.weightKg ?? 0) : null, reps: editedSet.basis?.reps ?? 8 });
+
+  function setOwnValue(key: string, value: SetValue | null) {
+    setOwn((previous) => {
+      const next = { ...previous };
+      if (value === null) delete next[key];
+      else next[key] = value;
+      return next;
+    });
+    // A changed plan can be added again.
+    setPhase((current) => (current === "saving" || current === "undoing" ? current : "idle"));
+  }
 
   function stepFor(exercise: ExerciseTargets): number {
     return steps[exercise.templateId] ?? exercise.stepKg;
@@ -177,7 +229,13 @@ export function TodayTargets({
     setError(null);
     const result = await apiRequest<ApplyResponse>("/api/targets/apply", {
       method: "POST",
-      body: { routineId },
+      body: {
+        routineId,
+        edits: Object.entries(own).map(([key, value]) => {
+          const [exercise, set] = key.split(":").map(Number);
+          return { exercise, set, weightKg: value.weightKg, reps: value.reps };
+        }),
+      },
     });
     if (!result.ok) {
       setError({ code: result.code, message: result.message });
@@ -262,7 +320,7 @@ export function TodayTargets({
   }
 
   return (
-    <LargeTitlePage title={title} right={<SyncButton connected={healthConnected} />}>
+    <LargeTitlePage title={title} center={center} right={<SyncButton connected={healthConnected} />}>
       {top}
       {exercises.map((exercise, i) => (
         <InsetGroup key={`${i}-${exercise.templateId}`}>
@@ -280,7 +338,15 @@ export function TodayTargets({
               No targets for timed or distance exercises
             </div>
           ) : (
-            exercise.targets.map((target, j) => <TargetRow key={j} target={target} unit={unit} />)
+            exercise.targets.map((target, j) => (
+              <TargetRow
+                key={j}
+                target={target}
+                unit={unit}
+                own={own[`${i}:${j}`]}
+                onEdit={() => setEditing({ exercise: i, set: j })}
+              />
+            ))
           )}
         </InsetGroup>
       ))}
@@ -311,6 +377,61 @@ export function TodayTargets({
         ) : null}
         {bar}
       </div>
+
+      <BottomSheet
+        open={editing !== null && editedSet !== null}
+        onClose={() => setEditing(null)}
+        title={editedExercise && editedSet ? `${editedExercise.title}, ${editedSet.label}` : ""}
+      >
+        {editedExercise !== null && editedSet !== null && editedValue !== null ? (
+          <>
+            <p className="px-4 pb-4 text-[15px] leading-[20px] text-secondary">
+              {editedSet.basis ? `Last time ${formatValue(editedSet.basis.weightKg, editedSet.basis.reps, unit)}. ` : ""}
+              Change it if today calls for something else. It goes into Hevy when you tap Add to Hevy.
+            </p>
+            <InsetGroup>
+              {editedExercise.kind === "weight" && editedValue.weightKg !== null ? (
+                <Row
+                  label="Weight"
+                  trailing={
+                    <Stepper
+                      label="weight"
+                      inputLabel="Weight"
+                      value={weightStepDisplay(editedValue.weightKg, unit)}
+                      min={0}
+                      max={weightStepDisplay(EDIT_LIMITS.maxWeightKg, unit)}
+                      step={weightStepDisplay(stepFor(editedExercise), unit)}
+                      decimals={2}
+                      suffix={unit}
+                      onChange={(display) =>
+                        setOwnValue(editedKey, { ...editedValue, weightKg: weightStepKgFromDisplay(display, unit) })
+                      }
+                    />
+                  }
+                />
+              ) : null}
+              <Row
+                label="Reps"
+                trailing={
+                  <Stepper
+                    label="reps"
+                    inputLabel="Reps"
+                    value={editedValue.reps}
+                    min={1}
+                    max={EDIT_LIMITS.maxReps}
+                    onChange={(reps) => setOwnValue(editedKey, { ...editedValue, reps })}
+                  />
+                }
+              />
+            </InsetGroup>
+            {own[editedKey] !== undefined ? (
+              <InsetGroup>
+                <Row label={<span className="text-accent">Use the suggested target</span>} onClick={() => setOwnValue(editedKey, null)} />
+              </InsetGroup>
+            ) : null}
+          </>
+        ) : null}
+      </BottomSheet>
 
       <BottomSheet open={open !== null} onClose={() => setOpenIndex(null)} title={open?.title ?? ""}>
         {open !== null ? (

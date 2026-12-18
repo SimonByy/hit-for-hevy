@@ -110,3 +110,18 @@ Status: fase 3 klaar. Wacht op akkoord voor fase 4.
 - Blauwe knop onderaan (o.a. Plan → Folder, Settings → Apple Health) zat onder de tab bar. De tabs-layout zet nu `--tab-offset` en `--bar-safe`, zodat `BottomBar` erboven staat.
 - Sync-knop en automatische sync volgen nu de server (er bestaat een Apple Health-token) en niet alleen localStorage. De Home Screen-app heeft een eigen opslag, los van Safari, en zag de knop daarom niet.
 - Today toont na een gelogde training "Done for today", de volgende training en dat de doelen eronder voor de volgende keer zijn.
+
+## 2026-12-18: Ringen, dagwissel en plan-voorbeeld (variant B, gekozen door Simon)
+
+- "Last night" op Today: drie ringen (slaap tegenover 8 u; HRV en rusthartslag tegenover het eigen 28-dagen-gemiddelde van dezelfde bron, minstens 14 waarden, anders "Learning your normal"). Volle ring = je normale waarde of beter; leeg na 2 SD de verkeerde kant op. Teksten: "your normal", "above/below your normal". Geen vergelijking tussen mensen of merken, geen medische uitspraak. Footer toont wanneer Apple Health-data het laatst binnenkwam.
+- Today na een gelogde training: "{routine} done", "Next {routine} targets" en de volgende training; de doelenlijst is dan weg.
+- Dagwissel in het midden van de navigatiebalk ("‹ Today ›", neutraal grijs, geen blauw op verzoek van Simon) en vegen (vinger naar links = volgende dag). Tot 7 dagen terug en vooruit. Voorbije dagen tonen wat er in Hevy gelogd is; komende dagen lege ringen en een link naar de doelen.
+- Voorbeeld van later (`/today/[date]/targets`): Rough night (= Match last time) en Good night (gewone progressie), alleen lezen; Add to Hevy blijft alleen op de dag zelf. Staat dezelfde routine nog op een eerdere dag, dan "After today / After Thursday".
+- `loadRoutinePreview` vraagt Hevy één keer per oefening en rekent beide plannen.
+- TabBar leest het adres nu binnen Suspense (nodig voor de datumpagina's met cacheComponents).
+- Vondst: er staan 0 Apple Health-samples in de database en `last_received_at` is leeg; de Opdracht heeft nog nooit data afgeleverd. Vercel Hobby bewaart maar 1 uur logs, dus de oorzaak moet live nagekeken worden terwijl Simon de Opdracht start.
+- Vitest 307/307, Playwright 40/40, build en lint groen.
+- Review (aparte agent) verwerkt: vegen werkt niet meer als een venster open is (ook niet op de donkere achtergrond), niet op de schermranden (iOS-terugveeg) en niet op segmented controls; pijltjes 44 px breed; foutafhandeling op de voorbeeldpagina; rode foutrijen elders in de app niet meer rood; regeleinden hersteld.
+- Bewust gelaten: voorbije dagen zonder gelogde training tonen de titel uit het huidige schema (na een schemawijziging kan dat afwijken). Laag risico, want gelogde trainingen tonen altijd hun echte naam.
+- Sets aanpassen voor Add to Hevy: tik op een set, pas gewicht (in stappen van de oefening) en reps aan, of kies "Use the suggested target". De rij toont "your change". De server neemt de aanpassingen mee (zod-validatie: max 300, 0 tot 1000 kg, 1 tot 200 reps, gewicht alleen bij oefeningen met gewicht) en bouwt die notities opnieuw. Aanpassingen blijven tot je Today verlaat.
+- Vitest 311/311, Playwright 40/40, build en lint groen.

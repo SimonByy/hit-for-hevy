@@ -59,7 +59,7 @@ async function SignInError({ searchParams }: { searchParams: SearchParams }) {
   }
   return (
     <InsetGroup>
-      <Row label={message} destructive />
+      <Row label={message} />
     </InsetGroup>
   );
 }

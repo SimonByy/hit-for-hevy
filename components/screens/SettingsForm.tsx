@@ -1,0 +1,278 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { apiRequest } from "@/lib/client-api";
+import type { Goal } from "@/lib/viewer-types";
+import { weightStepBounds, weightStepDisplay, weightStepKgFromDisplay, type WeightUnit } from "@/lib/units";
+import { readThemeCookie, setThemePreference, subscribeTheme } from "@/lib/theme-client";
+import type { Theme } from "@/lib/theme";
+import { BottomSheet } from "@/components/ui/BottomSheet";
+import { DestructiveButton } from "@/components/ui/DestructiveButton";
+import { InsetGroup } from "@/components/ui/InsetGroup";
+import { Row } from "@/components/ui/Row";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { Stepper } from "@/components/ui/Stepper";
+import { StatusDot } from "@/components/ui/StatusDot";
+
+type SettingsInitial = {
+  goal: Goal | null;
+  unit: WeightUnit;
+  rep_min: number;
+  rep_max: number;
+  weight_step_kg: number;
+};
+
+type Patch = {
+  goal?: Goal;
+  unit?: WeightUnit;
+  rep_min?: number;
+  rep_max?: number;
+  weight_step_kg?: number;
+};
+
+const GOALS = [
+  { value: "cut", label: "Cut" },
+  { value: "maintain", label: "Maintain" },
+  { value: "bulk", label: "Bulk" },
+] as const satisfies readonly { value: Goal; label: string }[];
+
+const UNITS = [
+  { value: "kg", label: "kg" },
+  { value: "lb", label: "lb" },
+] as const satisfies readonly { value: WeightUnit; label: string }[];
+
+const APPEARANCES = [
+  { value: "system", label: "System" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+] as const satisfies readonly { value: Theme; label: string }[];
+
+const REP_MAX_LIMIT = 100;
+const DEBOUNCE_MS = 400;
+
+/** Settings screen. Every change is saved to the server as soon as it is made. */
+export function SettingsForm({
+  initial,
+  hevyUsername,
+  healthSection,
+}: {
+  initial: SettingsInitial;
+  hevyUsername: string | null;
+  /** Rendered after the Training group (the Apple Health entry, built on the server). */
+  healthSection?: ReactNode;
+}) {
+  const router = useRouter();
+  const [goal, setGoal] = useState<Goal>(initial.goal ?? "maintain");
+  const [unit, setUnit] = useState<WeightUnit>(initial.unit);
+  const [repMin, setRepMin] = useState(initial.rep_min);
+  const [repMax, setRepMax] = useState(initial.rep_max);
+  const [stepKg, setStepKg] = useState(initial.weight_step_kg);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [disconnecting, setDisconnecting] = useState(false);
+  const [disconnectError, setDisconnectError] = useState<string | null>(null);
+  // Per device: read from the cookie on the client. The server renders "system".
+  const appearance = useSyncExternalStore(subscribeTheme, readThemeCookie, (): Theme => "system");
+
+  // Pending changes are merged and sent together, so a run of stepper taps makes one request.
+  const pending = useRef<Patch>({});
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timer.current !== null) {
+        clearTimeout(timer.current);
+        const body = pending.current;
+        pending.current = {};
+        if (Object.keys(body).length > 0) {
+          void apiRequest("/api/settings", { method: "PUT", body });
+        }
+      }
+    };
+  }, []);
+
+  function flush() {
+    if (timer.current !== null) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+    const body = pending.current;
+    pending.current = {};
+    if (Object.keys(body).length === 0) {
+      return;
+    }
+    apiRequest("/api/settings", { method: "PUT", body }).then((result) => {
+      setSaveError(result.ok ? null : result.message);
+    });
+  }
+
+  function queueSave(patch: Patch, delayMs: number) {
+    pending.current = { ...pending.current, ...patch };
+    if (timer.current !== null) {
+      clearTimeout(timer.current);
+    }
+    timer.current = setTimeout(flush, delayMs);
+  }
+
+  function changeGoal(next: Goal) {
+    setGoal(next);
+    queueSave({ goal: next }, 0);
+  }
+
+  function changeUnit(next: WeightUnit) {
+    setUnit(next);
+    queueSave({ unit: next }, 0);
+  }
+
+  function changeRepMin(next: number) {
+    setRepMin(next);
+    queueSave({ rep_min: next }, DEBOUNCE_MS);
+  }
+
+  function changeRepMax(next: number) {
+    setRepMax(next);
+    queueSave({ rep_max: next }, DEBOUNCE_MS);
+  }
+
+  function changeWeightStep(displayValue: number) {
+    const kg = weightStepKgFromDisplay(displayValue, unit);
+    setStepKg(kg);
+    queueSave({ weight_step_kg: kg }, DEBOUNCE_MS);
+  }
+
+  async function onDisconnect() {
+    setDisconnecting(true);
+    setDisconnectError(null);
+    const result = await apiRequest("/api/auth/disconnect", { method: "POST" });
+    if (!result.ok) {
+      setDisconnectError(result.message);
+      setDisconnecting(false);
+      return;
+    }
+    router.replace("/connect");
+    router.refresh();
+  }
+
+  const bounds = weightStepBounds(unit);
+  const stepDisplay = weightStepDisplay(stepKg, unit);
+
+  return (
+    <>
+      <InsetGroup header="Appearance" footer="Applies to this device only.">
+        <div className="flex flex-col gap-2 px-4 py-3">
+          <span className="text-[17px] text-label">Theme</span>
+          <SegmentedControl label="Appearance" options={APPEARANCES} value={appearance} onChange={setThemePreference} />
+        </div>
+      </InsetGroup>
+
+      <InsetGroup
+        header="Training"
+        footer="Used when a routine has no rep range. You can set a different step per exercise later."
+      >
+        <div className="flex flex-col gap-2 px-4 py-3">
+          <span className="text-[17px] text-label">Goal</span>
+          <SegmentedControl label="Goal" options={GOALS} value={goal} onChange={changeGoal} />
+        </div>
+        <div className="flex flex-col gap-2 px-4 py-3">
+          <span className="text-[17px] text-label">Units</span>
+          <SegmentedControl label="Units" options={UNITS} value={unit} onChange={changeUnit} />
+        </div>
+        <Row
+          label="Rep range from"
+          trailing={
+            <Stepper
+              label="rep range from"
+              inputLabel="Rep range from"
+              value={repMin}
+              min={1}
+              max={repMax}
+              onChange={changeRepMin}
+            />
+          }
+        />
+        <Row
+          label="Rep range to"
+          trailing={
+            <Stepper
+              label="rep range to"
+              inputLabel="Rep range to"
+              value={repMax}
+              min={repMin}
+              max={REP_MAX_LIMIT}
+              onChange={changeRepMax}
+            />
+          }
+        />
+        <Row
+          label="Weight step"
+          trailing={
+            <Stepper
+              label="weight step"
+              inputLabel="Weight step"
+              value={stepDisplay}
+              min={bounds.min}
+              max={bounds.max}
+              step={bounds.step}
+              decimals={2}
+              suffix={unit}
+              onChange={changeWeightStep}
+            />
+          }
+        />
+      </InsetGroup>
+
+      {healthSection}
+
+      {saveError !== null ? (
+        <InsetGroup>
+          <Row label={saveError} destructive />
+        </InsetGroup>
+      ) : null}
+
+      <InsetGroup header="Account">
+        <Row
+          label="Hevy account"
+          value={
+            hevyUsername ? (
+              <span className="inline-flex items-center gap-2">
+                <StatusDot />
+                {hevyUsername}
+              </span>
+            ) : (
+              "Not connected"
+            )
+          }
+        />
+      </InsetGroup>
+
+      <div className="mx-4">
+        <DestructiveButton onClick={() => setConfirming(true)}>Disconnect and delete my data</DestructiveButton>
+      </div>
+
+      <p className="px-8 pt-6 text-center text-[13px] leading-[18px] text-secondary">
+        Not made by or affiliated with Hevy.
+      </p>
+
+      <BottomSheet open={confirming} onClose={() => !disconnecting && setConfirming(false)} title="Disconnect Hevy?">
+        <div className="px-4">
+        <p className="pb-4 text-center text-[15px] leading-[20px] text-secondary">
+          This deletes your settings, plan and note backups from HIT. Targets already in your Hevy notes stay there.
+        </p>
+        {disconnectError !== null ? <p className="pb-3 text-center text-[15px] text-destructive">{disconnectError}</p> : null}
+        <DestructiveButton onClick={onDisconnect} disabled={disconnecting}>
+          Disconnect and delete
+        </DestructiveButton>
+        <button
+          type="button"
+          onClick={() => setConfirming(false)}
+          disabled={disconnecting}
+          className="mt-2 flex h-[50px] w-full items-center justify-center rounded-[12px] text-[17px] font-semibold text-accent active:bg-fill disabled:opacity-40"
+        >
+          Cancel
+        </button>
+        </div>
+      </BottomSheet>
+    </>
+  );
+}

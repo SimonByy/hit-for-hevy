@@ -1,0 +1,274 @@
+import { formatWeight } from "./notes";
+
+export type SetType = "warmup" | "normal" | "failure" | "dropset";
+export type Goal = "cut" | "maintain" | "bulk";
+export type ExerciseKind = "weight" | "reps" | "skip"; // reps = bodyweight (no weight), skip = duration/distance/assisted
+export type RoughChoice = "none" | "match" | "train"; // "match" = Match last time, "train" = Train as planned
+export type HistSet = { type: SetType; weightKg: number | null; reps: number | null };
+export type Session = { workoutId: string; startTime: string; sets: HistSet[]; badNight: boolean }; // sets in logged order
+export type PlanSet = { type: SetType; repRange: { start: number | null; end: number | null } | null };
+export type Ctx = {
+  goal: Goal;
+  defaultRepRange: { min: number; max: number };
+  stepKg: number; // weight step for this exercise
+  kind: ExerciseKind;
+  choice: RoughChoice;
+  badNightsInARow: number; // consecutive bad nights ending last night (0 if no data)
+  unit?: "kg" | "lb"; // display unit for explanations (targets are always stored in kg)
+};
+export type Reason =
+  | "match_choice" | "two_bad_nights" | "bad_night_failure"
+  | "top_of_range" | "stalled" | "plus_one"
+  | "warmup" | "drop" | "no_history" | "skipped_kind" | "extra_warmup";
+export type SetTarget = {
+  type: SetType;
+  label: string; // "Warm-up", "Warm-up 1", "Set 1", "Failure", "Drop 2"...
+  basis: { weightKg: number | null; reps: number } | null; // left side of the note
+  target: { weightKg: number | null; reps: number } | null; // null = no target, nothing written for this set
+  reason: Reason;
+  detail?: { average?: number; lastReps?: number; range?: { min: number; max: number } }; // for the explanation sheet
+};
+
+type Target = NonNullable<SetTarget["target"]>;
+type Basis = NonNullable<SetTarget["basis"]>;
+
+/** A matched set from one session, with the session flags needed for the rules. */
+type Hit = { weightKg: number | null; reps: number; badNight: boolean };
+
+const round3 = (value: number): number => Math.round(value * 1000) / 1000;
+
+/** Nearest multiple of step, ties up. */
+export function roundToStep(value: number, step: number): number {
+  return round3(Math.floor(value / step + 0.5) * step);
+}
+
+function sortOldestFirst(sessions: Session[]): Session[] {
+  return [...sessions].sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));
+}
+
+/** Matched sets per session (oldest first). Sessions without that set are skipped. */
+function hitsFor(oldestFirst: Session[], type: SetType, occurrence: number): Hit[] {
+  const hits: Hit[] = [];
+  for (const session of oldestFirst) {
+    const set = session.sets.filter((s) => s.type === type)[occurrence];
+    if (set && set.reps !== null) {
+      hits.push({ weightKg: set.weightKg, reps: set.reps, badNight: session.badNight });
+    }
+  }
+  return hits;
+}
+
+type BasisInfo = { basis: Basis; detail?: { average: number; lastReps: number } };
+
+/** Basis rule: the previous session, or the rounded average when it dropped 2+ reps below its peers. */
+function basisOf(hits: Hit[]): BasisInfo | null {
+  if (hits.length === 0) return null;
+  const prev = hits[hits.length - 1];
+  const sameWeight = hits.filter((h) => h.weightKg === prev.weightKg);
+  if (sameWeight.length >= 3) {
+    const last3 = sameWeight.slice(-3).map((h) => h.reps);
+    const average = (last3[0] + last3[1] + last3[2]) / 3;
+    if (prev.reps <= average - 2) {
+      return {
+        basis: { weightKg: prev.weightKg, reps: Math.round(average) },
+        detail: { average, lastReps: prev.reps },
+      };
+    }
+  }
+  return { basis: { weightKg: prev.weightKg, reps: prev.reps } };
+}
+
+/** Stalled: the last 3 good sessions at this weight, and neither of the two newer ones beat the oldest. */
+function isStalled(hits: Hit[], weightKg: number | null): boolean {
+  const good = hits.filter((h) => !h.badNight && h.weightKg === weightKg);
+  if (good.length < 3) return false;
+  const [oldest, middle, newest] = good.slice(-3);
+  return middle.reps <= oldest.reps && newest.reps <= oldest.reps;
+}
+
+function rangeOf(p: PlanSet, ctx: Ctx): { min: number; max: number } {
+  const r = p.repRange;
+  if (r && r.start !== null && r.end !== null) return { min: r.start, max: r.end };
+  return ctx.defaultRepRange;
+}
+
+/** Rules 1 to 4 for normal and failure sets. */
+function workDecision(
+  type: "normal" | "failure",
+  hits: Hit[],
+  info: BasisInfo,
+  range: { min: number; max: number },
+  ctx: Ctx,
+): { target: Target; reason: Reason } {
+  const b = info.basis;
+  const keepBasis = (reason: Reason) => ({ target: { weightKg: b.weightKg, reps: b.reps }, reason });
+
+  // Rule 1: rough-night choices
+  if (ctx.choice === "match") return keepBasis("match_choice");
+  if (ctx.choice !== "train") {
+    if (type === "failure" && ctx.badNightsInARow >= 1) return keepBasis("bad_night_failure");
+    if (type === "normal" && ctx.badNightsInARow >= 2) return keepBasis("two_bad_nights");
+  }
+  // Rule 2: top of the range, weight exercises only
+  if (ctx.kind === "weight" && b.weightKg !== null && b.reps >= range.max) {
+    return {
+      target: { weightKg: round3(b.weightKg + ctx.stepKg), reps: range.min },
+      reason: "top_of_range",
+    };
+  }
+  // Rule 3: stalled (cut and maintain only)
+  if (ctx.goal !== "bulk" && isStalled(hits, b.weightKg)) return keepBasis("stalled");
+  // Rule 4: one more rep
+  return { target: { weightKg: b.weightKg, reps: b.reps + 1 }, reason: "plus_one" };
+}
+
+const WARMUP_NAMES: Record<SetType, string> = {
+  warmup: "Warm-up",
+  normal: "Set",
+  failure: "Failure",
+  dropset: "Drop",
+};
+
+/** Warm-up percentage and reps for warm-up number idx (0-based) of total. */
+function warmupSpec(total: number, idx: number): { pct: number; reps: number } {
+  if (total === 1) return { pct: 50, reps: 5 };
+  if (total === 2) return idx === 0 ? { pct: 50, reps: 5 } : { pct: 70, reps: 3 };
+  return [
+    { pct: 40, reps: 6 },
+    { pct: 60, reps: 4 },
+    { pct: 80, reps: 2 },
+  ][idx];
+}
+
+export function computeTargets(plan: PlanSet[], sessions: Session[], ctx: Ctx): SetTarget[] {
+  const oldestFirst = sortOldestFirst(sessions);
+
+  const totals: Record<SetType, number> = { warmup: 0, normal: 0, failure: 0, dropset: 0 };
+  for (const p of plan) totals[p.type] += 1;
+
+  const seen: Record<SetType, number> = { warmup: 0, normal: 0, failure: 0, dropset: 0 };
+  const occurrence: number[] = [];
+  const labels: string[] = [];
+  for (const p of plan) {
+    const occ = seen[p.type];
+    seen[p.type] += 1;
+    occurrence.push(occ);
+    if (p.type === "normal") {
+      labels.push(`Set ${occ + 1}`);
+    } else {
+      const name = WARMUP_NAMES[p.type];
+      labels.push(totals[p.type] === 1 ? name : `${name} ${occ + 1}`);
+    }
+  }
+
+  const computeOne = (i: number, prev: SetTarget | undefined, firstWork: Target | null): SetTarget => {
+    const p = plan[i];
+    const head = { type: p.type, label: labels[i] };
+    if (ctx.kind === "skip") {
+      return { ...head, basis: null, target: null, reason: "skipped_kind" };
+    }
+    const hits = hitsFor(oldestFirst, p.type, occurrence[i]);
+
+    if (p.type === "warmup") {
+      const last = hits[hits.length - 1];
+      const basis: Basis | null = last ? { weightKg: last.weightKg, reps: last.reps } : null;
+      const idx = occurrence[i];
+      if (ctx.kind === "reps") return { ...head, basis, target: null, reason: "skipped_kind" };
+      if (totals.warmup >= 4 && idx >= 3) return { ...head, basis, target: null, reason: "extra_warmup" };
+      if (!firstWork || firstWork.weightKg === null) {
+        return { ...head, basis, target: null, reason: "no_history" };
+      }
+      const spec = warmupSpec(totals.warmup, idx);
+      return {
+        ...head,
+        basis,
+        target: { weightKg: roundToStep((firstWork.weightKg * spec.pct) / 100, ctx.stepKg), reps: spec.reps },
+        reason: "warmup",
+      };
+    }
+
+    const info = basisOf(hits);
+    if (!info) return { ...head, basis: null, target: null, reason: "no_history" };
+    const withDetail = info.detail ? { detail: info.detail } : {};
+
+    if (p.type === "normal" || p.type === "failure") {
+      const range = rangeOf(p, ctx);
+      const d = workDecision(p.type, hits, info, range, ctx);
+      return { ...head, basis: info.basis, target: d.target, reason: d.reason, detail: { ...info.detail, range } };
+    }
+
+    // Drop set
+    const b = info.basis;
+    if (ctx.choice === "match") {
+      return { ...head, basis: b, target: { weightKg: b.weightKg, reps: b.reps }, reason: "match_choice", ...withDetail };
+    }
+    if (ctx.choice !== "train" && ctx.badNightsInARow >= 2) {
+      return { ...head, basis: b, target: { weightKg: b.weightKg, reps: b.reps }, reason: "two_bad_nights", ...withDetail };
+    }
+    const before = prev?.target;
+    const weightKg =
+      before && before.weightKg !== null
+        ? roundToStep(before.weightKg * 0.75, ctx.stepKg)
+        : b.weightKg;
+    return { ...head, basis: b, target: { weightKg, reps: b.reps + 1 }, reason: "drop", ...withDetail };
+  };
+
+  const firstNormal = plan.findIndex((p) => p.type === "normal");
+  const firstWork = firstNormal >= 0 ? computeOne(firstNormal, undefined, null).target : null;
+
+  const out: SetTarget[] = [];
+  for (let i = 0; i < plan.length; i++) {
+    const prev = i > 0 ? out[i - 1] : undefined;
+    out.push(computeOne(i, prev, firstWork));
+  }
+  return out;
+}
+
+const WARMUP_PERCENT_BY_REPS: Record<number, number> = { 5: 50, 3: 70, 6: 40, 4: 60, 2: 80 };
+
+/** One short plain English sentence explaining a target. */
+export function explain(t: SetTarget, ctx: Ctx): string {
+  const unit = ctx.unit ?? "kg";
+  const basisText = (b: Basis): string =>
+    b.weightKg === null ? `${b.reps} reps` : `${formatWeight(b.weightKg, unit)} × ${b.reps}`;
+  const stepText = `${formatWeight(ctx.stepKg, unit)} ${unit}`;
+
+  switch (t.reason) {
+    case "match_choice":
+      return "You chose to match last time.";
+    case "two_bad_nights":
+      return "Two poor nights in a row, so match last time.";
+    case "bad_night_failure":
+      return "After a poor night, match last time on sets to failure.";
+    case "top_of_range":
+    {
+      const range = t.detail?.range ?? ctx.defaultRepRange;
+      return `You reached the top of your ${range.min}-${range.max} range, so add ${stepText} and start again at ${t.target?.reps ?? range.min} reps.`;
+    }
+    case "stalled":
+      return "No progress at this weight in your last 3 sessions, so match last time.";
+    case "plus_one": {
+      if (t.basis && t.target && t.detail?.average !== undefined && t.detail.lastReps !== undefined) {
+        return `Your last session (${t.detail.lastReps}) was well below your recent average (${t.detail.average.toFixed(1)}), so the base is ${t.basis.reps}, and you try ${t.target.reps}.`;
+      }
+      return t.basis ? `You did ${basisText(t.basis)} last time, so try one more rep.` : "Try one more rep than last time.";
+    }
+    case "warmup": {
+      const pct = t.target ? WARMUP_PERCENT_BY_REPS[t.target.reps] : undefined;
+      return pct !== undefined
+        ? `Warm-up at ${pct}% of your first work set.`
+        : "Warm-up at a percentage of your first work set.";
+    }
+    case "drop":
+      return "25% lighter than the set before, one more rep.";
+    case "no_history":
+      return "No history for this set yet.";
+    case "skipped_kind":
+      return ctx.kind === "reps"
+        ? "Bodyweight exercises get no warm-up targets."
+        : "Timed and distance exercises don't get targets.";
+    case "extra_warmup":
+      return "Only three warm-up sets get a target.";
+  }
+  return "";
+}

@@ -1,0 +1,92 @@
+# Voortgang
+
+## 2026-12-17: Stap 0
+
+- Docs gelezen (Overview, Authentication, Rate limits, OpenAPI, Developer terms, Labs). Webfetch kreeg alleen een lege JS-shell; gelezen via een echte browser en `/openapi.json`.
+- Bevindingen in `decisions.md` (D1 tot D11), risico's in `issues.md`.
+- Proefscript `proof/hevy-proof.mjs` geschreven (syntax gecontroleerd, nog **niet** uitgevoerd: wacht op OAuth-app van Simon).
+- Belangrijkste verschillen met de opdracht: geen PKCE, geen `scope`-parameter (scopes per app), notities per oefening zijn `pinned_notes`, PUT vervangt de hele routine, Simon heeft Pro nodig voor de app maar gebruikers niet.
+
+### Proef (3 runs)
+1. 403 op routinemappen: app had `modify-workout` i.p.v. `modify-routine`. Nieuwe app met de juiste 3 scopes.
+2. 400 op PUT: Hevy weigert `rep_range: null` (spec-fout). Script laat het veld weg als het leeg is.
+3. **Geslaagd**: koppelen, mappen en routines lezen, testroutine (kopie van "Upper", 12 oefeningen) bijwerken met alleen notities, vers ophalen en vergelijken (identiek), undo (notities exact terug). Echte routines alleen gelezen.
+
+Reflectie: de docs waren correct over scopes; de spec is fout over `rep_range` bij PUT. Les: altijd vers ophalen en vergelijken na schrijven, zoals de opdracht vraagt — dat ving hier precies het soort verschil op dat we zouden missen.
+
+Status: stap 0 klaar. Wacht op akkoord voor fase 1.
+
+## 2026-12-17: Fase 1 (koppelen, map, weekdagen)
+
+Gebouwd (Haiku-agents: scaffold, server, schermen, review; ik: schema, infra, controle, fixes):
+- Supabase `hit-for-hevy` (eu-central-1) met `users`, `settings`, `exercise_steps`, `weekly_schedule`; RLS aan, geen rechten voor anon/authenticated.
+- OAuth met `state`, tokens AES-256-GCM, eigen HMAC-sessiecookie, refresh met lock en save-before-use.
+- Schermen: Connect (toestemming + disclaimer), Goal, Folder, Week, Today (routine of "Rest day"), Plan, Settings met "Disconnect and delete my data". Tab bar, grote titel die inklapt, inset grouped lists, segmented controls, bottom sheet, licht/donker, safe areas, manifest en icoon.
+
+CHECK:
+- Vitest 53/53, Playwright 10/10 (connect + guard, licht en donker), typecheck, lint, build groen.
+- Handmatig met Simons account op 390 x 844 in licht en donker: koppelen, onboarding, Today ("Legs" op donderdag), Plan, Settings. Tokens staan versleuteld in de database.
+- Cross-origin PUT/POST → 403.
+- Review-agent: geen beveiligingsfouten; 9 punten. Opgelost: (1) nieuwe refresh token 3x proberen op te slaan en lock houden, (2) alleen 400/401 van het tokenendpoint = ontkoppeld, 5xx/429 niet, (3) weekschema eerst upsert dan delete, (4) timeouts van 10 s op Hevy-calls, (5) settings valideren vóór schrijven, (6) mapwissel ruimt dagen buiten de nieuwe map op in dezelfde request, (7) wachtende requests nemen het over als de lock vrijkomt zonder nieuwe token, (8) Apple Health-rij verborgen tot fase 3. Niet gedaan: (9) disclaimer op elk onboardingscherm; staat op Connect (eerste scherm) en in Settings.
+- Fout gevonden en opgelost: Next 16 `cacheComponents` weigerde `Date.now()` in de sessiecheck → `await io()`.
+
+Reflectie: Haiku bouwde snel en volgens spec, maar las niet alles in de echte runtime (Date.now-fout zag pas in de browser). Review vond echte randgevallen rond éénmalige refresh tokens; die zijn het belangrijkst voor "werkt zonder mijn hulp". Eigen fout: bij een handmatige test heb ik per ongeluk het weekschema leeggemaakt (same-origin fetch slaagt natuurlijk); meteen hersteld. Les: schrijvende tests nooit op echte data in de browser.
+
+Live: https://hit-for-hevy.vercel.app (Vercel CLI, `.vercelignore` sluit proof/ en .env* uit). Secrets in Vercel door Simon gezet. Productie getest: redirects, manifest, icoon, state-cookie `Secure; HttpOnly`, Hevy-toestemmingsscherm toont exact de 3 scopes, koppelen → Today ("Legs").
+
+Open: tweede Hevy-account laten koppelen (done-criterium 1), testroutine "HIT proof" en oude OAuth-app verwijderen in Hevy.
+
+Status: fase 1 klaar. Wacht op akkoord voor fase 2.
+
+## 2026-12-17: Fase 2 (regels, schrijven naar Hevy, Undo)
+
+Gebouwd (Haiku: regels test-first, schrijven/Undo/Today, review; ik: setvolgorde-verificatie, D13, back-uptabel, controle, fixes, echte test):
+- `lib/progression.ts` (D13), `lib/notes.ts` (formaat, merge, strip), `lib/routine.ts` (PUT-body, vergelijken), `lib/targets-server.ts`, `lib/write-server.ts`.
+- `note_backups` (notes_before/after, same-day Undo, oudere dagen worden opgeruimd).
+- Today: per oefening Last en doel, sheet met één zin uitleg + gewichtsstap per oefening, vaste knop Add to Hevy, bevestiging met Undo.
+
+CHECK:
+- Vitest 137/137 (alle 11 regelrijen uit "Tests" die bij fase 2 horen, plus "seat 4", twee keer schrijven, Undo-randgevallen). Playwright 10/10. Typecheck, lint, build groen.
+- Echte test op "HIT test (safe to delete)" (kopie van Upper met superset, rep range 6-10, "seat 4"): na Add to Hevy alleen notities anders (rechtstreeks in Hevy nagekeken), "seat 4" en Simons eigen notities blijven staan, tweede keer "unchanged", Undo exact terug. Na de review-fixes opnieuw getest: zelfde resultaat. Upper en Legs niet aangeraakt.
+- Review-agent: write-pad correct; Undo had echte problemen. Opgelost: (1) Undo wist geen tekst meer die de gebruiker na het schrijven toevoegde, (2) oefeningen matchen op template id (verplaatsen in Hevy breekt Undo niet), (3) een PUT die time-out geeft houdt de back-up undoable, (4) "unchanged" geeft de bestaande Undo terug, (5) uitleg in lb-modus in lb, (6) updates op note_backups ook op user_id, (7) alleen de laatste wijziging is undoable, (8) notities zonder doelregels blijven exact, (11) back-ups van vorige dagen worden gewist, (12) cache van oefentypes per gebruiker, (13/14) opruiming en `role="status"`.
+- Live gezet; productie toont de targets voor Legs.
+
+Reflectie: Haiku haalde de regels in één keer correct (TDD hielp), en ving zelf een fout in mijn eigen opdracht (88.5 ligt niet op het 2,5-raster). De zwakke plek zat in Undo bij randgevallen: precies wat een review-agent goed vindt en een happy-path-test niet. De testroutine in Hevy was waardevol: hij bewees dat Hevy notities en `rep_range` ongewijzigd teruggeeft, zodat de vergelijking na schrijven niet vals alarm geeft.
+
+Open: gewichtsstap staat op 5 kg in Simons Settings (warm-ups ronden af op 5). Testroutine "HIT test (safe to delete)" mag weg in Hevy.
+
+Status: fase 2 klaar. Wacht op akkoord voor fase 3.
+
+## 2026-12-17: Tussendoor (feedback Simon)
+
+- Steppers: het getal is nu typbaar (rep range 1-100, gewichtsstap met decimalen, "2,5" en "2.5"), begrensd en From ≤ To. Getest: 150 → 100.
+
+## 2026-12-17: Fase 3 (slaap en herstel, endpoint, Opdracht, Rough night)
+
+Gebouwd (Haiku: onderzoek Opdrachten + Life Dashboard, regels test-first, endpoint/schermen, review, fixes; ik: D14, schema, docs/shortcut.md, controle, live tests):
+- `lib/recovery.ts` (slechte nacht, baseline 28 d / 14 metingen / zelfde bron, Rough night), `lib/schedule.ts` (Move/Skip/Undo op datums), `lib/health.ts` (3 formaten: opdracht, Opdracht, Life Dashboard Companion).
+- `POST /api/health` (Bearer-token, hash, rate limit 30/10 min, 256 KB, max 60 dagen, zelfde datum+bron overschrijft en vult aan), Settings → Apple Health (toestemming, token één keer tonen, Install Shortcut, Last received, Android onder Advanced, disconnect).
+- Today: Last night Poor/Okay/Good + Apple Health-regel, Rough night met Match (voorgeselecteerd) / Move (met preview) / Skip / Train, Undo dezelfde dag; schema via overrides per datum.
+
+CHECK:
+- Vitest 262/262 (alle slaap- en schemarijen uit "Tests"), Playwright 16/16 (incl. 401 zonder of met foute token en token in URL). Typecheck, lint, build groen.
+- Live op localhost met echte database: Opdracht-formaat (overlap niet dubbel), specformaat, foute datum/waarden geweigerd, aanvullen per veld, 4u30 → Rough night, Match → doelen = basis, Move-preview + bevestigen + Undo (weekschema ongewijzigd), Move geweigerd zonder Rough night (409), dubbele Move-tik → 200/409, burst van 35 → precies 30 doorgelaten. Licht en donker op 390 x 844. Testdata daarna gewist, schema hersteld.
+- Bug zelf gevonden: Rough night verdween als er eender welke workout vandaag gelogd was → nu alleen de geplande routine.
+- Review: 13 punten (o.a. Android-dutje overschreef de nacht, nacht zonder slaapfases = 0 min, dubbele Move-tik, Hevy-storing brak Today, Move zonder Rough night, rate-limit race). Alle opgelost en de DB-paden live getest.
+- Live gezet; `/api/health` geeft 401 zonder token in productie.
+
+Reflectie: de pure regels waren in één keer goed; de fouten zaten in de randen (dataformaten van echte apparaten, gelijktijdige verzoeken, "gelogd" te ruim). Live testen tegen de echte database vond wat unit tests niet konden. De Opdracht kan ik niet zelf maken (Apple-ondertekening); de stappen zijn zo concreet mogelijk, maar niet alle actienamen kon ik bij Apple verifiëren.
+
+Open: Simon bouwt de Opdracht en deelt de iCloud-link → `NEXT_PUBLIC_SHORTCUT_URL` in Vercel. Tweede Hevy-account testen. Daarna fase 4.
+
+Status: fase 3 klaar. Wacht op akkoord voor fase 4.
+
+## 2026-12-18: Afwerking na feedback Simon
+
+- Eerste start: /welcome (icoon, naam, slogan, 3 punten, Get started) → Sign in with Hevy (Hevy-account = HIT-account, geen apart wachtwoord) → Goal, map, week, Apple Health (stap 4 van 4, optioneel). Na de Hevy-login: Continue → groen vinkje + knop "Open HIT".
+- Onderste balk: safe-area zat binnen de 49 px van de balk, waardoor icoontjes erboven uitstaken; nu eronder. De Add to Hevy-balk staat er correct boven.
+- Today: sync-knop rechtsboven (start de Opdracht opnieuw); automatisch starten bij openen blijft.
+- Apple Health-scherm opgeruimd, status in Settings (Not connected / Waiting for data / groen Connected), "How do you feel?", Appearance System/Light/Dark, nieuw app-icoon (pijl in de roos).
+- Opdracht definitief via iCloud-link (D18) en zonder automatisering (D19).
+- Haiku-agents liepen tegen hun weeklimiet; deze ronde zelf afgewerkt. Vitest 291/291, Playwright 40/40, build groen, live.
+- Niet nagekeken in de browser: ingelogde schermen na deze ronde (sessie in de testbrowser verlopen); controle op Simons iPhone.

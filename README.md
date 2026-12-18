@@ -1,0 +1,78 @@
+# HIT for Hevy
+
+**Hit your next target.**
+
+HIT for Hevy reads your [Hevy](https://www.hevyapp.com) workout history, works out the next target for every set with fixed, transparent rules, and writes those targets into the notes of your own Hevy routine when you tap **Add to Hevy**. If you slept badly, it offers to match last time instead of pushing harder.
+
+Live: **https://hit-for-hevy.vercel.app** (open it on your iPhone and add it to your Home Screen).
+
+> HIT for Hevy is an independent companion app. It is not made by, affiliated with or endorsed by Hevy.
+
+| Today | Why this target | Your week |
+|---|---|---|
+| ![Today with the next target for every set](docs/screenshots/1-today-light.png) | ![Explanation of a target](docs/screenshots/4-why-dark.png) | ![Weekly plan](docs/screenshots/2-plan-light.png) |
+
+## What it does
+
+1. **Sign in with Hevy.** Your HIT account is your Hevy account. No new password.
+2. **Pick your goal, your routine folder and your training days.**
+3. **Open Today.** Every set of today's routine shows what you did last time and your target for today. Tap an exercise to see why.
+4. **Tap Add to Hevy.** The targets go into the exercise notes of your routine, like this:
+
+   ```
+   Set 1: 86 x 6 | 🎯 86 x 7
+   Set 2: 86 x 6 | 🎯 86 x 7
+   ```
+
+   Only HIT's own lines (marked with `| 🎯`) are replaced. Your own notes, such as "seat 4", always stay. **Undo** puts the routine back the same day.
+5. **Apple Health (optional).** An iPhone Shortcut sends last night's sleep, heart rate variability and resting heart rate. After a rough night, HIT offers **Match last time**, **Move workout** or **Skip**. You can also just tell it how you feel.
+
+HIT never writes to Hevy, moves or skips anything on its own.
+
+## The rules
+
+No AI and no paid APIs: the same history always gives the same target.
+
+- **Basis:** what you did last session. If that was 2 or more reps below the average of your last 3 sessions at that weight, the average is used instead, so one off day doesn't set you back.
+- **In range:** one more rep than the basis.
+- **Top of the range:** add one weight step and go back to the bottom of the range.
+- **Stalled:** no progress at this weight in 3 sessions means match last time (not when your goal is Bulk).
+- **Warm-ups:** 50% × 5 (one set), 50% × 5 and 70% × 3 (two sets), or 40% × 6, 60% × 4 and 80% × 2 (three sets) of the first work set. **Drop sets:** 75% of the set before, one more rep.
+- **Recovery:** a bad night is under 6 hours of sleep, or HRV low and resting heart rate high compared with *your own* last 28 days (at least 14 values from the same source). Two bad nights in a row means match last time. Values are never compared between people or devices, and nothing here is medical advice.
+
+All rules are pure functions in `lib/progression.ts`, `lib/recovery.ts` and `lib/schedule.ts`, covered by unit tests.
+
+## Privacy and security
+
+- Hevy access uses OAuth with a server-side `state`. Hevy tokens are encrypted with AES-256-GCM and only ever used on the server.
+- Scopes: `read-workout`, `modify-routine`, `read-exercise`. Only routine notes are changed.
+- The Apple Health endpoint takes a per-user secret key in the `Authorization` header (never in the URL). Only its SHA-256 hash is stored. Input is validated, rate limited and kept for at most 60 days.
+- Row Level Security is on for every table; the browser never talks to the database.
+- **Settings → Disconnect and delete my data** removes everything.
+
+## Tech
+
+Next.js (App Router) and TypeScript on Vercel, Supabase (Postgres), Tailwind CSS, Vitest and Playwright. Installable as a web app; follows Apple's Human Interface Guidelines, with light and dark mode.
+
+## Run it yourself
+
+1. Create an OAuth app in Hevy (developer settings) with the scopes above and the redirect URL `http://localhost:3000/api/auth/callback`.
+2. Create a Supabase project and run the SQL files in `supabase/migrations` in order.
+3. Copy `.env.example` to `.env.local` and fill it in.
+4. Install and start:
+
+   ```sh
+   npm install
+   npm run dev
+   ```
+
+Checks:
+
+```sh
+npm run typecheck
+npm run lint
+npm test          # unit tests
+npm run e2e       # Playwright, iPhone size, light and dark
+```
+
+The iPhone Shortcut is explained in `docs/shortcut.md`. Design decisions and verified Hevy API details are in `docs/decisions.md`.

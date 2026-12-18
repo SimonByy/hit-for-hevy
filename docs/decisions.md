@@ -1,0 +1,162 @@
+# Beslissingen
+
+Bron: developers.hevy.com (Overview, Authentication, Rate limits, API reference via `/openapi.json` v0.0.1, Developer terms, Hevy Labs), gelezen op 2026-12-17.
+
+## D1. Koppelen: OAuth 2.0 authorization code (zonder PKCE)
+
+- Authorize: `https://hevy.com/oauth/authorize?client_id=…&redirect_uri=…&state=…`
+  - `redirect_uri` moet exact overeenkomen met een redirect-URI van de app.
+  - `state`: willekeurige string, controleren bij terugkeer. Weigeren geeft `error=access_denied`.
+  - **Geen `scope`-parameter**: scopes worden vastgelegd bij het aanmaken van de OAuth-app.
+  - **PKCE wordt niet vermeld** → niet gebruiken (ook niet "voor de zekerheid" meesturen; onbekende parameters zijn gokwerk).
+- Code: één keer bruikbaar, verloopt na 10 minuten.
+- Token: `POST https://hevy.com/api/token` (form-encoded), `grant_type=authorization_code`, `code`, `client_id`, `client_secret`. Alleen server-side.
+  - Antwoord: `access_token`, `token_type: "Bearer"`, `expires_in: 3600`, `refresh_token`, `user_id`, `username`, `profile_pic`.
+  - `user_id` bewaren (identificeert de gebruiker; ook in webhooks).
+- API-calls: `Authorization: Bearer <access_token>` naar `https://api.hevyapp.com`.
+
+## D2. Levensduur tokens
+
+- Access token: 1 uur.
+- Refresh token: **éénmalig** (rotatie). Nieuwe refresh token eerst opslaan, dan pas de nieuwe access token gebruiken. Nooit parallel refreshen → server-side lock per gebruiker (bv. `SELECT … FOR UPDATE` in Supabase of een `refreshing_until`-kolom).
+- Levensduur van de refresh token zelf staat **niet** in de docs → behandelen als "kan ooit ongeldig worden": bij fout → gebruiker opnieuw laten koppelen.
+- Intrekken kan door de gebruiker in Hevy onder "Apps and AI plugins"; dan faalt elke call → status "Disconnected" tonen.
+
+## D3. Scopes
+
+Gevraagd: `read-workout`, `modify-routine`, `read-exercise`. Ze bestaan alle drie.
+
+| Scope | Nodig voor |
+|---|---|
+| `read-workout` | `GET /v1/workouts`, `/v1/workouts/{id}`, `/v1/workouts/events`, `/v1/exercise_history/{templateId}` |
+| `modify-routine` | `GET/PUT /v1/routines…`, `GET /v1/routine_folders` (bevat read-routine) |
+| `read-exercise` | `GET /v1/exercise_templates/{id}` → type oefening (gewicht+reps / lichaamsgewicht / tijd / afstand) |
+
+Geen `read-profile`: `username` komt al mee bij de token-uitwisseling. kg/lb kiest de gebruiker in Settings.
+
+## D4. Hevy Pro
+
+- **De ontwikkelaar (Simon) heeft Hevy Pro nodig** om een OAuth-app aan te maken (Terms §4).
+- **Gebruikers hebben géén Pro nodig** voor een goedgekeurde integratie.
+- Vóór goedkeuring: werkt voor **10 Hevy-accounts**. Daarna review (via Hevy Labs-intakeformulier).
+- De persoonlijke `api-key` vereist Pro en is enkel voor eigen data → niet gebruiken in de app.
+
+## D5. Rate limits
+
+- Alle requests: 1.000 per 5 min **per IP** (Vercel-server deelt dit over alle gebruikers).
+- `PUT /v1/routines/{id}`: **20 per 5 min per account** (gedeeld met andere apps van die gebruiker).
+- Vast venster vanaf eerste request. Overschrijding: HTTP 429, lege body, **geen Retry-After**.
+- Gevolg: één "Add to Hevy" = 1 PUT (+ GET's). Undo = 1 PUT. Bij 429: niet automatisch herhalen, nette fout tonen ("Hevy is busy, try again in a few minutes").
+- Paginatie: `pageSize` max **10** voor workouts, routines, folders, events.
+
+## D6. Settypes
+
+`warmup`, `normal`, `failure`, `dropset` (exacte strings, ook in exercise history als `set_type`).
+
+## D7. Een routine bijwerken
+
+- `PUT /v1/routines/{routineId}` met body `{ "routine": { title, folder_id, notes, exercises: [...] } }`.
+- **Volledige vervanging**: er is geen partiële update. Alles moet mee terug: `title`, `folder_id` (null = "My Routines" → dus altijd de bestaande waarde meesturen), routine-`notes`, en per oefening `exercise_template_id`, `superset_id`, `rest_seconds`, `pinned_notes`, `sets[]` met `type`, `weight_kg`, `reps`, `distance_meters`, `duration_seconds`, `custom_metric`, `rep_range {start,end}`.
+- `index`-velden zitten niet in de PUT; volgorde = volgorde in de array.
+- Antwoord 200 bevat de bijgewerkte routine; 404 als de routine niet van de gebruiker is.
+
+## D8. Waar de notitie komt (afwijking van de opdracht: verduidelijking)
+
+- Per oefening bestaan **`pinned_notes`** (array van `{content}`, max 10.000 tekens per notitie). Het oude veld `notes` per oefening is **deprecated** en wordt genegeerd als `pinned_notes` wordt meegestuurd.
+- `pinned_notes` in de PUT **vervangt alle notities van die oefening**. Hun ID's veranderen bij elke update → nooit op ID vertrouwen, alleen op inhoud.
+- Beslissing: de targets van één oefening = **één eigen pinned note** met de regels `… | 🎯 …`, achteraan in de lijst. Notities van de gebruiker blijven ongewijzigd en in dezelfde volgorde ervoor ("blijft boven de targets").
+- Staat er een gemengde notitie (gebruiker typte in Hevy iets in onze notitie), dan worden alleen de regels met `| 🎯` vervangen en blijft de rest op zijn plaats.
+- De routine-brede `notes` wordt niet aangeraakt.
+
+## D9. Historiek lezen
+
+- `GET /v1/exercise_history/{templateId}` geeft losse sets met `workout_id`, `workout_start_time`, `set_type`, `weight_kg`, `reps`… maar **geen set-`index`**. De volgorde binnen een workout is niet gedocumenteerd.
+- Daarom: setvolgorde baseren op `GET /v1/workouts/{id}` of `GET /v1/workouts` (sets hebben `index`). Exercise history enkel als snelle index. → verifiëren in de proef (zie issues).
+- Lichaamsgewicht/tijd/afstand: bepalen via `GET /v1/exercise_templates/{id}` (`type`).
+
+## D10. Developer Terms die het ontwerp sturen
+
+- Geen Hevy-logo in ons logo, niet suggereren dat Hevy de app maakt of steunt. "HIT for Hevy" mag als we het duidelijk als **onafhankelijke companion** voorstellen → disclaimer in Settings en onboarding: "Not made by or affiliated with Hevy."
+- Toestemmingsscherm vóór koppelen: wie we zijn, doel, scopes, ontvangers.
+- Bewaar Hevy-data niet langer dan nodig; bij disconnect alles uit actieve systemen wissen. → wij slaan geen workouts op, alleen tokens, instellingen en notitie-back-ups.
+- Geen statistieken over gebruikers heen; geen AI-training.
+- Secrets nooit in clientcode, repo of logs.
+- Slaap/HRV/rusthartslag zijn gezondheidsgegevens (AVG art. 9) → expliciete, aparte toestemming met intrekking.
+- Webhooks bestaan (`workout.created`, zonder Pro), maar staan op de "niet bouwen"-lijst.
+
+## D11. Hevy Labs
+
+Inzendingen open tot **16 januari 2027**. Nodig: live link, repo, 3 screenshots. Jury gebruikt eigen accounts → binnen de limiet van 10 accounts blijven of goedkeuring aanvragen.
+
+## D12. Infrastructuur (fase 1)
+
+- **Supabase-project `hit-for-hevy`** (eu-central-1), apart van Health Hub. Health Hub is op Simons vraag gepauzeerd (gratis limiet: 2 actieve projecten). Hervatten kan in het Supabase-dashboard.
+- **Geen Supabase Auth.** Identiteit = Hevy `user_id`. Sessie = eigen httpOnly-cookie, HMAC-ondertekend met `SESSION_SECRET`, `SameSite=Lax`, `Secure`.
+- **Alle databasetoegang server-side met de service role.** RLS aan op elke tabel, **zonder policies**, en `revoke all` voor `anon`/`authenticated`. Supabase-advisor meldt "RLS enabled, no policy" (INFO): bewust zo.
+- **Tokens versleuteld** met AES-256-GCM (`TOKEN_ENCRYPTION_KEY`, 32 bytes), formaat `v1.<iv>.<tag>.<ciphertext>` in base64url. Sleutel alleen in env vars.
+- **OAuth `state`**: random 32 bytes in een kortlevende httpOnly-cookie (10 min), vergeleken met timing-safe compare. Geen PKCE (D1).
+- **Refresh-lock**: `refresh_lock_until` voorkomt dubbel refreshen (refresh tokens zijn éénmalig, D2).
+- **Disconnect and delete my data**: verwijdert de `users`-rij (cascade naar alle tabellen) en de sessiecookie. Hevy heeft geen revoke-endpoint in de docs → de app zegt erbij hoe je ook in Hevy de koppeling verbreekt ("Apps and AI plugins").
+- Migraties staan in `supabase/migrations/`.
+
+## D13. Regels: interpretaties (fase 2)
+
+Waar de opdracht ruimte liet, gekozen zo dat élk voorbeeld uit de testtabel klopt:
+
+- **Sessie** = een workout waarin de oefening voorkomt (exercise history, gegroepeerd op `workout_id`). Sets vergelijken op settype + volgorde binnen dat type (2e `normal` set ↔ 2e `normal` set). Volgorde binnen een workout = volgorde in exercise history: geverifieerd tegen `GET /v1/workouts` (index) op 2026-12-17 (I1/I10 opgelost).
+- **Basis**: vorige sessie. Zijn er ≥ 3 sessies op hetzelfde gewicht als de vorige (laatste 3 daarvan, vorige inbegrepen) en ligt de vorige ≥ 2 reps onder hun gemiddelde, dan basis = afgerond gemiddelde (half naar boven).
+- **Stilstand (regel 3)**: de laatste 3 sessies op hetzelfde gewicht (slechte nachten niet meegeteld) en geen van de latere twee heeft méér reps dan de eerste van die drie. 8,8,8 = stilstand; 7,8,4 = niet (8 > 7); 6,7,8 = niet.
+- **Bovenkant gehaald (regel 2)**: basis-reps ≥ bovenkant van de rep range.
+- **Afronden op gewichtsstap**: naar het dichtstbijzijnde veelvoud, half naar boven (43 → 42.5 bij 2.5).
+- **Drop set**: gewicht = 75 % van het doelgewicht van de set ervoor (afgerond op stap), reps = basis-reps van de drop set + 1. Bij "Match last time"/2 slechte nachten: doel = basis.
+- **Lichaamsgewicht** (geen gewicht in historiek): alleen reps; regel 2 kan geen gewicht toevoegen → valt door naar +1 rep (of basis bij stilstand/slechte nachten). Tijd/afstand/cardio en "assisted": overslaan (geen doel, geen regel).
+- **Linkerkant** van de notitie en "vorige keer" op Today = de basis.
+- **Labels**: `Warm-up` (meerdere: `Warm-up 1`, `Warm-up 2`), `Set N` (N = volgnummer onder normale sets), `Failure` / `Failure N`, `Drop` / `Drop N`.
+- **Getallen**: kg zonder overbodige nul (86, 42.5). In lb-modus tonen we lb, afgerond op de stap in lb. Lichaamsgewicht: `Set 1: 12 reps | 🎯 13 reps`.
+
+## D14. Slaap, herstel en schema (fase 3)
+
+- **Een nacht** hoort bij de datum waarop je wakker wordt (`date` in `/api/health`).
+- **Slechte nacht**: handmatige keuze wint (Poor = slecht, Okay/Good = niet slecht). Anders slecht als `sleep_minutes < 360`, of als HRV laag én rusthartslag hoog; is er maar één van die twee bruikbaar, dan telt die alleen. Geen data = niet slecht.
+- **Laag/hoog**: meer dan 1 standaardafwijking (populatie-SD) onder/boven het gemiddelde van de 28 dagen vóór die nacht, alleen metingen van **dezelfde bron**, en pas vanaf **14** metingen. Anders telt die waarde niet. Geen vergelijking tussen gebruikers of bronnen. Geen medische uitspraken in de app.
+- **Heel slechte nacht** (toont "Rough night"): alleen op een trainingsdag die nog niet gelogd is in Hevy, en: handmatig Poor, of `sleep_minutes < 300`, of ≥ 2 slechte nachten na elkaar (eindigend vandaag).
+- **Slaap zonder dubbeltelling**: de Opdracht stuurt naast (of in plaats van) `sleep_minutes` ook `sleep_segments: [{start,end}]` (ISO 8601) van alleen echte slaapfases (Core/Deep/REM/Asleep); de server neemt de unie van de intervallen, zodat overlappende bronnen niet dubbel tellen. Opgeslagen wordt alleen `sleep_minutes`. Uitbreiding van het formaat uit de opdracht, achterwaarts compatibel.
+- **Schema**: het vaste weekschema verandert nooit. Verschuivingen staan per datum in `schedule_overrides`. `Move`: morgen rust → naar morgen; anders schuift alles tot de eerstvolgende rustdag (binnen 7 dagen) één dag op en die rustdag vangt het op; geen rustdag → niet aangeboden ("No rest day this week to move into."). `Skip`: vandaag wordt rust, de rest blijft. Alles in de tijdzone van de gebruiker, op datums (dus over een weekgrens heen). Elke keuze is dezelfde dag terug te draaien (overrides van die keuze worden gewist).
+- **Opdracht delen**: een .shortcut-bestand moet door Apple ondertekend zijn; dat kan alleen op een iPhone/Mac. Simon bouwt hem één keer volgens `docs/shortcut.md` en deelt hem als iCloud-link; die link staat in env `NEXT_PUBLIC_SHORTCUT_URL` en de app toont een knop "Install Shortcut". De token wordt via een importvraag gevraagd.
+
+## D15. Kant-en-klare Opdracht (2026-12-17)
+
+- Simon liet Apple Intelligence de Opdracht bouwen en exporteerde `HIT Health.shortcut`. Het bestand is door Apple ondertekend (AEA, profiel 0: alleen handtekening, geen versleuteling); de inhoud is uitgepakt en actie per actie gecontroleerd.
+- Klopt: 28 acties, alle variabelen verwijzen naar de juiste stap (token, HRV −12 u, rusthartslag −1 dag, slaapblokken, datum `yyyy-MM-dd`, POST met `Authorization: Bearer` + JSON-velden als tekst). Geen echte token in het bestand (`PASTE_YOUR_TOKEN`), geen importvraag.
+- Afwijking 1: de slaaptekst is `{{"start":…}}` (dubbele accolades), geen geldige JSON. Server vangt dit op (`parseSegmentsText`), want een ondertekend bestand kan niet aangepast worden zonder opnieuw te exporteren.
+- Afwijking 2: slaapfilter is "Any" met "Begindatum is vandaag" of "Einddatum is vandaag". Werkt: alle slaap die vandaag eindigt of begint (een dutje later vandaag telt mee als de Opdracht 's middags draait; 's ochtends geen probleem).
+- Gehost als `public/HIT-Health.shortcut`; knop "Install Shortcut" in Apple Health en op de uitlegpagina, met de instructie om in de eerste Tekst-actie `PASTE_YOUR_TOKEN` te vervangen.
+
+## D16. Login in de beginscherm-app en één-knop-installatie (2026-12-17)
+
+- iOS geeft een web-app op het beginscherm een eigen cookie-opslag; de Hevy-login opent in een apart Safari-venster. Daarom: server-side OAuth-state (`oauth_states`), een eenmalig geheim in de app (alleen de hash naar de server) en `login_handoffs`. De app haalt de sessie pas op na een **bewuste tik "Sign in the HIT app"** in het Safari-venster (bescherming tegen een doorgestuurde loginlink), binnen 10 minuten, één keer. Sessie 180 dagen.
+- De uitlegpagina, prompt en tekening zijn uit de app (op Simons vraag); `docs/shortcut.md` en `scripts/shortcut-preview.mjs` blijven als referentie.
+- De token automatisch in de Opdracht zetten kan niet: het bestand is door Apple ondertekend en elke wijziging breekt de handtekening; ondertekenen kan alleen op een iPhone/Mac. Tokens beginnen nu met `hit_`, zodat een volgende versie van de Opdracht de token zelf van het klembord kan halen (zie progress).
+- **Token via de app i.p.v. klembord** (Simons voorkeur): de app opent `shortcuts://run-shortcut?name=HIT%20Health&input=text&text=<token>`. Die link blijft op de telefoon (app → Opdrachten), gaat niet over het netwerk, dus geen token in een HTTP-URL. De Opdracht bewaart de token bij de eerste run in een bestand. Staat achter `NEXT_PUBLIC_SHORTCUT_TAKES_INPUT=1` tot het nieuwe ondertekende bestand er is.
+
+## D17. Opdracht v2: zelfstandig, één keer per dag (2026-12-17)
+
+Gecontroleerd (57 acties, uitgepakt uit het ondertekende bestand):
+- Token uit de invoer van de Opdracht (`hit_…`) → `hit_token.txt`; anders uit dat bestand; zonder geldige token stopt hij. Header gebruikt de juiste variabele.
+- Stuurt maar één keer per dag (`hit_sent.txt` met de datum) en pas als de laatste slaap ≥ 30 min geleden eindigde. Alle JSON-velden verwijzen naar de juiste stap.
+- Server-aanpassing: de Opdracht markeert een dag als verstuurd als het antwoord "ok" bevat. Foutantwoorden van `/api/health` mogen dat woord dus nooit bevatten ("invalid_token" → "unauthorized"); Playwright-test bewaakt dit.
+- **Nog fout in het bestand:** slaapfilter = "Begindatum is vandaag" **én** "Einddatum is vandaag" (Alle). Slaap die vóór middernacht begon valt weg → te weinig slaap, mogelijk valse "slechte nacht". Simon verwijdert "Begindatum is vandaag" en exporteert opnieuw.
+- Dubbele accolades in de slaaptekst blijven; de server vangt dat op.
+- Gehost als `public/HIT Health.shortcut` (bestandsnaam = naam van de Opdracht, nodig voor `shortcuts://run-shortcut?name=HIT%20Health`). `NEXT_PUBLIC_SHORTCUT_TAKES_INPUT=1` in Vercel.
+
+## D18. Definitieve Opdracht via iCloud-link (2026-12-18)
+
+- De doorgestuurde `.shortcut`-bestanden waren telkens een oude kopie; daarom gedeeld als iCloud-link `https://www.icloud.com/shortcuts/6a19a106488041e9bedbfcf47905782f`. De inhoud is via Apples record-API (`/shortcuts/api/records/<id>` → `shortcut` plist) opgehaald en actie per actie gecontroleerd (57 acties).
+- Klopt: naam "HIT Health"; neemt Tekst als invoer; token uit invoer (`hit_…`) → `hit_token.txt`, anders uit dat bestand, zonder geldige token stoppen; één keer per dag (`hit_sent.txt`); slaap = Type Slaap, Einddatum vandaag, Begindatum op of vóór nu (slaap vóór middernacht telt mee); pas versturen als de laatste slaap ≥ 30 min geleden eindigde; ISO 8601 met tijd; HRV laatste 12 u gemiddeld; rusthartslag laatste 24 u nieuwste; POST met `Authorization: Bearer` + 5 JSON-velden; succes alleen bij `"ok":true`.
+- Dubbele accolades in de slaaptekst: de server vangt dit op (`parseSegmentsText`).
+- `NEXT_PUBLIC_SHORTCUT_URL` = die iCloud-link; het zelf gehoste bestand is verwijderd (het was een oude versie).
+
+## D19. Geen automatisering nodig (2026-12-18)
+
+- Apple laat geen app of website een Opdrachten-automatisering aanmaken of meesturen, en er is geen trigger "nieuwe slaapdata". Daarom start HIT de Opdracht zelf: opent Today en ontbreekt de slaap van vannacht, dan opent de app `shortcuts://run-shortcut?name=HIT%20Health` (max. 1× per 30 min, alleen als "Connect the Shortcut" ooit getikt is). Terug in HIT ververst Today. Buiten de beginscherm-app met `x-success` terug naar `/today`; in de beginscherm-app zonder (iOS zou de link in Safari openen).
+- Gevolg: geen enkele instelling voor de gebruiker. De data komt binnen op het moment dat ze nodig is (bij het openen van Today). Nadeel: kort wisselen naar Opdrachten de eerste keer per ochtend.

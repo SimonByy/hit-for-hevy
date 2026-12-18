@@ -1,0 +1,8 @@
+.env*
+!.env.example
+proof/
+.claude/
+test-results/
+playwright-report/
+node_modules/
+.next/

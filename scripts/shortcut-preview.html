@@ -1,0 +1,223 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #F2F2F7; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #000; width: 390px; }
+  header { padding: 18px 16px 6px; }
+  header .title { font-size: 28px; font-weight: 700; }
+  header .sub { font-size: 13px; color: rgba(60,60,67,.6); margin-top: 2px; }
+  .section { font-size: 13px; text-transform: uppercase; color: rgba(60,60,67,.6); padding: 14px 16px 6px 40px; }
+  .action { display: flex; align-items: flex-start; padding: 4px 12px 4px 6px; }
+  .action.indent { padding-left: 26px; }
+  .num { width: 22px; flex: none; text-align: right; padding: 13px 6px 0 0; font-size: 11px; color: rgba(60,60,67,.45); font-variant-numeric: tabular-nums; }
+  .card { flex: 1; background: #fff; border-radius: 12px; padding: 10px 12px; box-shadow: 0 0.5px 0 rgba(0,0,0,.06); }
+  .card.ghost { background: transparent; box-shadow: none; color: rgba(60,60,67,.6); font-size: 15px; padding: 6px 4px; }
+  .row { display: flex; gap: 10px; align-items: flex-start; }
+  .ic { width: 28px; height: 28px; border-radius: 7px; display: flex; align-items: center; justify-content: center; flex: none; }
+  .body { font-size: 15px; line-height: 26px; }
+  .param { color: #007AFF; }
+  .var { display: inline-block; background: rgba(0,122,255,.12); color: #007AFF; border-radius: 6px; padding: 0 6px; line-height: 22px; margin: 0 1px; font-size: 14px; }
+  .lit { color: #000; background: rgba(118,118,128,.12); border-radius: 5px; padding: 0 4px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+  .filters { margin: 6px 0 0 38px; display: grid; gap: 4px; font-size: 14px; line-height: 22px; }
+  .filters .kv { padding-left: 12px; }
+  .hint { margin: 4px 0 0 38px; font-size: 12px; color: rgba(60,60,67,.6); }
+  footer { font-size: 12px; color: rgba(60,60,67,.6); padding: 14px 16px 22px; text-align: center; }
+</style></head><body>
+  <header><div class="title">HIT Health</div><div class="sub">What the finished Shortcut looks like. Drawing, not a screenshot.</div></header>
+  <div class="section">Your token</div>
+<div class="action">
+    <div class="num">1</div>
+    <div class="card">
+      <div class="row"><span class="ic" style="background:#FFB800"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-type" aria-hidden="true"><path d="M12 4v16"></path><path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2"></path><path d="M9 20h6"></path></svg></span><div class="body"><span class="lit">paste your token here</span></div></div>
+      <div class="hint">Import question: “Paste your HIT token”</div>
+    </div>
+  </div>
+<div class="action">
+    <div class="num">2</div>
+    <div class="card">
+      <div class="row"><span class="ic" style="background:#FF9500"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-variable" aria-hidden="true"><path d="M8 21s-4-3-4-9 4-9 4-9"></path><path d="M16 3s4 3 4 9-4 9-4 9"></path><line x1="15" x2="9" y1="9" y2="15"></line><line x1="9" x2="15" y1="9" y2="15"></line></svg></span><div class="body">Set variable <span class="param">Token</span> to <span class="var">Text</span></div></div>
+      
+    </div>
+  </div>
+<div class="section">Last night's sleep</div>
+<div class="action">
+    <div class="num">3</div>
+    <div class="card">
+      <div class="row"><span class="ic" style="background:#5E5CE6"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-moon" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"></path></svg></span><div class="body">Find <span class="param">Health Samples</span> where</div></div>
+      <div class="filters"><div><span class="param">Type</span> is <span class="param">Sleep Analysis</span></div><div><span class="param">End Date</span> is <span class="param">today</span></div></div><div class="hint">No other filters</div>
+    </div>
+  </div>
+<div class="action">
+    <div class="num">4</div>
+    <div class="card">
+      <div class="row"><span class="ic" style="background:#8E8E93"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-repeat" aria-hidden="true"><path d="m17 2 4 4-4 4"></path><path d="M3 11v-1a4 4 0 0 1 4-4h14"></path><path d="m7 22-4-4 4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></svg></span><div class="body">Repeat with each item in <span class="var">Health Samples</span></div></div>
+      
+    </div>
+  </div>
+<div class="action indent">
+    <div class="num">5</div>
+    <div class="card">
+      <div class="row"><span class="ic" style="background:#FF2D55"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-activity" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"></path></svg></span><div class="body">Get <span class="param">Start Date</span> from <span class="var">Repeat Item</span></div></div>
+      
+    </div>
+  </div>
+<div class="action indent">
+    <div class="num">6</div>
+    <div class="card">
+      <div class="row"><span class="ic" style="background:#FF3B30"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-calendar-clock" aria-hidden="true"><path d="M16 2v3"></path><path d="M17 15.5v1.7l1 .625"></path><path d="M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935"></path><path d="M3 9h9.873"></path><path d="M8 2v3"></path><circle cx="17" cy="17" r="5"></circle></svg></span><div class="body">Format <span class="var">Start Date</span> <span class="param">ISO 8601</span></div></div>
+      <div class="hint">Include ISO 8601 Time: on</div>
+    </div>
+  </div>
+<div class="action indent">
+    <div class="num">7</div>
+    <div class="card">
+      <div class="row"><span class="ic" style="background:#FF2D55"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-activity" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"></path></svg></span><div class="body">Get <span class="param">End Date</span> from <span class="var">Repeat Item</span></div></div>
+      
+    </div>
+  </div>
+<div class="action indent">
+    <div class="num">8</div>
+    <div class="card">
+      <div class="row"><span class="ic" style="background:#FF3B30"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-calendar-clock" aria-hidden="true"><path d="M16 2v3"></path><path d="M17 15.5v1.7l1 .625"></path><path d="M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935"></path><path d="M3 9h9.873"></path><path d="M8 2v3"></path><circle cx="17" cy="17" r="5"></circle></svg></span><div class="body">Format <span class="var">End Date</span> <span class="param">ISO 8601</span></div></div>
+      <div class="hint">Include ISO 8601 Time: on</div>
+    </div>
+  </div>
+<div class="action indent">
+    <div class="num">9</div>
+    <div class="card">
+      <div class="row"><span class="ic" style="background:#FF2D55"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-activity" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"></path></svg></span><div class="body">Get <span class="param">Value</span> from <span class="var">Repeat Item</span></div></div>
+      
+    </div>
+  </div>
+<div class="action indent">
+    <div class="num">10</div>
+    <div class="card">
+      <div class="row"><span class="ic" style="background:#FFB800"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-type" aria-hidden="true"><path d="M12 4v16"></path><path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2"></path><path d="M9 20h6"></path></svg></span><div class="body"><span class="lit">{"start":"</span><span class="var">Formatted Date</span><span class="lit">","end":"</span><span class="var">Formatted Date</span><span class="lit">","value":"</span><span class="var">Value</span><span class="lit">"}</span></div></div>
+      
+    </div>
+  </div>
+<div class="action marker"><div class="num"></div><div class="card ghost">End Repeat</div></div>
+<div class="action">
+    <div class="num">11</div>
+    <div class="card">
+      <div class="row"><span class="ic" style="background:#FFB800"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path><path d="M10 9H8"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></svg></span><div class="body">Combine <span class="var">Repeat Results</span> with <span class="param">Custom</span> <span class="lit">,</span></div></div>
+      
+    </div>
+  </div>
+<div class="action">
+    <div class="num">12</div>
+    <div class="card">
+      <div class="row"><span class="ic" style="background:#FFB800"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-type" aria-hidden="true"><path d="M12 4v16"></path><path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2"></path><path d="M9 20h6"></path></svg></span><div class="body"><span class="lit">[</span><span class="var">Combined Text</span><span class="lit">]</span></div></div>
+      
+    </div>
+  </div>
+<div class="action">
+    <div class="num">13</div>
+    <div class="card">
+      <div class="row"><span class="ic" style="background:#FF9500"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-variable" aria-hidden="true"><path d="M8 21s-4-3-4-9 4-9 4-9"></path><path d="M16 3s4 3 4 9-4 9-4 9"></path><line x1="15" x2="9" y1="9" y2="15"></line><line x1="9" x2="15" y1="9" y2="15"></line></svg></span><div class="body">Set variable <span class="param">Sleep</span> to <span class="var">Text</span></div></div>
+      
+    </div>
+  </div>
+<div class="section">Heart rate variability</div>
+<div class="action">
+    <div class="num">14</div>
+    <div class="card">
+      <div class="row"><span class="ic" style="background:#FF3B30"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-calendar-clock" aria-hidden="true"><path d="M16 2v3"></path><path d="M17 15.5v1.7l1 .625"></path><path d="M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935"></path><path d="M3 9h9.873"></path><path d="M8 2v3"></path><circle cx="17" cy="17" r="5"></circle></svg></span><div class="body"><span class="param">Current Date</span></div></div>
+      
+    </div>
+  </div>
+<div class="action">
+    <div class="num">15</div>
+    <div class="card">
+      <div class="row"><span class="ic" style="background:#FF3B30"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-calendar-clock" aria-hidden="true"><path d="M16 2v3"></path><path d="M17 15.5v1.7l1 .625"></path><path d="M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935"></path><path d="M3 9h9.873"></path><path d="M8 2v3"></path><circle cx="17" cy="17" r="5"></circle></svg></span><div class="body"><span class="param">Subtract</span> <span class="lit">12</span> <span class="param">hours</span> from <span class="var">Date</span></div></div>
+      <div class="hint">Then set variable NightStart</div>
+    </div>
+  </div>
+<div class="action">
+    <div class="num">16</div>
+    <div class="card">
+      <div class="row"><span class="ic" style="background:#FF2D55"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart-pulse" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path><path d="M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"></path></svg></span><div class="body">Find <span class="param">Health Samples</span> where</div></div>
+      <div class="filters"><div><span class="param">Type</span> is <span class="param">Heart Rate Variability</span></div><div><span class="param">Start Date</span> is between <span class="var">NightStart</span> and <span class="var">Current Date</span></div></div>
+    </div>
+  </div>
+<div class="action">
+    <div class="num">17</div>
+    <div class="card">
+      <div class="row"><span class="ic" style="background:#8E8E93"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-calculator" aria-hidden="true"><rect width="16" height="20" x="4" y="2" rx="2"></rect><line x1="8" x2="16" y1="6" y2="6"></line><line x1="16" x2="16" y1="14" y2="18"></line><path d="M16 10h.01"></path><path d="M12 10h.01"></path><path d="M8 10h.01"></path><path d="M12 14h.01"></path><path d="M8 14h.01"></path><path d="M12 18h.01"></path><path d="M8 18h.01"></path></svg></span><div class="body"><span class="param">Average</span> of <span class="var">Health Samples</span></div></div>
+      
+    </div>
+  </div>
+<div class="action">
+    <div class="num">18</div>
+    <div class="card">
+      <div class="row"><span class="ic" style="background:#8E8E93"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-hash" aria-hidden="true"><line x1="4" x2="20" y1="9" y2="9"></line><line x1="4" x2="20" y1="15" y2="15"></line><line x1="10" x2="8" y1="3" y2="21"></line><line x1="16" x2="14" y1="3" y2="21"></line></svg></span><div class="body">Round <span class="var">Statistics Result</span> to <span class="param">Ones Place</span></div></div>
+      
+    </div>
+  </div>
+<div class="action">
+    <div class="num">19</div>
+    <div class="card">
+      <div class="row"><span class="ic" style="background:#FF9500"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-variable" aria-hidden="true"><path d="M8 21s-4-3-4-9 4-9 4-9"></path><path d="M16 3s4 3 4 9-4 9-4 9"></path><line x1="15" x2="9" y1="9" y2="15"></line><line x1="9" x2="15" y1="9" y2="15"></line></svg></span><div class="body">Set variable <span class="param">HRV</span> to <span class="var">Rounded Number</span></div></div>
+      
+    </div>
+  </div>
+<div class="section">Resting heart rate</div>
+<div class="action">
+    <div class="num">20</div>
+    <div class="card">
+      <div class="row"><span class="ic" style="background:#FF2D55"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart-pulse" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path><path d="M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"></path></svg></span><div class="body">Find <span class="param">Health Samples</span> where</div></div>
+      <div class="filters"><div><span class="param">Type</span> is <span class="param">Resting Heart Rate</span></div><div><span class="param">Start Date</span> is in the last <span class="lit">1</span> <span class="param">day</span></div><div>Sort by <span class="param">Start Date</span> · <span class="param">Latest First</span> · Limit <span class="lit">1</span></div></div>
+    </div>
+  </div>
+<div class="action">
+    <div class="num">21</div>
+    <div class="card">
+      <div class="row"><span class="ic" style="background:#FF2D55"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-activity" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"></path></svg></span><div class="body">Get <span class="param">Value</span> from <span class="var">Health Samples</span></div></div>
+      
+    </div>
+  </div>
+<div class="action">
+    <div class="num">22</div>
+    <div class="card">
+      <div class="row"><span class="ic" style="background:#8E8E93"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-hash" aria-hidden="true"><line x1="4" x2="20" y1="9" y2="9"></line><line x1="4" x2="20" y1="15" y2="15"></line><line x1="10" x2="8" y1="3" y2="21"></line><line x1="16" x2="14" y1="3" y2="21"></line></svg></span><div class="body">Round <span class="var">Value</span> to <span class="param">Ones Place</span></div></div>
+      
+    </div>
+  </div>
+<div class="action">
+    <div class="num">23</div>
+    <div class="card">
+      <div class="row"><span class="ic" style="background:#FF9500"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-variable" aria-hidden="true"><path d="M8 21s-4-3-4-9 4-9 4-9"></path><path d="M16 3s4 3 4 9-4 9-4 9"></path><line x1="15" x2="9" y1="9" y2="15"></line><line x1="9" x2="15" y1="9" y2="15"></line></svg></span><div class="body">Set variable <span class="param">RestingHR</span> to <span class="var">Rounded Number</span></div></div>
+      
+    </div>
+  </div>
+<div class="section">Send it</div>
+<div class="action">
+    <div class="num">24</div>
+    <div class="card">
+      <div class="row"><span class="ic" style="background:#FF3B30"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-calendar-clock" aria-hidden="true"><path d="M16 2v3"></path><path d="M17 15.5v1.7l1 .625"></path><path d="M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935"></path><path d="M3 9h9.873"></path><path d="M8 2v3"></path><circle cx="17" cy="17" r="5"></circle></svg></span><div class="body">Format <span class="var">Current Date</span> <span class="param">Custom</span> <span class="lit">yyyy-MM-dd</span></div></div>
+      
+    </div>
+  </div>
+<div class="action">
+    <div class="num">25</div>
+    <div class="card">
+      <div class="row"><span class="ic" style="background:#007AFF"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-globe" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg></span><div class="body">Get contents of <span class="lit">https://hit-for-hevy.vercel.app/api/health</span></div></div>
+      <div class="filters">
+      <div>Method <span class="param">POST</span></div>
+      <div>Headers: <span class="lit">Authorization</span> = <span class="lit">Bearer </span><span class="var">Token</span></div>
+      <div>Request Body <span class="param">JSON</span></div>
+      <div class="kv"><span class="lit">date</span> <span class="var">Formatted Date</span></div>
+      <div class="kv"><span class="lit">source</span> <span class="lit">apple_shortcut</span></div>
+      <div class="kv"><span class="lit">sleep_segments</span> <span class="var">Sleep</span></div>
+      <div class="kv"><span class="lit">hrv_ms</span> <span class="var">HRV</span></div>
+      <div class="kv"><span class="lit">resting_hr</span> <span class="var">RestingHR</span></div>
+    </div>
+    </div>
+  </div>
+<div class="action">
+    <div class="num">26</div>
+    <div class="card">
+      <div class="row"><span class="ic" style="background:#FF3B30"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bell" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"></path><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"></path></svg></span><div class="body">Show notification <span class="lit">HIT: health data sent</span></div></div>
+      
+    </div>
+  </div>
+  <footer>Names may differ a little in other languages.</footer>
+</body></html>

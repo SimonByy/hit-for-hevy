@@ -1,0 +1,405 @@
+import { describe, expect, it } from "vitest";
+import {
+  computeTargets,
+  explain,
+  roundToStep,
+  type Ctx,
+  type Goal,
+  type HistSet,
+  type PlanSet,
+  type Session,
+  type SetType,
+} from "@/lib/progression";
+
+const baseCtx: Ctx = {
+  goal: "maintain",
+  defaultRepRange: { min: 6, max: 10 },
+  stepKg: 2.5,
+  kind: "weight",
+  choice: "none",
+  badNightsInARow: 0,
+};
+
+const ctx = (over: Partial<Ctx> = {}): Ctx => ({ ...baseCtx, ...over });
+
+const normalPlan: PlanSet[] = [{ type: "normal", repRange: { start: 6, end: 10 } }];
+
+const set = (weightKg: number | null, reps: number | null, type: SetType = "normal"): HistSet => ({
+  type,
+  weightKg,
+  reps,
+});
+
+// One day apart; day 1 is the oldest.
+function session(day: number, sets: HistSet[], badNight = false): Session {
+  return {
+    workoutId: `w${day}`,
+    startTime: new Date(Date.UTC(2026, 0, day, 10)).toISOString(),
+    sets,
+    badNight,
+  };
+}
+
+// Single normal set per session at one weight; reps listed oldest first.
+function singles(weightKg: number | null, repsOldestFirst: number[], badNights: boolean[] = []): Session[] {
+  return repsOldestFirst.map((reps, i) => session(i + 1, [set(weightKg, reps)], badNights[i] ?? false));
+}
+
+const goals: Goal[] = ["cut", "maintain", "bulk"];
+
+describe("computeTargets: rule table (D13)", () => {
+  for (const goal of goals) {
+    it(`86 kg: 7, 8, 7, 8, 4 -> basis 86 x 6 (averaged), target 86 x 7 [${goal}]`, () => {
+      const [t] = computeTargets(normalPlan, singles(86, [7, 8, 7, 8, 4]), ctx({ goal }));
+      expect(t.basis).toEqual({ weightKg: 86, reps: 6 });
+      expect(t.target).toEqual({ weightKg: 86, reps: 7 });
+      expect(t.detail?.average).toBeCloseTo(6.33, 2);
+      expect(t.detail?.lastReps).toBe(4);
+      expect(t.reason).toBe("plus_one");
+    });
+  }
+
+  it("86 kg: 6, 7, 8 -> basis 86 x 8, target 86 x 9", () => {
+    const [t] = computeTargets(normalPlan, singles(86, [6, 7, 8]), ctx());
+    expect(t.basis).toEqual({ weightKg: 86, reps: 8 });
+    expect(t.target).toEqual({ weightKg: 86, reps: 9 });
+    expect(t.detail?.average).toBeUndefined();
+  });
+
+  it("86 kg: 8, 9, 10 (step 2.5) -> basis 86 x 10, target 88.5 x 6 (top of range)", () => {
+    const [t] = computeTargets(normalPlan, singles(86, [8, 9, 10]), ctx());
+    expect(t.basis).toEqual({ weightKg: 86, reps: 10 });
+    expect(t.target).toEqual({ weightKg: 88.5, reps: 6 });
+    expect(t.reason).toBe("top_of_range");
+  });
+
+  it("86 kg: 6, 7, 8, two bad nights (badNightsInARow 2) -> basis 86 x 8, target 86 x 8", () => {
+    const [t] = computeTargets(normalPlan, singles(86, [6, 7, 8]), ctx({ badNightsInARow: 2 }));
+    expect(t.basis).toEqual({ weightKg: 86, reps: 8 });
+    expect(t.target).toEqual({ weightKg: 86, reps: 8 });
+    expect(t.reason).toBe("two_bad_nights");
+  });
+
+  it("86 kg: 8, 8, 8, Cut -> basis 86 x 8, target 86 x 8 (stalled)", () => {
+    const [t] = computeTargets(normalPlan, singles(86, [8, 8, 8]), ctx({ goal: "cut" }));
+    expect(t.basis).toEqual({ weightKg: 86, reps: 8 });
+    expect(t.target).toEqual({ weightKg: 86, reps: 8 });
+    expect(t.reason).toBe("stalled");
+  });
+
+  it("80 kg: 8, 8, 8, Bulk -> basis 80 x 8, target 80 x 9 (no stall rule for bulk)", () => {
+    const [t] = computeTargets(normalPlan, singles(80, [8, 8, 8]), ctx({ goal: "bulk" }));
+    expect(t.basis).toEqual({ weightKg: 80, reps: 8 });
+    expect(t.target).toEqual({ weightKg: 80, reps: 9 });
+    expect(t.reason).toBe("plus_one");
+  });
+
+  it("first work target 86 kg, one warm-up -> warm-up target 42.5 x 5", () => {
+    const plan: PlanSet[] = [
+      { type: "warmup", repRange: null },
+      { type: "normal", repRange: { start: 6, end: 10 } },
+    ];
+    const targets = computeTargets(plan, singles(86, [6, 7, 8]), ctx());
+    expect(targets[1].target).toEqual({ weightKg: 86, reps: 9 });
+    expect(targets[0].target).toEqual({ weightKg: 42.5, reps: 5 });
+    expect(targets[0].label).toBe("Warm-up");
+    expect(targets[0].reason).toBe("warmup");
+  });
+
+  it("86 kg: 6, 7, 8, last night 5h20 and the night before 5h40 (badNightsInARow 2) -> 86 x 8", () => {
+    const [t] = computeTargets(normalPlan, singles(86, [6, 7, 8]), ctx({ badNightsInARow: 2 }));
+    expect(t.target).toEqual({ weightKg: 86, reps: 8 });
+  });
+
+  it("86 kg: 6, 7, 8, one night of 5h20 (badNightsInARow 1) -> basis 86 x 8, target 86 x 9", () => {
+    const [t] = computeTargets(normalPlan, singles(86, [6, 7, 8]), ctx({ badNightsInARow: 1 }));
+    expect(t.basis).toEqual({ weightKg: 86, reps: 8 });
+    expect(t.target).toEqual({ weightKg: 86, reps: 9 });
+  });
+
+  it("86 kg: 6, 7, 8, one night 4h30, choice match -> basis 86 x 8, target 86 x 8", () => {
+    const [t] = computeTargets(normalPlan, singles(86, [6, 7, 8]), ctx({ badNightsInARow: 1, choice: "match" }));
+    expect(t.target).toEqual({ weightKg: 86, reps: 8 });
+    expect(t.reason).toBe("match_choice");
+  });
+
+  it("86 kg: 6, 7, 8, one night 4h30, choice train -> basis 86 x 8, target 86 x 9", () => {
+    const [t] = computeTargets(normalPlan, singles(86, [6, 7, 8]), ctx({ badNightsInARow: 1, choice: "train" }));
+    expect(t.basis).toEqual({ weightKg: 86, reps: 8 });
+    expect(t.target).toEqual({ weightKg: 86, reps: 9 });
+  });
+});
+
+describe("computeTargets: warm-ups", () => {
+  it("two warm-ups -> 50% x 5 = 42.5 x 5 and 70% x 3 = 60 x 3", () => {
+    const plan: PlanSet[] = [
+      { type: "warmup", repRange: null },
+      { type: "warmup", repRange: null },
+      { type: "normal", repRange: { start: 6, end: 10 } },
+    ];
+    const t = computeTargets(plan, singles(86, [6, 7, 8]), ctx());
+    expect(t[0].label).toBe("Warm-up 1");
+    expect(t[0].target).toEqual({ weightKg: 42.5, reps: 5 });
+    expect(t[1].label).toBe("Warm-up 2");
+    expect(t[1].target).toEqual({ weightKg: 60, reps: 3 });
+  });
+
+  it("three warm-ups -> 40% x 6 = 35 x 6, 60% x 4 = 52.5 x 4, 80% x 2 = 70 x 2", () => {
+    const plan: PlanSet[] = [
+      { type: "warmup", repRange: null },
+      { type: "warmup", repRange: null },
+      { type: "warmup", repRange: null },
+      { type: "normal", repRange: { start: 6, end: 10 } },
+    ];
+    const t = computeTargets(plan, singles(86, [6, 7, 8]), ctx());
+    expect(t[0].target).toEqual({ weightKg: 35, reps: 6 });
+    expect(t[1].target).toEqual({ weightKg: 52.5, reps: 4 });
+    expect(t[2].target).toEqual({ weightKg: 70, reps: 2 });
+  });
+
+  it("four warm-ups -> the 4th gets no target (extra_warmup)", () => {
+    const plan: PlanSet[] = [
+      { type: "warmup", repRange: null },
+      { type: "warmup", repRange: null },
+      { type: "warmup", repRange: null },
+      { type: "warmup", repRange: null },
+      { type: "normal", repRange: { start: 6, end: 10 } },
+    ];
+    const t = computeTargets(plan, singles(86, [6, 7, 8]), ctx());
+    expect(t[3].target).toBeNull();
+    expect(t[3].reason).toBe("extra_warmup");
+    expect(t[3].label).toBe("Warm-up 4");
+  });
+
+  it("warm-ups get no target when the first work set has no target", () => {
+    const plan: PlanSet[] = [
+      { type: "warmup", repRange: null },
+      { type: "normal", repRange: { start: 6, end: 10 } },
+    ];
+    const t = computeTargets(plan, [], ctx());
+    expect(t[0].target).toBeNull();
+    expect(t[0].reason).toBe("no_history");
+  });
+
+  it("warm-ups get no target for a skipped exercise kind", () => {
+    const plan: PlanSet[] = [{ type: "warmup", repRange: null }, ...normalPlan];
+    const t = computeTargets(plan, singles(86, [6, 7, 8]), ctx({ kind: "skip" }));
+    expect(t[0].target).toBeNull();
+    expect(t[0].reason).toBe("skipped_kind");
+  });
+});
+
+describe("computeTargets: failure and drop sets", () => {
+  it("failure set with badNightsInARow 1 -> basis, bad_night_failure", () => {
+    const plan: PlanSet[] = [{ type: "failure", repRange: { start: 6, end: 10 } }];
+    const history = [
+      session(1, [set(86, 6, "failure")]),
+      session(2, [set(86, 7, "failure")]),
+      session(3, [set(86, 8, "failure")]),
+    ];
+    const [t] = computeTargets(plan, history, ctx({ badNightsInARow: 1 }));
+    expect(t.basis).toEqual({ weightKg: 86, reps: 8 });
+    expect(t.target).toEqual({ weightKg: 86, reps: 8 });
+    expect(t.reason).toBe("bad_night_failure");
+    expect(t.label).toBe("Failure");
+  });
+
+  it("failure set with choice train and 2 bad nights -> +1 rep", () => {
+    const plan: PlanSet[] = [{ type: "failure", repRange: { start: 6, end: 10 } }];
+    const history = [
+      session(1, [set(86, 6, "failure")]),
+      session(2, [set(86, 7, "failure")]),
+      session(3, [set(86, 8, "failure")]),
+    ];
+    const [t] = computeTargets(plan, history, ctx({ badNightsInARow: 2, choice: "train" }));
+    expect(t.target).toEqual({ weightKg: 86, reps: 9 });
+    expect(t.reason).toBe("plus_one");
+  });
+
+  it("drop set after failure (target 80 x 9, drop history 60 x 10) -> 60 x 11", () => {
+    const plan: PlanSet[] = [
+      { type: "failure", repRange: { start: 6, end: 10 } },
+      { type: "dropset", repRange: null },
+    ];
+    const history = [
+      session(1, [set(80, 6, "failure"), set(60, 10, "dropset")]),
+      session(2, [set(80, 7, "failure"), set(60, 10, "dropset")]),
+      session(3, [set(80, 8, "failure"), set(60, 10, "dropset")]),
+    ];
+    const t = computeTargets(plan, history, ctx());
+    expect(t[0].target).toEqual({ weightKg: 80, reps: 9 });
+    expect(t[1].target).toEqual({ weightKg: 60, reps: 11 });
+    expect(t[1].reason).toBe("drop");
+    expect(t[1].label).toBe("Drop");
+  });
+
+  it("drop set with choice match -> basis", () => {
+    const plan: PlanSet[] = [
+      { type: "failure", repRange: { start: 6, end: 10 } },
+      { type: "dropset", repRange: null },
+    ];
+    const history = [
+      session(1, [set(80, 6, "failure"), set(60, 10, "dropset")]),
+      session(2, [set(80, 7, "failure"), set(60, 10, "dropset")]),
+      session(3, [set(80, 8, "failure"), set(60, 10, "dropset")]),
+    ];
+    const t = computeTargets(plan, history, ctx({ choice: "match" }));
+    expect(t[1].target).toEqual({ weightKg: 60, reps: 10 });
+    expect(t[1].reason).toBe("match_choice");
+  });
+
+  it("drop set without its own history -> no_history", () => {
+    const plan: PlanSet[] = [
+      { type: "failure", repRange: { start: 6, end: 10 } },
+      { type: "dropset", repRange: null },
+    ];
+    const history = [session(1, [set(80, 8, "failure")])];
+    const t = computeTargets(plan, history, ctx());
+    expect(t[1].target).toBeNull();
+    expect(t[1].reason).toBe("no_history");
+  });
+});
+
+describe("computeTargets: stall detection with bad nights", () => {
+  it("bad-night session is ignored: 8 (ok), 7 (bad), 8 (ok), 8 (ok) -> stalled, 86 x 8", () => {
+    const history = singles(86, [8, 7, 8, 8], [false, true, false, false]);
+    const [t] = computeTargets(normalPlan, history, ctx({ goal: "cut" }));
+    expect(t.target).toEqual({ weightKg: 86, reps: 8 });
+    expect(t.reason).toBe("stalled");
+  });
+
+  it("fewer than 3 good sessions at this weight -> not stalled, 8 (ok), 8 (bad), 8 (bad), 8 (ok) -> 86 x 9", () => {
+    const history = singles(86, [8, 8, 8, 8], [false, true, true, false]);
+    const [t] = computeTargets(normalPlan, history, ctx({ goal: "cut" }));
+    expect(t.target).toEqual({ weightKg: 86, reps: 9 });
+    expect(t.reason).toBe("plus_one");
+  });
+});
+
+describe("computeTargets: edge cases", () => {
+  it("no history -> target null, basis null, no_history", () => {
+    const [t] = computeTargets(normalPlan, [], ctx());
+    expect(t.basis).toBeNull();
+    expect(t.target).toBeNull();
+    expect(t.reason).toBe("no_history");
+  });
+
+  it("kind skip -> every set target null, skipped_kind", () => {
+    const plan: PlanSet[] = [
+      { type: "warmup", repRange: null },
+      { type: "normal", repRange: { start: 6, end: 10 } },
+    ];
+    const t = computeTargets(plan, singles(86, [6, 7, 8]), ctx({ kind: "skip" }));
+    for (const x of t) {
+      expect(x.target).toBeNull();
+      expect(x.reason).toBe("skipped_kind");
+    }
+  });
+
+  it("kind reps: 10, 11, 12 reps -> 13 reps, no weight", () => {
+    const history = singles(null, [10, 11, 12]);
+    const [t] = computeTargets(normalPlan, history, ctx({ kind: "reps" }));
+    expect(t.target).toEqual({ weightKg: null, reps: 13 });
+  });
+
+  it("kind reps: above the range max still only +1 rep, no weight added (9, 10, 11 -> 12 reps)", () => {
+    const history = singles(null, [9, 10, 11]);
+    const [t] = computeTargets(normalPlan, history, ctx({ kind: "reps" }));
+    expect(t.target).toEqual({ weightKg: null, reps: 12 });
+    expect(t.reason).toBe("plus_one");
+  });
+
+  it("second normal plan set matches the second normal set in history", () => {
+    const plan: PlanSet[] = [
+      { type: "normal", repRange: { start: 6, end: 10 } },
+      { type: "normal", repRange: { start: 6, end: 10 } },
+    ];
+    const history = [
+      session(1, [set(86, 6), set(80, 5)]),
+      session(2, [set(86, 7), set(80, 6)]),
+      session(3, [set(86, 8), set(80, 7)]),
+    ];
+    const t = computeTargets(plan, history, ctx());
+    expect(t[0].label).toBe("Set 1");
+    expect(t[0].target).toEqual({ weightKg: 86, reps: 9 });
+    expect(t[1].label).toBe("Set 2");
+    expect(t[1].basis).toEqual({ weightKg: 80, reps: 7 });
+    expect(t[1].target).toEqual({ weightKg: 80, reps: 8 });
+  });
+
+  it("history passed newest-first gives the same result", () => {
+    const oldestFirst = singles(86, [6, 7, 8]);
+    const newestFirst = [...oldestFirst].reverse();
+    const a = computeTargets(normalPlan, oldestFirst, ctx());
+    const b = computeTargets(normalPlan, newestFirst, ctx());
+    expect(b).toEqual(a);
+    expect(b[0].target).toEqual({ weightKg: 86, reps: 9 });
+  });
+});
+
+describe("roundToStep", () => {
+  it("43 with step 2.5 -> 42.5", () => {
+    expect(roundToStep(43, 2.5)).toBe(42.5);
+  });
+
+  it("43.75 with step 2.5 -> 45 (tie rounds up)", () => {
+    expect(roundToStep(43.75, 2.5)).toBe(45);
+  });
+
+  it("88.5 with step 2.5 -> 87.5 (nearest multiple; 88.5 is off the 2.5 grid)", () => {
+    expect(roundToStep(88.5, 2.5)).toBe(87.5);
+  });
+});
+
+describe("explain", () => {
+  it("plus_one: names the last set and asks for one more rep", () => {
+    const [t] = computeTargets(normalPlan, singles(86, [6, 7, 8]), ctx());
+    expect(explain(t, ctx())).toBe("You did 86 × 8 last time, so try one more rep.");
+  });
+
+  it("top_of_range: names the range, the step and the reset", () => {
+    const [t] = computeTargets(normalPlan, singles(86, [8, 9, 10]), ctx());
+    expect(explain(t, ctx())).toBe(
+      "You reached the top of your 6-10 range, so add 2.5 kg and start again at 6 reps.",
+    );
+  });
+
+  it("stalled: explains the match", () => {
+    const [t] = computeTargets(normalPlan, singles(86, [8, 8, 8]), ctx({ goal: "cut" }));
+    expect(explain(t, ctx({ goal: "cut" }))).toBe(
+      "No progress at this weight in your last 3 sessions, so match last time.",
+    );
+  });
+
+  it("averaged basis: mentions the last session and the average", () => {
+    const [t] = computeTargets(normalPlan, singles(86, [7, 8, 7, 8, 4]), ctx());
+    expect(explain(t, ctx())).toBe(
+      "Your last session (4) was well below your recent average (6.3), so the base is 6, and you try 7.",
+    );
+  });
+
+  it("no_history: says there is no history yet", () => {
+    const [t] = computeTargets(normalPlan, [], ctx());
+    expect(explain(t, ctx())).toBe("No history for this set yet.");
+  });
+
+  it("skipped_kind: says timed and distance exercises get no targets", () => {
+    const [t] = computeTargets(normalPlan, singles(86, [6, 7, 8]), ctx({ kind: "skip" }));
+    expect(explain(t, ctx({ kind: "skip" }))).toBe("Timed and distance exercises don't get targets.");
+  });
+});
+
+describe("explain uses the routine's own rep range", () => {
+  it("mentions 8-12 when the routine set has that range", () => {
+    const sessions = [8, 9, 12].map((reps, i) => ({
+      workoutId: `w${i}`,
+      startTime: `2026-12-0${i + 1}T10:00:00Z`,
+      badNight: false,
+      sets: [{ type: "normal" as const, weightKg: 50, reps }],
+    }));
+    const ctx = { goal: "maintain" as const, defaultRepRange: { min: 6, max: 10 }, stepKg: 2.5, kind: "weight" as const, choice: "none" as const, badNightsInARow: 0 };
+    const [t] = computeTargets([{ type: "normal", repRange: { start: 8, end: 12 } }], sessions, ctx);
+    expect(t.target).toEqual({ weightKg: 52.5, reps: 8 });
+    expect(explain(t, ctx)).toContain("8-12");
+  });
+});

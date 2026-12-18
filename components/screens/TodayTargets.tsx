@@ -1,0 +1,338 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Info } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { BottomSheet } from "@/components/ui/BottomSheet";
+import { InsetGroup } from "@/components/ui/InsetGroup";
+import { SyncButton } from "@/components/screens/SyncButton";
+import { LargeTitlePage } from "@/components/ui/LargeTitlePage";
+import { PrimaryButton } from "@/components/ui/PrimaryButton";
+import { Row } from "@/components/ui/Row";
+import { Stepper } from "@/components/ui/Stepper";
+import { apiRequest } from "@/lib/client-api";
+import { formatWeight } from "@/lib/notes";
+import type { SetTarget } from "@/lib/progression";
+import type { ExerciseTargets } from "@/lib/targets-server";
+import { weightStepBounds, weightStepDisplay, weightStepKgFromDisplay, type WeightUnit } from "@/lib/units";
+
+const DEBOUNCE_MS = 400;
+/** Height of the action bar before it has been measured. */
+const BAR_FALLBACK_PX = 74;
+
+type Phase = "idle" | "saving" | "added" | "undoing" | "unchanged" | "restored";
+type ErrorState = { code: string; message: string };
+type ApplyResponse = { status: "unchanged"; backupId: string | null } | { status: "written"; backupId: string };
+
+type TodayTargetsProps = {
+  routineId: string;
+  title: string;
+  unit: WeightUnit;
+  defaultStepKg: number;
+  exercises: ExerciseTargets[];
+  /** Today's backup of this routine, when one exists. Starts the bar in the "Added to Hevy" state. */
+  initialBackupId: string | null;
+  /** Rendered above the exercises: the sleep rating and the rough-night card. */
+  top?: ReactNode;
+};
+
+/** A weight with its reps, e.g. "86 × 7" or "12 reps" for bodyweight. */
+function formatValue(weightKg: number | null, reps: number, unit: WeightUnit): string {
+  return weightKg === null ? `${reps} reps` : `${formatWeight(weightKg, unit)} × ${reps}`;
+}
+
+function TargetRow({ target, unit }: { target: SetTarget; unit: WeightUnit }) {
+  return (
+    <div className="flex min-h-[44px] items-center gap-3 px-4 py-[11px]">
+      <div className="min-w-0 flex-1">
+        <div className="text-[17px] text-label">{target.label}</div>
+        <div className="tnum text-[13px] leading-[16px] text-secondary">
+          {target.basis ? `Last ${formatValue(target.basis.weightKg, target.basis.reps, unit)}` : "Last –"}
+        </div>
+      </div>
+      {target.target ? (
+        <div className="tnum text-[17px] font-semibold text-label">
+          {formatValue(target.target.weightKg, target.target.reps, unit)}
+        </div>
+      ) : (
+        <div className="text-[17px] text-secondary">–</div>
+      )}
+    </div>
+  );
+}
+
+/** Today's routine with the targets per exercise, and the action bar to write them into Hevy. */
+export function TodayTargets({ routineId, title, unit, defaultStepKg, exercises, initialBackupId, top }: TodayTargetsProps) {
+  const router = useRouter();
+  const [phase, setPhase] = useState<Phase>(initialBackupId === null ? "idle" : "added");
+  const [backupId, setBackupId] = useState<string | null>(initialBackupId);
+  const [error, setError] = useState<ErrorState | null>(null);
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const [steps, setSteps] = useState<Record<string, number>>(() =>
+    Object.fromEntries(exercises.map((exercise) => [exercise.templateId, exercise.stepKg])),
+  );
+
+  // Step changes are merged and sent after a short pause, so a run of stepper taps makes one request per exercise.
+  const pending = useRef<Record<string, number>>({});
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const [barHeight, setBarHeight] = useState(BAR_FALLBACK_PX);
+
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver(() => setBarHeight(bar.offsetHeight));
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (timer.current !== null) {
+        clearTimeout(timer.current);
+        timer.current = null;
+        const batch = pending.current;
+        pending.current = {};
+        sendSteps(batch, () => undefined);
+      }
+    };
+    // Only on unmount: the cleanup flushes whatever is still waiting.
+  }, []);
+
+  const bounds = weightStepBounds(unit);
+  const hasTargets = exercises.some((exercise) => exercise.targets.some((target) => target.target !== null));
+  const open = openIndex === null ? null : (exercises[openIndex] ?? null);
+
+  function stepFor(exercise: ExerciseTargets): number {
+    return steps[exercise.templateId] ?? exercise.stepKg;
+  }
+
+  function sendSteps(batch: Record<string, number>, onDone: () => void) {
+    const entries = Object.entries(batch);
+    if (entries.length === 0) {
+      onDone();
+      return;
+    }
+    void Promise.all(
+      entries.map(([exerciseTemplateId, stepKg]) =>
+        apiRequest("/api/exercise-steps", { method: "PUT", body: { exerciseTemplateId, stepKg } }),
+      ),
+    ).then((results) => {
+      const failed = results.find((result) => !result.ok);
+      if (failed !== undefined && !failed.ok) {
+        setError({ code: failed.code, message: failed.message });
+      }
+      onDone();
+    });
+  }
+
+  function flushSteps() {
+    timer.current = null;
+    const batch = pending.current;
+    pending.current = {};
+    sendSteps(batch, () => router.refresh());
+  }
+
+  function changeStep(templateId: string, displayValue: number) {
+    const kg = weightStepKgFromDisplay(displayValue, unit);
+    setSteps((previous) => ({ ...previous, [templateId]: kg }));
+    pending.current = { ...pending.current, [templateId]: kg };
+    if (timer.current !== null) {
+      clearTimeout(timer.current);
+    }
+    timer.current = setTimeout(flushSteps, DEBOUNCE_MS);
+    setPhase((current) => (current === "unchanged" ? "idle" : current));
+  }
+
+  async function resetStep(templateId: string) {
+    delete pending.current[templateId];
+    setSteps((previous) => ({ ...previous, [templateId]: defaultStepKg }));
+    const result = await apiRequest("/api/exercise-steps", {
+      method: "PUT",
+      body: { exerciseTemplateId: templateId, stepKg: null },
+    });
+    if (result.ok) {
+      router.refresh();
+    } else {
+      setError({ code: result.code, message: result.message });
+    }
+  }
+
+  async function addToHevy() {
+    setPhase("saving");
+    setError(null);
+    const result = await apiRequest<ApplyResponse>("/api/targets/apply", {
+      method: "POST",
+      body: { routineId },
+    });
+    if (!result.ok) {
+      setError({ code: result.code, message: result.message });
+      setPhase("idle");
+      return;
+    }
+    if (result.data.status === "unchanged") {
+      if (result.data.backupId) {
+        setBackupId(result.data.backupId);
+        setPhase("added");
+      } else {
+        setPhase("unchanged");
+      }
+      return;
+    }
+    setBackupId(result.data.backupId);
+    setPhase("added");
+  }
+
+  async function undo() {
+    if (backupId === null) {
+      return;
+    }
+    setPhase("undoing");
+    setError(null);
+    const result = await apiRequest<{ status: "undone" }>("/api/targets/undo", {
+      method: "POST",
+      body: { backupId },
+    });
+    if (!result.ok) {
+      setError({ code: result.code, message: result.message });
+      if (result.code === "undo_expired" || result.code === "undo_stale") {
+        setBackupId(null);
+        setPhase("idle");
+      } else {
+        setPhase("added");
+      }
+      return;
+    }
+    setBackupId(null);
+    setPhase("restored");
+  }
+
+  let bar: ReactNode;
+  if (phase === "added" || phase === "undoing") {
+    bar = (
+      <div className="flex h-[50px] items-center justify-between gap-3">
+        <span role="status" className="text-[17px] text-label">Added to Hevy</span>
+        <button
+          type="button"
+          onClick={undo}
+          disabled={phase === "undoing"}
+          className="flex min-h-[44px] items-center px-2 text-[17px] font-semibold text-accent disabled:opacity-40"
+        >
+          Undo
+        </button>
+      </div>
+    );
+  } else if (phase === "unchanged") {
+    bar = (
+      <div className="flex h-[50px] items-center">
+        <span role="status" className="text-[17px] text-label">Already in Hevy</span>
+      </div>
+    );
+  } else if (phase === "restored") {
+    bar = (
+      <div className="flex items-center gap-3">
+        <span role="status" className="shrink-0 text-[15px] text-secondary">Notes restored</span>
+        <div className="min-w-0 flex-1">
+          <PrimaryButton onClick={addToHevy} disabled={!hasTargets}>
+            Add to Hevy
+          </PrimaryButton>
+        </div>
+      </div>
+    );
+  } else {
+    bar = (
+      <PrimaryButton onClick={addToHevy} disabled={!hasTargets || phase === "saving"}>
+        {phase === "saving" ? "Adding…" : "Add to Hevy"}
+      </PrimaryButton>
+    );
+  }
+
+  return (
+    <LargeTitlePage title={title} right={<SyncButton />}>
+      {top}
+      {exercises.map((exercise, i) => (
+        <InsetGroup key={`${i}-${exercise.templateId}`}>
+          <button
+            type="button"
+            onClick={() => setOpenIndex(i)}
+            className="flex min-h-[44px] w-full items-center gap-3 px-4 py-[11px] text-left text-[17px] font-semibold text-label active:bg-fill"
+          >
+            <span className="min-w-0 flex-1">{exercise.title}</span>
+            <Info size={18} strokeWidth={2} className="shrink-0 text-secondary" aria-hidden="true" />
+            <span className="sr-only">How the targets are set</span>
+          </button>
+          {exercise.kind === "skip" ? (
+            <div className="flex min-h-[44px] items-center px-4 py-[11px] text-[17px] text-secondary">
+              No targets for timed or distance exercises
+            </div>
+          ) : (
+            exercise.targets.map((target, j) => <TargetRow key={j} target={target} unit={unit} />)
+          )}
+        </InsetGroup>
+      ))}
+
+      {!hasTargets ? (
+        <p className="px-8 pb-6 text-center text-[13px] leading-[18px] text-secondary">
+          No history yet for this routine. Log it once in Hevy first.
+        </p>
+      ) : null}
+
+      <div aria-hidden="true" style={{ height: barHeight }} />
+
+      <div
+        ref={barRef}
+        className="fixed inset-x-0 bottom-[calc(49px+env(safe-area-inset-bottom))] z-30 border-t-[0.5px] border-separator bg-app px-4 pt-3 pb-3"
+      >
+        {error !== null ? (
+          <p role="alert" className="pb-2 text-[15px] leading-[20px] text-destructive">
+            {error.message}
+            {error.code === "hevy_disconnected" ? (
+              <>
+                {" "}
+                <Link href="/connect" className="text-accent">
+                  Connect Hevy
+                </Link>
+              </>
+            ) : null}
+          </p>
+        ) : null}
+        {bar}
+      </div>
+
+      <BottomSheet open={open !== null} onClose={() => setOpenIndex(null)} title={open?.title ?? ""}>
+        {open !== null ? (
+          <>
+            <p className="px-4 pb-4 text-[15px] leading-[20px] text-secondary">{open.explanation}</p>
+            {open.kind !== "skip" ? (
+              <InsetGroup header="Weight step">
+                <Row
+                  label="Weight step"
+                  trailing={
+                    <Stepper
+                      label="weight step"
+                      inputLabel="Weight step"
+                      value={weightStepDisplay(stepFor(open), unit)}
+                      min={bounds.min}
+                      max={bounds.max}
+                      step={bounds.step}
+                      decimals={2}
+                      suffix={unit}
+                      onChange={(value) => changeStep(open.templateId, value)}
+                    />
+                  }
+                />
+                <Row
+                  label={`Use default (${weightStepDisplay(defaultStepKg, unit)} ${unit})`}
+                  onClick={() => resetStep(open.templateId)}
+                />
+              </InsetGroup>
+            ) : null}
+          </>
+        ) : null}
+      </BottomSheet>
+    </LargeTitlePage>
+  );
+}

@@ -1,0 +1,237 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildPutBody,
+  kindFromTemplateType,
+  notesOf,
+  planFromExercise,
+  routineShape,
+  sameNotes,
+  sameShape,
+  sessionsFromHistory,
+  type HevyExercise,
+  type HevyHistoryEntry,
+  type HevyRoutine,
+} from "@/lib/routine";
+
+const exercise: HevyExercise = {
+  index: 0,
+  title: "Bench Press",
+  exercise_template_id: "TPL-1",
+  superset_id: null,
+  rest_seconds: 90,
+  notes: "old deprecated note",
+  pinned_notes: [
+    { id: "p-1", content: "seat 4", created_at: "2026-12-01T10:00:00Z" },
+    { id: "p-2", content: "Set 1: 86 x 6 | 🎯 86 x 7", created_at: "2026-12-02T10:00:00Z" },
+  ],
+  sets: [
+    { index: 0, type: "warmup", weight_kg: 40, reps: 5, distance_meters: null, duration_seconds: null, custom_metric: null, rep_range: null },
+    { index: 1, type: "normal", weight_kg: 86, reps: 6, distance_meters: null, duration_seconds: null, custom_metric: null, rep_range: { start: 6, end: 10 } },
+    { index: 2, type: "normal", weight_kg: 86, reps: 6, distance_meters: null, duration_seconds: null, custom_metric: null, rep_range: { start: null, end: null } },
+  ],
+};
+
+const squat: HevyExercise = {
+  index: 1,
+  title: "Squat",
+  exercise_template_id: "TPL-2",
+  superset_id: 3,
+  rest_seconds: 120,
+  pinned_notes: [],
+  sets: [
+    { index: 0, type: "normal", weight_kg: 100, reps: 5, distance_meters: null, duration_seconds: null, custom_metric: null, rep_range: null },
+  ],
+};
+
+const routine: HevyRoutine = {
+  id: "R-1",
+  title: "Legs",
+  folder_id: 42,
+  notes: "Warm up well",
+  exercises: [exercise, squat],
+};
+
+describe("kindFromTemplateType", () => {
+  it("maps weight and reps-only types", () => {
+    expect(kindFromTemplateType("weight_reps", false)).toBe("weight");
+    expect(kindFromTemplateType("reps_only", false)).toBe("reps");
+  });
+
+  it("maps bodyweight by whether the history has weight", () => {
+    expect(kindFromTemplateType("bodyweight_reps", true)).toBe("weight");
+    expect(kindFromTemplateType("bodyweight_reps", false)).toBe("reps");
+  });
+
+  it("skips assisted, duration, distance and unknown types", () => {
+    for (const type of ["bodyweight_assisted_reps", "duration", "weight_duration", "distance_duration", "short_distance_weight", "something_new"]) {
+      expect(kindFromTemplateType(type, true)).toBe("skip");
+    }
+  });
+});
+
+describe("planFromExercise", () => {
+  it("keeps set types in order and normalizes rep ranges", () => {
+    expect(planFromExercise(exercise)).toEqual([
+      { type: "warmup", repRange: null },
+      { type: "normal", repRange: { start: 6, end: 10 } },
+      { type: "normal", repRange: null },
+    ]);
+  });
+
+  it("treats a rep range with missing bounds as a range with nulls", () => {
+    const partial: HevyExercise = {
+      ...squat,
+      sets: [{ ...squat.sets[0]!, rep_range: { start: 8, end: undefined as unknown as null } }],
+    };
+    expect(planFromExercise(partial)).toEqual([{ type: "normal", repRange: { start: 8, end: null } }]);
+  });
+});
+
+describe("sessionsFromHistory", () => {
+  const entry = (workoutId: string, start: string, setType: HevyHistoryEntry["set_type"], reps: number): HevyHistoryEntry => ({
+    workout_id: workoutId,
+    workout_start_time: start,
+    set_type: setType,
+    weight_kg: 80,
+    reps,
+  });
+
+  it("groups by workout, keeps the order of first appearance and the set order", () => {
+    const sessions = sessionsFromHistory([
+      entry("W2", "2026-12-15T18:00:00Z", "warmup", 5),
+      entry("W2", "2026-12-15T18:00:00Z", "normal", 8),
+      entry("W2", "2026-12-15T18:00:00Z", "normal", 7),
+      entry("W1", "2026-12-08T18:00:00Z", "normal", 9),
+    ]);
+    expect(sessions.map((s) => s.workoutId)).toEqual(["W2", "W1"]);
+    expect(sessions[0]!.sets.map((s) => [s.type, s.reps])).toEqual([
+      ["warmup", 5],
+      ["normal", 8],
+      ["normal", 7],
+    ]);
+    expect(sessions[0]!.startTime).toBe("2026-12-15T18:00:00Z");
+    expect(sessions[0]!.badNight).toBe(false);
+  });
+
+  it("marks a session as a bad night when its local date is listed", () => {
+    // 23:30 UTC on 2026-12-15 is already 2026-12-16 in Brussels.
+    const entries = [entry("W3", "2026-12-15T23:30:00Z", "normal", 6)];
+    expect(sessionsFromHistory(entries, new Set(["2026-12-16"]), "Europe/Brussels")[0]!.badNight).toBe(true);
+    expect(sessionsFromHistory(entries, new Set(["2026-12-15"]), "Europe/Brussels")[0]!.badNight).toBe(false);
+    expect(sessionsFromHistory(entries, new Set(["2026-12-15"]), "UTC")[0]!.badNight).toBe(true);
+  });
+
+  it("returns no sessions for an empty history", () => {
+    expect(sessionsFromHistory([])).toEqual([]);
+  });
+});
+
+describe("notesOf", () => {
+  it("returns the pinned note contents per exercise", () => {
+    expect(notesOf(routine)).toEqual([["seat 4", "Set 1: 86 x 6 | 🎯 86 x 7"], []]);
+  });
+});
+
+describe("routineShape", () => {
+  it("ignores pinned note ids and timestamps, and the deprecated exercise notes", () => {
+    const copy: HevyRoutine = {
+      ...routine,
+      exercises: [
+        { ...exercise, pinned_notes: [{ content: "seat 4" }, { content: "Set 1: 86 x 6 | 🎯 86 x 7" }], notes: null },
+        squat,
+      ],
+    };
+    expect(routineShape(copy)).toEqual(routineShape(routine));
+  });
+
+  it("normalizes an absent or empty rep range to null and keeps a real one", () => {
+    const shape = routineShape(routine);
+    expect(shape.exercises[0]!.sets.map((s) => s.rep_range)).toEqual([null, { start: 6, end: 10 }, null]);
+  });
+
+  it("differs when a set weight changes", () => {
+    const changed: HevyRoutine = {
+      ...routine,
+      exercises: [{ ...exercise, sets: [exercise.sets[0]!, { ...exercise.sets[1]!, weight_kg: 87 }, exercise.sets[2]!] }, squat],
+    };
+    expect(sameShape(routineShape(changed), routineShape(routine))).toBe(false);
+  });
+
+  it("includes the routine title, folder and routine notes", () => {
+    expect(sameShape(routineShape({ ...routine, folder_id: null }), routineShape(routine))).toBe(false);
+    expect(sameShape(routineShape({ ...routine, title: "Legs B" }), routineShape(routine))).toBe(false);
+    expect(sameShape(routineShape({ ...routine, notes: null }), routineShape({ ...routine, notes: "" }))).toBe(true);
+  });
+});
+
+describe("buildPutBody", () => {
+  const body = buildPutBody(routine, [["seat 4", "new target"], ["hold"]]);
+
+  it("keeps the folder, title, routine notes and the superset and rest values", () => {
+    expect(body.routine.title).toBe("Legs");
+    expect(body.routine.folder_id).toBe(42);
+    expect(body.routine.notes).toBe("Warm up well");
+    expect(body.routine.exercises[1]).toMatchObject({ exercise_template_id: "TPL-2", superset_id: 3, rest_seconds: 120 });
+  });
+
+  it("keeps a null folder as null", () => {
+    expect(buildPutBody({ ...routine, folder_id: null }, notesOf(routine)).routine.folder_id).toBeNull();
+  });
+
+  it("omits rep_range when it is null and keeps it when it has a value", () => {
+    const sets = body.routine.exercises[0]!.sets;
+    expect("rep_range" in sets[0]!).toBe(false);
+    expect("rep_range" in sets[1]!).toBe(true);
+    expect(sets[1]!.rep_range).toEqual({ start: 6, end: 10 });
+    expect("rep_range" in sets[2]!).toBe(false);
+    expect("rep_range" in body.routine.exercises[1]!.sets[0]!).toBe(false);
+  });
+
+  it("uses the given notes per exercise and never sends the deprecated exercise notes", () => {
+    expect(body.routine.exercises[0]!.pinned_notes).toEqual([{ content: "seat 4" }, { content: "new target" }]);
+    expect(body.routine.exercises[1]!.pinned_notes).toEqual([{ content: "hold" }]);
+    expect(JSON.stringify(body)).not.toContain("old deprecated note");
+    expect("notes" in body.routine.exercises[0]!).toBe(false);
+  });
+
+  it("sends an empty routine note when there is none", () => {
+    expect(buildPutBody({ ...routine, notes: null }, []).routine.notes).toBe("");
+  });
+
+  it("sends an empty note list for an exercise without notes", () => {
+    expect(buildPutBody(routine, []).routine.exercises[0]!.pinned_notes).toEqual([]);
+  });
+
+  it("round-trips: a PUT body read back as a routine has the same shape and notes", () => {
+    const putSets = body.routine.exercises.map((ex) => ({
+      exercise_template_id: ex.exercise_template_id,
+      superset_id: ex.superset_id,
+      rest_seconds: ex.rest_seconds,
+      pinned_notes: ex.pinned_notes.map((note, i) => ({ id: `new-${i}`, content: note.content, created_at: "2026-12-17T10:00:00Z" })),
+      sets: ex.sets.map((set, i) => ({ index: i, ...set, rep_range: set.rep_range ?? null })),
+    }));
+    const readBack: HevyRoutine = {
+      id: "R-1",
+      title: body.routine.title,
+      folder_id: body.routine.folder_id,
+      notes: body.routine.notes,
+      exercises: putSets.map((ex, i) => ({
+        index: i,
+        title: routine.exercises[i]!.title,
+        notes: null,
+        ...ex,
+      })) as HevyExercise[],
+    };
+    expect(sameShape(routineShape(readBack), routineShape(routine))).toBe(true);
+    expect(sameNotes(notesOf(readBack), [["seat 4", "new target"], ["hold"]])).toBe(true);
+  });
+});
+
+describe("sameNotes", () => {
+  it("compares per-exercise lists deeply", () => {
+    expect(sameNotes([["a"], []], [["a"], []])).toBe(true);
+    expect(sameNotes([["a"], []], [["a", "b"], []])).toBe(false);
+    expect(sameNotes([["a"], []], [[], ["a"]])).toBe(false);
+    expect(sameNotes([], [[]])).toBe(false);
+  });
+});

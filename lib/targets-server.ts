@@ -1,0 +1,235 @@
+import "server-only";
+import { io } from "next/cache";
+import { getDb } from "@/lib/db";
+import { isoWeekdayInZone, localDateString } from "@/lib/dates";
+import { hevyFetch } from "@/lib/hevy/client";
+import { buildTargetNote } from "@/lib/notes";
+import {
+  computeTargets,
+  explain,
+  type Ctx,
+  type ExerciseKind,
+  type Goal,
+  type RoughChoice,
+  type SetTarget,
+} from "@/lib/progression";
+import {
+  kindFromTemplateType,
+  planFromExercise,
+  sessionsFromHistory,
+  type HevyExercise,
+  type HevyHistoryEntry,
+  type HevyRoutine,
+} from "@/lib/routine";
+import type { WeightUnit } from "@/lib/units";
+
+const LOOKUP_CONCURRENCY = 3;
+const DEFAULT_GOAL: Goal = "maintain";
+
+/** Exercise template types never change, so they are cached for the life of the server process. */
+const templateTypes = new Map<string, string>();
+
+export type TargetOptions = {
+  /** Local dates (YYYY-MM-DD) of bad nights. Phase 3 fills this in. */
+  badNightDates?: ReadonlySet<string>;
+  /** Consecutive bad nights ending last night. Phase 3 fills this in. */
+  badNightsInARow?: number;
+  choice?: RoughChoice;
+};
+
+export type ExerciseTargets = {
+  index: number;
+  title: string;
+  templateId: string;
+  kind: ExerciseKind;
+  stepKg: number;
+  targets: SetTarget[];
+  explanation: string;
+  /** The text for the Hevy note, or null when there is nothing to write. */
+  note: string | null;
+};
+
+export type RoutineTargets = {
+  routine: HevyRoutine;
+  exercises: ExerciseTargets[];
+};
+
+export type TargetSettings = {
+  timezone: string;
+  goal: Goal;
+  unit: WeightUnit;
+  defaultRepRange: { min: number; max: number };
+  defaultStepKg: number;
+  /** Per-exercise step overrides, keyed by exercise template id. */
+  stepOverrides: ReadonlyMap<string, number>;
+};
+
+/** The user's time zone. Throws when the user no longer exists. */
+export async function loadTimezone(userId: string): Promise<string> {
+  const { data, error } = await getDb().from("users").select("timezone").eq("id", userId).maybeSingle();
+  if (error) {
+    throw new Error("Could not load user");
+  }
+  if (!data) {
+    throw new Error("User not found");
+  }
+  return data.timezone;
+}
+
+/** Settings and per-exercise step overrides needed to compute targets. */
+export async function loadTargetSettings(userId: string): Promise<TargetSettings> {
+  const db = getDb();
+  const [user, settings, steps] = await Promise.all([
+    db.from("users").select("timezone").eq("id", userId).maybeSingle(),
+    db
+      .from("settings")
+      .select("goal, unit, rep_min, rep_max, weight_step_kg")
+      .eq("user_id", userId)
+      .maybeSingle(),
+    db.from("exercise_steps").select("exercise_template_id, step_kg").eq("user_id", userId),
+  ]);
+  if (user.error || settings.error || steps.error) {
+    throw new Error("Could not load settings");
+  }
+  if (!user.data || !settings.data) {
+    throw new Error("Settings not found");
+  }
+  const overrides = new Map<string, number>();
+  for (const row of steps.data ?? []) {
+    overrides.set(row.exercise_template_id, Number(row.step_kg));
+  }
+  return {
+    timezone: user.data.timezone,
+    goal: (settings.data.goal ?? DEFAULT_GOAL) as Goal,
+    unit: settings.data.unit as WeightUnit,
+    defaultRepRange: { min: Number(settings.data.rep_min), max: Number(settings.data.rep_max) },
+    defaultStepKg: Number(settings.data.weight_step_kg),
+    stepOverrides: overrides,
+  };
+}
+
+/** Today in the given time zone. Reads the clock only after io(), as cacheComponents requires. */
+export async function readClock(timeZone: string): Promise<{ isoWeekday: number; localDate: string; now: Date }> {
+  await io();
+  // Local development only: HIT_DEV_NOW pins the clock (used for the screenshots of a training day).
+  const pinned = process.env.NODE_ENV !== "production" ? process.env.HIT_DEV_NOW : undefined;
+  const now = pinned ? new Date(pinned) : new Date();
+  return {
+    isoWeekday: isoWeekdayInZone(now, timeZone),
+    localDate: localDateString(now, timeZone),
+    now,
+  };
+}
+
+/** Fetches a routine fresh from Hevy. */
+export async function fetchRoutine(userId: string, routineId: string): Promise<HevyRoutine> {
+  const response = await hevyFetch<{ routine: HevyRoutine }>(userId, `/v1/routines/${encodeURIComponent(routineId)}`);
+  return response.routine;
+}
+
+async function templateType(userId: string, templateId: string): Promise<string> {
+  const key = `${userId}:${templateId}`;
+  const cached = templateTypes.get(key);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const template = await hevyFetch<{ id: string; title: string; type: string }>(
+    userId,
+    `/v1/exercise_templates/${encodeURIComponent(templateId)}`,
+  );
+  templateTypes.set(key, template.type);
+  return template.type;
+}
+
+/** Runs fn over items with at most `limit` calls in flight. Keeps the order of the results. */
+async function mapWithLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array<R>(items.length);
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < items.length) {
+      const i = next;
+      next += 1;
+      results[i] = await fn(items[i] as T);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
+
+async function targetsForExercise(
+  userId: string,
+  ex: HevyExercise,
+  settings: TargetSettings,
+  options: TargetOptions,
+): Promise<ExerciseTargets> {
+  const templateId = ex.exercise_template_id;
+  const type = await templateType(userId, templateId);
+
+  // Skipped kinds never need history. Bodyweight does, to know whether the user adds weight.
+  let entries: HevyHistoryEntry[] = [];
+  if (kindFromTemplateType(type, true) !== "skip") {
+    const history = await hevyFetch<{ exercise_history: HevyHistoryEntry[] }>(
+      userId,
+      `/v1/exercise_history/${encodeURIComponent(templateId)}`,
+    );
+    entries = history.exercise_history ?? [];
+  }
+  const historyHasWeight = entries.some((entry) => entry.weight_kg !== null);
+  const kind = kindFromTemplateType(type, historyHasWeight);
+
+  const sessions = sessionsFromHistory(entries, options.badNightDates ?? new Set<string>(), settings.timezone);
+  const stepKg = settings.stepOverrides.get(templateId) ?? settings.defaultStepKg;
+  const ctx: Ctx = {
+    goal: settings.goal,
+    defaultRepRange: settings.defaultRepRange,
+    stepKg,
+    kind,
+    choice: options.choice ?? "none",
+    badNightsInARow: options.badNightsInARow ?? 0,
+    unit: settings.unit,
+  };
+  const targets = computeTargets(planFromExercise(ex), sessions, ctx);
+
+  let explanation: string;
+  if (kind === "skip") {
+    explanation = explain({ type: "normal", label: "", basis: null, target: null, reason: "skipped_kind" }, ctx);
+  } else {
+    const first =
+      targets.find((t) => (t.type === "normal" || t.type === "failure") && t.target !== null) ??
+      targets.find((t) => t.target !== null);
+    explanation = first ? explain(first, ctx) : "No history for this exercise yet.";
+  }
+
+  return {
+    index: ex.index,
+    title: ex.title,
+    templateId,
+    kind,
+    stepKg,
+    targets,
+    explanation,
+    note: buildTargetNote(targets, settings.unit),
+  };
+}
+
+/** Targets for every exercise of a routine that is already loaded. One entry per routine exercise, in order. */
+export async function computeRoutineTargets(
+  userId: string,
+  routine: HevyRoutine,
+  settings: TargetSettings,
+  options: TargetOptions = {},
+): Promise<ExerciseTargets[]> {
+  return mapWithLimit(routine.exercises, LOOKUP_CONCURRENCY, (ex) => targetsForExercise(userId, ex, settings, options));
+}
+
+/** Loads the routine from Hevy and computes its targets. */
+export async function loadRoutineTargets(
+  userId: string,
+  routineId: string,
+  options: TargetOptions = {},
+): Promise<RoutineTargets> {
+  const routine = await fetchRoutine(userId, routineId);
+  const settings = await loadTargetSettings(userId);
+  const exercises = await computeRoutineTargets(userId, routine, settings, options);
+  return { routine, exercises };
+}

@@ -1,0 +1,244 @@
+import { localDateString } from "@/lib/dates";
+import type { ExerciseKind, PlanSet, Session, SetType } from "@/lib/progression";
+
+/** Shapes of the Hevy routine and history responses that we use. */
+export type HevyRepRange = { start: number | null; end: number | null };
+
+export type HevySet = {
+  index: number;
+  type: SetType;
+  weight_kg: number | null;
+  reps: number | null;
+  distance_meters: number | null;
+  duration_seconds: number | null;
+  custom_metric: number | null;
+  rep_range?: HevyRepRange | null;
+};
+
+export type HevyPinnedNote = { id?: string; content: string; created_at?: string };
+
+export type HevyExercise = {
+  index: number;
+  title: string;
+  exercise_template_id: string;
+  superset_id: number | null;
+  rest_seconds: number | null;
+  /** Deprecated per-exercise notes. Never sent back. */
+  notes?: string | null;
+  pinned_notes: HevyPinnedNote[];
+  sets: HevySet[];
+};
+
+export type HevyRoutine = {
+  id: string;
+  title: string;
+  folder_id: number | null;
+  notes: string | null;
+  exercises: HevyExercise[];
+};
+
+/** One logged set from GET /v1/exercise_history/{templateId}. Newest workout first. */
+export type HevyHistoryEntry = {
+  workout_id: string;
+  workout_start_time: string;
+  set_type: SetType;
+  weight_kg: number | null;
+  reps: number | null;
+};
+
+/** The set as sent back in a PUT. rep_range is only present when it has a value. */
+export type HevyPutSet = {
+  type: SetType;
+  weight_kg: number | null;
+  reps: number | null;
+  distance_meters: number | null;
+  duration_seconds: number | null;
+  custom_metric: number | null;
+  rep_range?: HevyRepRange;
+};
+
+export type HevyPutBody = {
+  routine: {
+    title: string;
+    folder_id: number | null;
+    notes: string;
+    exercises: {
+      exercise_template_id: string;
+      superset_id: number | null;
+      rest_seconds: number | null;
+      pinned_notes: { content: string }[];
+      sets: HevyPutSet[];
+    }[];
+  };
+};
+
+/** Everything about a routine that a PUT must keep, without ids, timestamps or notes. */
+export type RoutineShape = {
+  title: string;
+  folder_id: number | null;
+  notes: string;
+  exercises: {
+    exercise_template_id: string;
+    superset_id: number | null;
+    rest_seconds: number | null;
+    sets: {
+      type: SetType;
+      weight_kg: number | null;
+      reps: number | null;
+      distance_meters: number | null;
+      duration_seconds: number | null;
+      custom_metric: number | null;
+      rep_range: HevyRepRange | null;
+    }[];
+  }[];
+};
+
+/** Kind of exercise from the Hevy template type. "skip" gets no targets. */
+export function kindFromTemplateType(type: string, historyHasWeight: boolean): ExerciseKind {
+  switch (type) {
+    case "weight_reps":
+      return "weight";
+    case "bodyweight_reps":
+      return historyHasWeight ? "weight" : "reps";
+    case "reps_only":
+      return "reps";
+    default:
+      return "skip";
+  }
+}
+
+/** Rep range of a set, or null when absent or empty. */
+function repRangeOf(set: HevySet): HevyRepRange | null {
+  const range = set.rep_range;
+  if (!range) {
+    return null;
+  }
+  const start = range.start ?? null;
+  const end = range.end ?? null;
+  return start === null && end === null ? null : { start, end };
+}
+
+/** The plan for the progression rules: one entry per set, in routine order. */
+export function planFromExercise(ex: HevyExercise): PlanSet[] {
+  return ex.sets.map((set) => ({ type: set.type, repRange: repRangeOf(set) }));
+}
+
+/**
+ * Groups history entries into sessions (one per workout), keeping the order of first appearance.
+ * A session is a bad night when its local date (in timeZone) is in badNightDates.
+ */
+export function sessionsFromHistory(
+  entries: readonly HevyHistoryEntry[],
+  badNightDates: ReadonlySet<string> = new Set<string>(),
+  timeZone = "UTC",
+): Session[] {
+  const byWorkout = new Map<string, Session>();
+  for (const entry of entries) {
+    let session = byWorkout.get(entry.workout_id);
+    if (!session) {
+      const started = new Date(entry.workout_start_time);
+      const badNight = !Number.isNaN(started.getTime()) && badNightDates.has(localDateString(started, timeZone));
+      session = { workoutId: entry.workout_id, startTime: entry.workout_start_time, sets: [], badNight };
+      byWorkout.set(entry.workout_id, session);
+    }
+    session.sets.push({ type: entry.set_type, weightKg: entry.weight_kg, reps: entry.reps });
+  }
+  return [...byWorkout.values()];
+}
+
+/** The pinned note contents per exercise, in routine order. */
+export function notesOf(routine: HevyRoutine): string[][] {
+  return routine.exercises.map((ex) => ex.pinned_notes.map((note) => note.content));
+}
+
+/** Everything a PUT has to keep. Ids, timestamps, exercise notes and set indexes are left out. */
+export function routineShape(routine: HevyRoutine): RoutineShape {
+  return {
+    title: routine.title,
+    folder_id: routine.folder_id,
+    notes: routine.notes ?? "",
+    exercises: routine.exercises.map((ex) => ({
+      exercise_template_id: ex.exercise_template_id,
+      superset_id: ex.superset_id ?? null,
+      rest_seconds: ex.rest_seconds ?? null,
+      sets: ex.sets.map((set) => ({
+        type: set.type,
+        weight_kg: set.weight_kg ?? null,
+        reps: set.reps ?? null,
+        distance_meters: set.distance_meters ?? null,
+        duration_seconds: set.duration_seconds ?? null,
+        custom_metric: set.custom_metric ?? null,
+        rep_range: repRangeOf(set),
+      })),
+    })),
+  };
+}
+
+/**
+ * The body for PUT /v1/routines/{id}. The PUT replaces the whole routine, so everything is sent back.
+ * Hevy rejects rep_range: null, so the key is left out when there is no range.
+ */
+export function buildPutBody(routine: HevyRoutine, notesPerExercise: string[][]): HevyPutBody {
+  return {
+    routine: {
+      title: routine.title,
+      folder_id: routine.folder_id,
+      notes: routine.notes ?? "",
+      exercises: routine.exercises.map((ex, i) => ({
+        exercise_template_id: ex.exercise_template_id,
+        superset_id: ex.superset_id ?? null,
+        rest_seconds: ex.rest_seconds ?? null,
+        pinned_notes: (notesPerExercise[i] ?? []).map((content) => ({ content })),
+        sets: ex.sets.map((set) => {
+          const out: HevyPutSet = {
+            type: set.type,
+            weight_kg: set.weight_kg ?? null,
+            reps: set.reps ?? null,
+            distance_meters: set.distance_meters ?? null,
+            duration_seconds: set.duration_seconds ?? null,
+            custom_metric: set.custom_metric ?? null,
+          };
+          const range = repRangeOf(set);
+          if (range !== null) {
+            out.rep_range = range;
+          }
+          return out;
+        }),
+      })),
+    },
+  };
+}
+
+function deepEqual(a: unknown, b: unknown): boolean {
+  if (a === b) {
+    return true;
+  }
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) {
+    return false;
+  }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return (
+      Array.isArray(a) &&
+      Array.isArray(b) &&
+      a.length === b.length &&
+      a.every((value, i) => deepEqual(value, b[i]))
+    );
+  }
+  const left = a as Record<string, unknown>;
+  const right = b as Record<string, unknown>;
+  const keys = Object.keys(left);
+  return (
+    keys.length === Object.keys(right).length &&
+    keys.every((key) => Object.prototype.hasOwnProperty.call(right, key) && deepEqual(left[key], right[key]))
+  );
+}
+
+/** True when two routine shapes are identical. */
+export function sameShape(a: RoutineShape, b: RoutineShape): boolean {
+  return deepEqual(a, b);
+}
+
+/** True when two per-exercise note lists are identical. */
+export function sameNotes(a: string[][], b: string[][]): boolean {
+  return deepEqual(a, b);
+}

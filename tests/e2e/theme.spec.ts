@@ -1,0 +1,25 @@
+import { expect, test } from "@playwright/test";
+
+async function setThemeCookie(context: import("@playwright/test").BrowserContext, value: string) {
+  const url = test.info().project.use.baseURL ?? "http://localhost:3000";
+  await context.addCookies([{ name: "hit_theme", value, url }]);
+}
+
+test.describe("appearance", () => {
+  test("a dark cookie makes the page dark before anything else", async ({ page, context }) => {
+    await setThemeCookie(context, "dark");
+    await page.goto("/connect");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(background).toBe("rgb(0, 0, 0)");
+  });
+
+  test("a light cookie wins over a dark device setting", async ({ page, context }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await setThemeCookie(context, "light");
+    await page.goto("/connect");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(background).toBe("rgb(242, 242, 247)");
+  });
+});

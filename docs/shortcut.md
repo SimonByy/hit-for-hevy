@@ -24,8 +24,9 @@ Maak een nieuwe Opdracht met de naam **HIT Health**.
 
 3. **Find Health Samples** (Zoek gezondheidswaarden), "waarbij **alle** van de volgende kenmerken waar zijn":
    - **Type** is **Slaap** (Sleep Analysis)
-   - **Einddatum** (End Date) **is vandaag** (is today)
-   - Verder **geen** filters: geen Begindatum, geen Waarde. Haal een filter weg door naar links te vegen of op het minteken te tikken.
+   - **Begindatum** (Start Date) **ligt in laatste 2 dagen** (is in the last 2 days). Begindatum is op sommige iPhones verplicht.
+   - Verder **geen** filters, ook geen Waarde-filter. Sorteer op **Einddatum**, **Nieuwste eerst**, Limiet uit.
+   - Waarom niet "Einddatum is vandaag": daarmee vond de Opdracht de slaap van een Garmin niet (getest 2026-12-18). Komt er een vorige nacht mee, dan telt de server alleen de laatste nacht (segmenten die eindigen binnen 18 uur voor het laatste einde).
    - Waarom geen Waarde-filter: op sommige iPhones is dat een vrij tekstveld. De server gooit "In bed" en "Wakker"/"Awake" er zelf uit en telt overlappende bronnen maar één keer.
 4. **Repeat with Each** (Herhaal met elk) item in **Gezondheidswaarden**:
    5. **Get Details of Health Sample** (Haal details van gezondheidswaarde op): **Begindatum**.
@@ -50,7 +51,7 @@ Maak een nieuwe Opdracht met de naam **HIT Health**.
 
 ### D. Recentste rusthartslag (van de laatste 24 uur)
 
-20. **Find Health Samples**: Type **Resting Heart Rate** (Hartslag in rust), filter **Start Date** **is in the last** **1 day**, **Sort by Start Date**, **Order Latest First**, **Limit** aan, **Get 1 Health Sample**.
+20. **Find Health Samples**: Type **Resting Heart Rate** (Hartslag in rust), filter **Begindatum ligt in laatste 2 dagen**, **Sorteer op Begindatum**, **Nieuwste eerst**, **Limiet** aan, **1**. (Werkt met Garmin, getest 2026-12-18.)
 21. **Get Details of Health Sample**: **Value**.
 22. **Round Number**: **Ones**.
 23. **Set Variable**: `RestingHR`.
@@ -115,3 +116,7 @@ De server accepteert ook het formaat uit de opdracht (`sleep_minutes`, getallen)
 Sinds iOS 27 kan je in Opdrachten een Opdracht beschrijven in gewone taal (volgens Apple eerst alleen in het Engels). De app heeft onder **Build the Shortcut yourself** een knop **Copy prompt** met een beschrijving van alle stappen. Plak die in Opdrachten bij het beschrijven van een nieuwe Opdracht, vergelijk het resultaat met de afbeelding (`public/shortcut-preview.png`, ook in de app) en vervang `PASTE_YOUR_TOKEN` door je token. Het resultaat van Apple Intelligence kan afwijken: controleer vooral de filters bij slaap en de URL-actie.
 
 De afbeelding wordt gemaakt met `node scripts/shortcut-preview.mjs`. Het is een tekening, geen schermafbeelding; vervang hem gerust door een echte screenshot zodra de Opdracht gebouwd is.
+
+## Huidige gedeelde versie
+
+`https://www.icloud.com/shortcuts/3c300f2da4204bac96f2fe1968360811` (2026-12-18): token via invoer of `hit_token.txt`, één keer per dag via `hit_sent.txt`, slaap en rusthartslag met "ligt in laatste 2 dagen". Geen token in het bestand (nagekeken).

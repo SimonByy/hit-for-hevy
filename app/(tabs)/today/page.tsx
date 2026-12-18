@@ -1,3 +1,4 @@
+import { CircleCheck } from "lucide-react";
 import { Suspense, type ReactNode } from "react";
 import { AutoSync } from "@/components/screens/AutoSync";
 import { RoughNightCard, SleepCard, UndoChoice } from "@/components/screens/TodayChoices";
@@ -22,10 +23,20 @@ import { requireOnboardedViewer } from "@/lib/viewer-server";
  * Shown when the targets cannot be loaded: a Hevy problem, or a Hevy connection that has ended.
  * `top` (sleep and rough-night cards) still shows above the message.
  */
-function TodayFailure({ title, error, top }: { title: string; error: unknown; top?: ReactNode }) {
+function TodayFailure({
+  title,
+  error,
+  top,
+  healthConnected = false,
+}: {
+  title: string;
+  error: unknown;
+  top?: ReactNode;
+  healthConnected?: boolean;
+}) {
   const disconnected = error instanceof HevyDisconnectedError;
   return (
-    <LargeTitlePage title={title} right={<SyncButton />}>
+    <LargeTitlePage title={title} right={<SyncButton connected={healthConnected} />}>
       {top}
       <InsetGroup>
         <Row
@@ -86,7 +97,7 @@ async function TodayScreen() {
   const next = ctx.nextTraining;
   const moved = isRestChoice(ctx.stored) ? (ctx.stored as "move" | "skip") : null;
   return (
-    <LargeTitlePage title="Rest day" right={<SyncButton />}>
+    <LargeTitlePage title="Rest day" right={<SyncButton connected={ctx.healthConnected} />}>
       {sleepCard(ctx)}
       <InsetGroup>
         <Row
@@ -112,7 +123,7 @@ type TodayRoutineProps = {
 function sleepCard(ctx: TodayContext) {
   return (
     <>
-      <AutoSync hasTodayData={ctx.health !== null && ctx.health.sleepMinutes !== null} />
+      <AutoSync hasTodayData={ctx.health !== null && ctx.health.sleepMinutes !== null} connected={ctx.healthConnected} />
       <SleepCard
         date={ctx.today}
         rating={ctx.rating}
@@ -122,9 +133,28 @@ function sleepCard(ctx: TodayContext) {
   );
 }
 
+/** Shown once today's routine is logged in Hevy: the targets below are then for the next time. */
+function DoneCard({ title, next }: { title: string; next: TodayContext["nextTraining"] }) {
+  return (
+    <InsetGroup footer={`The targets below are for your next ${title}.`}>
+      <Row
+        label={
+          <span className="flex items-center gap-3">
+            <CircleCheck size={22} strokeWidth={2} className="shrink-0 text-success" aria-hidden="true" />
+            Done for today
+          </span>
+        }
+        value="Logged in Hevy"
+      />
+      {next ? <Row label="Next training" value={`${weekdayName(isoWeekdayOf(next.date))}: ${next.title}`} /> : null}
+    </InsetGroup>
+  );
+}
+
 async function TodayRoutine({ userId, ctx, routineId, fallbackTitle, unit, defaultStepKg }: TodayRoutineProps) {
   const top = (
     <>
+      {ctx.logged ? <DoneCard title={fallbackTitle} next={ctx.nextTraining} /> : null}
       {sleepCard(ctx)}
       {ctx.panel && ctx.rough.trigger !== null ? (
         <RoughNightCard
@@ -143,7 +173,7 @@ async function TodayRoutine({ userId, ctx, routineId, fallbackTitle, unit, defau
     const backup = await lastBackupToday(userId, routineId);
     loaded = { ...targets, initialBackupId: backup?.id ?? null };
   } catch (error) {
-    return <TodayFailure title={fallbackTitle} error={error} top={top} />;
+    return <TodayFailure title={fallbackTitle} error={error} top={top} healthConnected={ctx.healthConnected} />;
   }
 
   return (
@@ -155,6 +185,7 @@ async function TodayRoutine({ userId, ctx, routineId, fallbackTitle, unit, defau
       exercises={loaded.exercises}
       initialBackupId={loaded.initialBackupId}
       top={top}
+      healthConnected={ctx.healthConnected}
     />
   );
 }

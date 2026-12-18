@@ -45,8 +45,10 @@ export type TodayContext = {
   move: MovePlan | null;
   /** Health sample for today's date, if any. */
   health: NightSample | null;
-  /** The next training day on a rest day. */
+  /** The next training day: on a rest day, or once today's routine is logged. */
   nextTraining: { date: string; title: string } | null;
+  /** The user made an Apple Health token, so the HIT Health Shortcut is set up. */
+  healthConnected: boolean;
 };
 
 function numberOrNull(value: unknown): number | null {
@@ -78,7 +80,7 @@ export async function loadTodayContext(userId: string): Promise<TodayContext> {
   // Health samples reach back far enough for the 28-day baseline of the oldest judged night.
   const sampleSince = addDays(today, -(RETENTION_DAYS + BASELINE_DAYS));
 
-  const [schedule, overrideRows, choiceRow, sampleRows, ratingRows] = await Promise.all([
+  const [schedule, overrideRows, choiceRow, sampleRows, ratingRows, healthToken] = await Promise.all([
     loadSchedule(userId),
     db
       .from("schedule_overrides")
@@ -90,8 +92,9 @@ export async function loadTodayContext(userId: string): Promise<TodayContext> {
     db.from("day_choices").select("choice").eq("user_id", userId).eq("date", today).maybeSingle(),
     db.from("health_samples").select("date, source, sleep_minutes, hrv_ms, resting_hr").eq("user_id", userId).gte("date", sampleSince),
     db.from("sleep_ratings").select("date, rating").eq("user_id", userId).gte("date", since),
+    db.from("health_tokens").select("user_id").eq("user_id", userId).maybeSingle(),
   ]);
-  if (overrideRows.error || choiceRow.error || sampleRows.error || ratingRows.error) {
+  if (overrideRows.error || choiceRow.error || sampleRows.error || ratingRows.error || healthToken.error) {
     throw new Error("Could not load today");
   }
 
@@ -149,7 +152,8 @@ export async function loadTodayContext(userId: string): Promise<TodayContext> {
     badNightsInARow: badNightsInARow(today, samples, ratings),
     move: training ? planMove(today, weekly, overrides) : null,
     health: pickNightSample(today, samples),
-    nextTraining: training ? null : nextTrainingDay(today, weekly, overrides),
+    nextTraining: training && !logged ? null : nextTrainingDay(today, weekly, overrides),
+    healthConnected: healthToken.data !== null,
   };
 }
 

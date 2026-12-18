@@ -104,3 +104,9 @@ Status: fase 3 klaar. Wacht op akkoord voor fase 4.
 - Openbare repo: https://github.com/SimonByy/hit-for-hevy (commits op SimonByy, GitHub-noreply-adres).
 - **Fase 4 goedgekeurd door Simon op 2026-12-18.**
 - Rest: controle op Simons iPhone (tab bar, sync-knop, onboarding), test met een tweede Hevy-account, inzending Hevy Labs vóór 16 januari 2027.
+
+## 2026-12-18: Feedback na test op iPhone
+
+- Blauwe knop onderaan (o.a. Plan → Folder, Settings → Apple Health) zat onder de tab bar. De tabs-layout zet nu `--tab-offset` en `--bar-safe`, zodat `BottomBar` erboven staat.
+- Sync-knop en automatische sync volgen nu de server (er bestaat een Apple Health-token) en niet alleen localStorage. De Home Screen-app heeft een eigen opslag, los van Safari, en zag de knop daarom niet.
+- Today toont na een gelogde training "Done for today", de volgende training en dat de doelen eronder voor de volgende keer zijn.

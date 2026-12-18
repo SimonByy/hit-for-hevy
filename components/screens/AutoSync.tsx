@@ -8,11 +8,11 @@ import { LAST_SYNC_ATTEMPT_KEY, SHORTCUT_CONNECTED_KEY, shortcutUrl, shouldAutoS
  * When Today opens and last night's Apple Health data hasn't arrived, starts the HIT Health Shortcut
  * once (at most every 30 minutes). Coming back to HIT reloads Today with the new data.
  */
-export function AutoSync({ hasTodayData }: { hasTodayData: boolean }) {
+export function AutoSync({ hasTodayData, connected: connectedOnServer }: { hasTodayData: boolean; connected: boolean }) {
   const router = useRouter();
 
   useEffect(() => {
-    const connected = window.localStorage.getItem(SHORTCUT_CONNECTED_KEY) === "1";
+    const connected = connectedOnServer || window.localStorage.getItem(SHORTCUT_CONNECTED_KEY) === "1";
     const raw = window.localStorage.getItem(LAST_SYNC_ATTEMPT_KEY);
     const lastAttempt = raw === null ? null : Number(raw);
     const now = Date.now();
@@ -22,7 +22,7 @@ export function AutoSync({ hasTodayData }: { hasTodayData: boolean }) {
     window.localStorage.setItem(LAST_SYNC_ATTEMPT_KEY, String(now));
     const standalone = window.matchMedia("(display-mode: standalone)").matches;
     window.location.href = shortcutUrl({ returnTo: standalone ? undefined : `${window.location.origin}/today` });
-  }, [hasTodayData]);
+  }, [hasTodayData, connectedOnServer]);
 
   useEffect(() => {
     if (hasTodayData) return;

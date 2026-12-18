@@ -35,6 +35,8 @@ type TodayTargetsProps = {
   initialBackupId: string | null;
   /** Rendered above the exercises: the sleep rating and the rough-night card. */
   top?: ReactNode;
+  /** Apple Health is connected (server state), so the sync button shows. */
+  healthConnected?: boolean;
 };
 
 /** A weight with its reps, e.g. "86 × 7" or "12 reps" for bodyweight. */
@@ -63,7 +65,16 @@ function TargetRow({ target, unit }: { target: SetTarget; unit: WeightUnit }) {
 }
 
 /** Today's routine with the targets per exercise, and the action bar to write them into Hevy. */
-export function TodayTargets({ routineId, title, unit, defaultStepKg, exercises, initialBackupId, top }: TodayTargetsProps) {
+export function TodayTargets({
+  routineId,
+  title,
+  unit,
+  defaultStepKg,
+  exercises,
+  initialBackupId,
+  top,
+  healthConnected = false,
+}: TodayTargetsProps) {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>(initialBackupId === null ? "idle" : "added");
   const [backupId, setBackupId] = useState<string | null>(initialBackupId);
@@ -251,7 +262,7 @@ export function TodayTargets({ routineId, title, unit, defaultStepKg, exercises,
   }
 
   return (
-    <LargeTitlePage title={title} right={<SyncButton />}>
+    <LargeTitlePage title={title} right={<SyncButton connected={healthConnected} />}>
       {top}
       {exercises.map((exercise, i) => (
         <InsetGroup key={`${i}-${exercise.templateId}`}>

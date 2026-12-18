@@ -11,15 +11,16 @@ const subscribe = (onChange: () => void) => {
 
 /**
  * Top-right sync button on Today: runs the HIT Health Shortcut again, for when a watch syncs the night
- * later than usual. Only shown once the Shortcut is connected on this device.
+ * later than usual. Shown once Apple Health is connected: `connected` comes from the server (an Apple Health
+ * token exists), so it also shows in the Home Screen app, which keeps its own storage apart from Safari.
  */
-export function SyncButton() {
-  const connected = useSyncExternalStore(
+export function SyncButton({ connected: connectedOnServer = false }: { connected?: boolean }) {
+  const connectedHere = useSyncExternalStore(
     subscribe,
     () => window.localStorage.getItem(SHORTCUT_CONNECTED_KEY) === "1",
     () => false,
   );
-
+  const connected = connectedOnServer || connectedHere;
 
   if (!connected) return null;
 

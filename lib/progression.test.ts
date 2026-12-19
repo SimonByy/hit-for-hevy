@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildTargetNote } from "@/lib/notes";
 import {
   computeTargets,
   explain,
@@ -186,6 +187,23 @@ describe("computeTargets: warm-ups", () => {
     const t = computeTargets(plan, singles(86, [6, 7, 8]), ctx({ kind: "skip" }));
     expect(t[0].target).toBeNull();
     expect(t[0].reason).toBe("skipped_kind");
+  });
+});
+
+describe("a bodyweight exercise last done without extra weight", () => {
+  const plan: PlanSet[] = [{ type: "warmup", repRange: null }, ...normalPlan];
+  const last = (reps: number) => [session(1, [set(10, 8)]), session(2, [set(0, reps)])];
+  it("reads as reps, without a warm-up of 0 kg", () => {
+    const [warmup, work] = computeTargets(plan, last(8), ctx());
+    expect(warmup?.target).toBeNull();
+    expect(work?.target).toEqual({ weightKg: 0, reps: 9 });
+    expect(explain(work!, ctx())).toBe("You did 8 reps last time, so try one more rep.");
+    expect(buildTargetNote([warmup!, work!], "kg")).toBe("Set 1: 8 reps | 🎯 9 reps");
+  });
+  it("adds weight again at the top of the range", () => {
+    const [warmup, work] = computeTargets(plan, last(10), ctx());
+    expect(work?.target).toEqual({ weightKg: 2.5, reps: 6 });
+    expect(warmup?.target).toEqual({ weightKg: 2.5, reps: 5 });
   });
 });
 
@@ -383,9 +401,9 @@ describe("explain", () => {
     expect(explain(t, ctx())).toBe("No history for this set yet.");
   });
 
-  it("skipped_kind: says timed and distance exercises get no targets", () => {
+  it("skipped_kind: says timed, distance and assisted exercises get no targets", () => {
     const [t] = computeTargets(normalPlan, singles(86, [6, 7, 8]), ctx({ kind: "skip" }));
-    expect(explain(t, ctx({ kind: "skip" }))).toBe("Timed and distance exercises don't get targets.");
+    expect(explain(t, ctx({ kind: "skip" }))).toBe("Timed, distance and assisted exercises don't get targets.");
   });
 });
 

@@ -47,7 +47,7 @@ export function PlanPreview({
           <div className="flex min-h-[44px] items-center px-4 py-[11px] text-[17px] font-semibold text-label">{exercise.title}</div>
           {exercise.kind === "skip" ? (
             <div className="flex min-h-[44px] items-center px-4 py-[11px] text-[17px] text-secondary">
-              No targets for timed or distance exercises
+              No targets for timed, distance or assisted exercises
             </div>
           ) : (
             exercise.targets.map((target, j) => <TargetRow key={j} target={target} unit={unit} />)

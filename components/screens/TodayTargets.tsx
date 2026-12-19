@@ -43,9 +43,9 @@ type TodayTargetsProps = {
   shortcutConnected?: boolean;
 };
 
-/** A weight with its reps, e.g. "86 × 7" or "12 reps" for bodyweight. */
+/** A weight with its reps, e.g. "86 × 7", or "12 reps" without (extra) weight. */
 function formatValue(weightKg: number | null, reps: number, unit: WeightUnit): string {
-  return weightKg === null ? `${reps} reps` : `${formatWeight(weightKg, unit)} × ${reps}`;
+  return !weightKg ? `${reps} reps` : `${formatWeight(weightKg, unit)} × ${reps}`;
 }
 
 type SetValue = { weightKg: number | null; reps: number };
@@ -336,7 +336,7 @@ export function TodayTargets({
           </button>
           {exercise.kind === "skip" ? (
             <div className="flex min-h-[44px] items-center px-4 py-[11px] text-[17px] text-secondary">
-              No targets for timed or distance exercises
+              No targets for timed, distance or assisted exercises
             </div>
           ) : (
             exercise.targets.map((target, j) => (

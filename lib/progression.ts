@@ -176,7 +176,8 @@ export function computeTargets(plan: PlanSet[], sessions: Session[], ctx: Ctx): 
       const idx = occurrence[i];
       if (ctx.kind === "reps") return { ...head, basis, target: null, reason: "skipped_kind" };
       if (totals.warmup >= 4 && idx >= 3) return { ...head, basis, target: null, reason: "extra_warmup" };
-      if (!firstWork || firstWork.weightKg === null) {
+      // No weight, or 0 kg on a bodyweight exercise: nothing to take a percentage of.
+      if (!firstWork || !firstWork.weightKg) {
         return { ...head, basis, target: null, reason: "no_history" };
       }
       const spec = warmupSpec(totals.warmup, idx);
@@ -231,7 +232,7 @@ const WARMUP_PERCENT_BY_REPS: Record<number, number> = { 5: 50, 3: 70, 6: 40, 4:
 export function explain(t: SetTarget, ctx: Ctx): string {
   const unit = ctx.unit ?? "kg";
   const basisText = (b: Basis): string =>
-    b.weightKg === null ? `${b.reps} reps` : `${formatWeight(b.weightKg, unit)} × ${b.reps}`;
+    !b.weightKg ? `${b.reps} reps` : `${formatWeight(b.weightKg, unit)} × ${b.reps}`;
   const stepText = `${formatWeight(ctx.stepKg, unit)} ${unit}`;
 
   switch (t.reason) {
@@ -267,7 +268,7 @@ export function explain(t: SetTarget, ctx: Ctx): string {
     case "skipped_kind":
       return ctx.kind === "reps"
         ? "Bodyweight exercises get no warm-up targets."
-        : "Timed and distance exercises don't get targets.";
+        : "Timed, distance and assisted exercises don't get targets.";
     case "extra_warmup":
       return "Only three warm-up sets get a target.";
   }

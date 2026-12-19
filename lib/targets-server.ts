@@ -16,6 +16,7 @@ import {
 import {
   kindFromTemplateType,
   planFromExercise,
+  readHistory,
   sessionsFromHistory,
   type HevyExercise,
   type HevyHistoryEntry,
@@ -186,13 +187,12 @@ async function targetsForExercise(
 
 function targetsFromInputs(
   ex: HevyExercise,
-  { type, entries }: ExerciseInputs,
+  { type, entries: logged }: ExerciseInputs,
   settings: TargetSettings,
   options: TargetOptions,
 ): ExerciseTargets {
   const templateId = ex.exercise_template_id;
-  const historyHasWeight = entries.some((entry) => entry.weight_kg !== null);
-  const kind = kindFromTemplateType(type, historyHasWeight);
+  const { kind, entries } = readHistory(type, logged);
 
   const sessions = sessionsFromHistory(entries, options.badNightDates ?? new Set<string>(), settings.timezone);
   const stepKg = settings.stepOverrides.get(templateId) ?? settings.defaultStepKg;

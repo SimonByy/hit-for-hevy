@@ -14,12 +14,12 @@ export function formatWeight(kg: number, unit: "kg" | "lb"): string {
 function formatBasis(t: SetTarget, unit: "kg" | "lb"): string {
   const basis = t.basis;
   if (!basis) return "–";
-  if (basis.weightKg === null) return `${basis.reps} reps`;
+  if (!basis.weightKg) return `${basis.reps} reps`;
   return `${formatWeight(basis.weightKg, unit)} x ${basis.reps}`;
 }
 
 function formatTarget(target: NonNullable<SetTarget["target"]>, unit: "kg" | "lb"): string {
-  if (target.weightKg === null) return `${target.reps} reps`;
+  if (!target.weightKg) return `${target.reps} reps`;
   return `${formatWeight(target.weightKg, unit)} x ${target.reps}`;
 }
 

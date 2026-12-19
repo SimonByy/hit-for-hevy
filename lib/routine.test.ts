@@ -4,6 +4,7 @@ import {
   kindFromTemplateType,
   notesOf,
   planFromExercise,
+  readHistory,
   routineShape,
   sameNotes,
   sameShape,
@@ -60,10 +61,25 @@ describe("kindFromTemplateType", () => {
   it("maps bodyweight by whether the history has weight", () => {
     expect(kindFromTemplateType("bodyweight_reps", true)).toBe("weight");
     expect(kindFromTemplateType("bodyweight_reps", false)).toBe("reps");
+    expect(kindFromTemplateType("bodyweight_weighted", true)).toBe("weight");
+    expect(kindFromTemplateType("bodyweight_weighted", false)).toBe("reps");
+  });
+
+  it("reads 0 kg and no weight on a bodyweight exercise as only yourself", () => {
+    const set = (weight_kg: number | null) =>
+      ({ workout_id: "w", workout_start_time: "2026-12-01T10:00:00Z", set_type: "normal", weight_kg, reps: 8 }) as HevyHistoryEntry;
+    const extra = readHistory("bodyweight_weighted", [set(null), set(0), set(10)]);
+    expect(extra.kind).toBe("weight");
+    expect(extra.entries.map((e) => e.weight_kg)).toEqual([0, 0, 10]);
+    const none = readHistory("bodyweight_weighted", [set(null), set(0)]);
+    expect(none.kind).toBe("reps");
+    expect(none.entries.map((e) => e.weight_kg)).toEqual([null, null]);
+    expect(readHistory("weight_reps", [set(0)]).entries[0]?.weight_kg).toBe(0);
+    expect(readHistory("bodyweight_assisted", [set(30)]).kind).toBe("skip");
   });
 
   it("skips assisted, duration, distance and unknown types", () => {
-    for (const type of ["bodyweight_assisted_reps", "duration", "weight_duration", "distance_duration", "short_distance_weight", "something_new"]) {
+    for (const type of ["bodyweight_assisted", "bodyweight_assisted_reps", "steps_duration", "duration", "weight_duration", "distance_duration", "short_distance_weight", "something_new"]) {
       expect(kindFromTemplateType(type, true)).toBe("skip");
     }
   });

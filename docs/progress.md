@@ -164,3 +164,9 @@ Status: fase 3 klaar. Wacht op akkoord voor fase 4.
 - Uitgewerkt en bekeken op 390 px donker en licht, en 320 px donker. Lijst en pop-up tonen hetzelfde percentage.
 - Gevonden tijdens het testen: pagina's mislukten als de Hevy-sleutel net vernieuwd werd. Oorzaak en oplossing in D25.
 - Periodes staan nu onder de tabs en blijven staan bij het scrollen (D25).
+
+## 2026-12-19: Extra gewicht bij lichaamsgewicht, Move en Skip in de app
+
+- Fout: Hevy noemt het type `bodyweight_weighted`, de app kende alleen `bodyweight_reps`. Zulke oefeningen kregen geen targets. Nu wel; 0 kg en geen gewicht zijn daar hetzelfde. Nagekeken met drie oefeningen uit een echte geschiedenis. Assisted blijft zonder target (meer gewicht is daar juist makkelijker) en dat staat er nu ook bij.
+- Move, Skip, Undo, Match en Train doorgeklikt op een nagebootste trainingsdag: Today en Plan volgen allebei, een tweede keuze wordt geweigerd, Undo herstelt alles. Testrijen verwijderd.
+- Niet te testen: Android met een echt toestel, en een nieuw Hevy-account met weinig trainingen.

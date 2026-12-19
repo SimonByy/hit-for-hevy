@@ -93,13 +93,28 @@ export type RoutineShape = {
   }[];
 };
 
+/** Pull-ups, dips and the like: your own weight, with extra weight or without. Hevy's API uses the first name. */
+const BODYWEIGHT_TYPES: ReadonlySet<string> = new Set(["bodyweight_weighted", "bodyweight_reps"]);
+
+/**
+ * The history as the rules need it. On a bodyweight exercise 0 kg and no weight both mean "only yourself": 0 kg
+ * once extra weight was ever used (so there is something to add to), no weight otherwise.
+ */
+export function readHistory(type: string, entries: readonly HevyHistoryEntry[]): { kind: ExerciseKind; entries: HevyHistoryEntry[] } {
+  if (!BODYWEIGHT_TYPES.has(type)) return { kind: kindFromTemplateType(type, false), entries: [...entries] };
+  const extra = entries.some((entry) => (entry.weight_kg ?? 0) > 0);
+  return {
+    kind: kindFromTemplateType(type, extra),
+    entries: entries.map((entry) => ({ ...entry, weight_kg: extra ? (entry.weight_kg ?? 0) : null })),
+  };
+}
+
 /** Kind of exercise from the Hevy template type. "skip" gets no targets. */
 export function kindFromTemplateType(type: string, historyHasWeight: boolean): ExerciseKind {
+  if (BODYWEIGHT_TYPES.has(type)) return historyHasWeight ? "weight" : "reps";
   switch (type) {
     case "weight_reps":
       return "weight";
-    case "bodyweight_reps":
-      return historyHasWeight ? "weight" : "reps";
     case "reps_only":
       return "reps";
     default:

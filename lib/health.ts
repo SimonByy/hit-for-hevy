@@ -100,8 +100,20 @@ export function isAsleepValue(value: unknown): boolean {
  */
 const SAME_NIGHT_MS = 18 * 60 * 60 * 1000;
 
-/** Sleep minutes of the last night in the segments: the union of its intervals. Null when there are none. */
-function segmentMinutes(segments: { start: string; end: string; value?: unknown }[]): number | null | "invalid" {
+/** The calendar date of a segment's end where the phone was: its own UTC offset wins over the user's zone. */
+function localEndDate(end: string, tz: string): string {
+  return /^\d{4}-\d{2}-\d{2}T.*[+-]\d{2}:?\d{2}$/.test(end) ? end.slice(0, 10) : localDateString(new Date(end), tz);
+}
+
+/**
+ * Sleep minutes of the last night in the segments: the union of its intervals. Null when there are
+ * none, "stale" when that night did not end on `date` (the watch has not synced last night yet).
+ */
+function segmentMinutes(
+  segments: { start: string; end: string; value?: unknown }[],
+  date: string,
+  tz: string,
+): number | null | "invalid" | "stale" {
   segments = segments.filter((s) => isAsleepValue(s.value));
   if (segments.length === 0) return null;
   const usable = segments.filter((s) => {
@@ -110,7 +122,9 @@ function segmentMinutes(segments: { start: string; end: string; value?: unknown 
     return Number.isFinite(start) && Number.isFinite(end) && end > start;
   });
   if (usable.length === 0) return "invalid";
-  const lastEnd = Math.max(...usable.map((s) => Date.parse(s.end)));
+  const last = usable.reduce((a, b) => (Date.parse(b.end) > Date.parse(a.end) ? b : a));
+  if (localEndDate(last.end, tz) !== date) return "stale";
+  const lastEnd = Date.parse(last.end);
   return mergeSleepSegments(usable.filter((s) => Date.parse(s.end) > lastEnd - SAME_NIGHT_MS));
 }
 
@@ -119,7 +133,7 @@ type Draft = { date: string | null; source: string; sleep: number | null; hrv: n
 type DraftResult = Draft | { error: HealthErrorCode };
 
 /** Spec shape and the Shortcut shape (numbers as strings, sleep_segments as array or JSON string). */
-function parseFlat(body: Dict): DraftResult {
+function parseFlat(body: Dict, tz: string): DraftResult {
   if (typeof body.date !== "string") return { error: "invalid_date" };
   if (typeof body.source !== "string") return { error: "invalid_source" };
 
@@ -129,6 +143,7 @@ function parseFlat(body: Dict): DraftResult {
   if (!sleep.ok || !hrv.ok || !rhr.ok) return { error: "invalid_value" };
 
   let sleepMinutes = sleep.value;
+  let restingHr = rhr.value;
   let segments: unknown = body.sleep_segments;
   if (typeof segments === "string") {
     if (segments.trim() === "") {
@@ -141,10 +156,17 @@ function parseFlat(body: Dict): DraftResult {
   }
   if (segments !== undefined && segments !== null) {
     if (!segmentSchemaCheck(segments)) return { error: "invalid_body" };
-    const fromSegments = segmentMinutes(segments);
+    const fromSegments = segmentMinutes(segments, body.date, tz);
     if (fromSegments === "invalid") return { error: "invalid_value" };
     // Segments exist: they win over any sleep_minutes sent alongside.
-    if (fromSegments !== null) sleepMinutes = fromSegments;
+    if (fromSegments === "stale") {
+      // An older night must not count as this one. The resting heart rate comes without a date and is
+      // from the same watch, so it is most likely just as old.
+      sleepMinutes = null;
+      restingHr = null;
+    } else if (fromSegments !== null) {
+      sleepMinutes = fromSegments;
+    }
   }
 
   return {
@@ -152,7 +174,7 @@ function parseFlat(body: Dict): DraftResult {
     source: body.source,
     sleep: sleepMinutes,
     hrv: hrv.value,
-    rhr: rhr.value,
+    rhr: restingHr,
   };
 }
 
@@ -297,7 +319,7 @@ export function parseHealthPayload(body: unknown, userTimeZone: string, now: Dat
     isConnect && typeof body.timezone === "string" && isValidTimeZone(body.timezone) ? body.timezone : userTz;
   const today = localDateString(now, tz);
 
-  const draft = isConnect ? parseHealthConnect(body, tz) : parseFlat(body);
+  const draft = isConnect ? parseHealthConnect(body, tz) : parseFlat(body, tz);
   if ("error" in draft) return { error: draft.error };
 
   if (draft.date === null || !isRealDate(draft.date) || !isInDateWindow(draft.date, today)) {

@@ -75,6 +75,31 @@ describe("parseHealthPayload: Shortcut shape", () => {
     expect(result).toMatchObject({ sleepMinutes: 7 * 60 + 40 });
   });
 
+  it("never counts an older night as today's, nor the resting heart rate sent with it", () => {
+    const yesterday = [{ start: "2026-12-15T23:00:00+01:00", end: "2026-12-16T06:34:00+01:00" }];
+    const base = { date: TODAY, source: "apple_shortcut", sleep_segments: yesterday, resting_hr: "46" };
+    expect(parseHealthPayload(base, TZ, NOW)).toEqual({ error: "no_data" });
+    // HRV is read over the last 12 hours, so it does belong to this night.
+    expect(parseHealthPayload({ ...base, hrv_ms: "58" }, TZ, NOW)).toMatchObject({
+      sleepMinutes: null,
+      hrvMs: 58,
+      restingHr: null,
+    });
+  });
+
+  it("uses the phone's own offset for the date a night ended", () => {
+    // 06:00 on Dec 17 in Tokyo is still Dec 16 in Brussels.
+    const tokyo = [{ start: "2026-12-16T23:00:00+09:00", end: "2026-12-17T06:00:00+09:00" }];
+    expect(parseHealthPayload({ date: TODAY, source: "apple_shortcut", sleep_segments: tokyo }, TZ, NOW)).toMatchObject({
+      sleepMinutes: 420,
+    });
+    // Without an offset the user's zone decides.
+    const utc = [{ start: "2026-12-16T22:00:00Z", end: "2026-12-16T23:30:00Z" }];
+    expect(parseHealthPayload({ date: TODAY, source: "apple_shortcut", sleep_segments: utc }, TZ, NOW)).toMatchObject({
+      sleepMinutes: 90,
+    });
+  });
+
   it("accepts sleep_segments as an array", () => {
     const result = parseHealthPayload(
       {

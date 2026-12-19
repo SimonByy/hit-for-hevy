@@ -12,7 +12,7 @@ export type Filters = {
   metric: Metric;
 };
 
-export const DEFAULT_FILTERS: Filters = { view: "overall", muscles: [], exerciseId: null, period: "3M", metric: "e1rm" };
+export const DEFAULT_FILTERS: Filters = { view: "overall", muscles: [], exerciseId: null, period: "3M", metric: "strength" };
 
 export type FilterChange =
   | { type: "view"; view: View }

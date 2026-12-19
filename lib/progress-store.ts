@@ -83,7 +83,8 @@ export function useProgress(): ProgressState {
   return current;
 }
 
-const FILTER_KEY = "hit_progress_filters";
+/** The 2: filters from before Strength was the first choice are left behind, they all start on est. 1RM. */
+export const FILTER_KEY = "hit_progress_filters_2";
 let filters: Filters | null = null;
 
 function currentFilters(): Filters {

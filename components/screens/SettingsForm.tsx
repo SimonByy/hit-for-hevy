@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { FILTER_KEY } from "@/lib/progress-store";
 import { apiRequest } from "@/lib/client-api";
 import type { Goal } from "@/lib/viewer-types";
 import { weightStepBounds, weightStepDisplay, weightStepKgFromDisplay, type WeightUnit } from "@/lib/units";
@@ -149,7 +150,7 @@ export function SettingsForm({
       return;
     }
     try {
-      window.localStorage.removeItem("hit_progress_filters");
+      window.localStorage.removeItem(FILTER_KEY);
     } catch {
       // Nothing was remembered.
     }

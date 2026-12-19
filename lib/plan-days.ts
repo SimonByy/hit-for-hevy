@@ -2,14 +2,14 @@ import { dayLabel, dayOffset, dayWord, earlierSameRoutine, PREVIEW_DAYS_AHEAD, w
 import { formatSet } from "@/lib/progress-format";
 import { matchRoutine, planOn, shortMarks, type DayPlan, type Slot } from "@/lib/rotation";
 import { addDays, isoWeekdayOf } from "@/lib/schedule";
-import { bestSet } from "@/lib/stats";
 import type { WeightUnit } from "@/lib/units";
 import { compactExercises, type HevyWorkout } from "@/lib/workout-data";
 
 type PlanWorkout = {
   title: string;
   done: boolean;
-  exercises: { title: string; detail: string }[];
+  /** Logged: every work set. Planned: the number of sets. */
+  exercises: { title: string; details: string[] }[];
   /** Planned workouts: where the targets are, or when they will be known. */
   targets: { href: string } | { href: null; after: string } | null;
 };
@@ -63,8 +63,8 @@ export function planDays(input: {
         title: workout.title.trim() || "Workout",
         done: true,
         exercises: compactExercises(workout).map((exercise) => {
-          const best = bestSet(exercise.sets);
-          return { title: exercise.title, detail: best === null ? "" : formatSet(best, unit) };
+          const work = exercise.sets.filter(([kind, , reps]) => kind !== "w" && (reps ?? 0) > 0);
+          return { title: exercise.title, details: work.map((set) => formatSet(set, unit)) };
         }),
         targets: null,
       }),
@@ -79,7 +79,7 @@ export function planDays(input: {
             done: false,
             exercises: (routines.find((routine) => routine.id === plan.routineId)?.exercises ?? []).map((exercise) => ({
               title: exercise.title,
-              detail: `${exercise.sets} ${exercise.sets === 1 ? "set" : "sets"}`,
+              details: [`${exercise.sets} ${exercise.sets === 1 ? "set" : "sets"}`],
             })),
             targets: targetsOf(date, plan.routineId),
           };

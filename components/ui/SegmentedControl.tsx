@@ -65,7 +65,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
             disabled={disabled}
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => onKeyDown(event, at)}
-            className="relative z-10 flex-1 rounded-[7px] text-[13px] font-semibold text-label before:absolute before:-inset-x-0 before:-inset-y-1.5 before:content-['']"
+            className={`relative z-10 min-w-0 flex-1 rounded-[7px] font-semibold ${count > 4 ? "text-[12px] tracking-[-0.2px]" : "text-[13px]"} text-label before:absolute before:-inset-x-0 before:-inset-y-1.5 before:content-['']`}
           >
             {option.label}
           </button>

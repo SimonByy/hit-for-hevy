@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import { Chart } from "@/components/charts/Chart";
+import { HeadlineView, growthOf, PERIOD_OPTIONS, strengthHeadline, type Headline } from "@/components/screens/LiftStrength";
 import { MainLifts, MuscleTiles } from "@/components/screens/MainLifts";
 import { FilterLayers, ProgressSearch } from "@/components/screens/ProgressFilters";
 import { ProgressNotice } from "@/components/screens/ProgressNotice";
-import { ChangePill } from "@/components/ui/ChangePill";
 import { InsetGroup } from "@/components/ui/InsetGroup";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import type { Filters } from "@/lib/progress-filters";
@@ -29,16 +29,18 @@ import { updateFilters, useFilters, useProgress } from "@/lib/progress-store";
 import {
   bodyweightSeries,
   compareWeeks,
+  dailySeries,
   E1RM_MAX_REPS,
   exerciseCounts,
   exerciseSeries,
+  liftPoints,
   mainLifts,
+  hasOneRepMax,
   metricsFor,
   MUSCLE_COLOR,
   MUSCLES,
   muscleOf,
   overallStrength,
-  PERIODS,
   periodStart,
   periodTotals,
   weeklySeries,
@@ -48,8 +50,8 @@ import {
 } from "@/lib/stats";
 import type { ProgressData } from "@/lib/workouts-server";
 
-const PERIOD_OPTIONS = PERIODS.map((period) => ({ value: period, label: period }));
 const PERIOD_WORDS: Record<Period, string> = {
+  "1W": "in the last week",
   "4W": "in the last 4 weeks",
   "3M": "in the last 3 months",
   "6M": "in the last 6 months",
@@ -64,7 +66,7 @@ type ViewProps = { data: ProgressData; filters: Filters; loading: boolean; metri
 /** The metrics of this view. An exercise only has those that its sets can say something about. */
 function metricsOf(view: Filters["view"], data: ProgressData | null, exerciseId: string | null): readonly Metric[] {
   if (view === "bodyweight") return [];
-  if (view !== "exercise" || data === null || exerciseId === null) return ["e1rm", "volume", "reps"];
+  if (view !== "exercise" || data === null || exerciseId === null) return ["strength", "volume", "reps"];
   const sets = data.workouts.flatMap((workout) => workout.exercises.filter((e) => e.id === exerciseId).flatMap((e) => e.sets));
   return metricsFor(data.exercises[exerciseId]?.type ?? "weight_reps", sets);
 }
@@ -89,6 +91,8 @@ export function ProgressScreen() {
       <FilterLayers filters={filters} exercises={exercises} shownExercise={exerciseId} />
       {filters.view === "bodyweight" ? (
         <BodyweightView key={filters.period} {...view} />
+      ) : filters.view === "exercise" && exerciseId !== null && metric === "strength" ? (
+        <ExerciseStrength key={`${exerciseId}-${filters.period}`} {...view} id={exerciseId} />
       ) : filters.view === "exercise" && exerciseId !== null ? (
         <ExerciseView key={`${exerciseId}-${metric}-${filters.period}`} {...view} id={exerciseId} />
       ) : (
@@ -97,14 +101,6 @@ export function ProgressScreen() {
     </>
   );
 }
-
-type Headline = {
-  label: string;
-  value: string;
-  /** Next to the number: the change, or PR. */
-  pill?: { text: string; up: boolean } | null;
-  sub: string;
-};
 
 /** The card everything is about: metric, one big number, the chart and the period. Then three tiles. */
 function Hero({
@@ -127,7 +123,7 @@ function Hero({
   extra?: ReactNode;
   values?: { key: string; label: string; value: string }[];
 }) {
-  const names: Record<Metric, string> = { ...METRIC_LABEL, heaviest: "Heaviest", ...(filters.view === "exercise" ? {} : { e1rm: "Strength" }) };
+  const names: Record<Metric, string> = { ...METRIC_LABEL, heaviest: "Heaviest", e1rm: "1RM" };
   return (
     <div className="-mx-4 pt-2">
       <section className="mx-4 rounded-[18px] bg-group px-4 pt-4 pb-4">
@@ -145,14 +141,7 @@ function Hero({
           <div className="px-2 pt-6 pb-10 text-center text-[17px] leading-[22px] text-secondary">{empty}</div>
         ) : (
           <>
-            <div aria-live="polite">
-              <h2 className="text-[15px] leading-[20px] font-medium text-secondary">{headline.label}</h2>
-              <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="tnum text-[40px] leading-[48px] font-bold tracking-[-0.5px] text-label">{headline.value}</span>
-                {headline.pill ? <ChangePill {...headline.pill} /> : null}
-              </p>
-              <p className="tnum min-h-[40px] text-[15px] leading-[20px] text-secondary">{headline.sub}</p>
-            </div>
+            <HeadlineView headline={headline} />
             {chart}
           </>
         )}
@@ -206,8 +195,63 @@ function Hero({
 const changeOf = (from: number, to: number) =>
   from <= 0 ? null : { text: formatPercent((to / from - 1) * 100), up: to > from + 1e-9 };
 
+/** One exercise as growth in %: the first thing to see of every lift. */
+function ExerciseStrength({ id, ...view }: ViewProps & { id: string }) {
+  const { data, filters } = view;
+  const { unit } = data;
+  const [picked, setPicked] = useState<number | null>(null);
+  const title = data.exercises[id]?.title ?? "Exercise";
+  const type = data.exercises[id]?.type ?? "weight_reps";
+  const from = periodStart(filters.period, data.today);
+  const daily = filters.period === "1W";
+  const points = useMemo(() => liftPoints(data.workouts, data.exercises, id, from, daily), [data, id, from, daily]);
+  const days = useMemo(() => exerciseSeries(data.workouts, id, type, "reps", from), [data, id, type, from]);
+  const prs = useMemo(
+    () => exerciseSeries(data.workouts, id, type, hasOneRepMax(type) ? "e1rm" : "heaviest", from).filter((point) => point.pr).length,
+    [data, id, type, from],
+  );
+  const sets = days.flatMap((day) => day.sets).filter((set) => (set[2] ?? 0) > 0);
+  const heaviest = type.includes("assisted") ? 0 : Math.max(0, ...sets.map((set) => set[1] ?? 0));
+  const mostReps = Math.max(0, ...sets.map((set) => set[2] ?? 0));
+  const headline = strengthHeadline(points, picked, filters.period, unit, title);
+  return (
+    <Hero
+      view={view}
+      headline={headline}
+      note={`Growth of your best set${daily ? " against the week before" : " per week"}: more weight or more reps both count. Tap or drag over the chart to see ${daily ? "a day" : "a week"}.`}
+      empty={`No sets for ${title} ${PERIOD_WORDS[filters.period]}.`}
+      chart={
+        points.length === 0 ? null : (
+          <Chart
+            kind="line"
+            scrub
+            color={MUSCLE_COLOR[muscleOf(data.exercises[id]?.muscle ?? "other")]}
+            points={points.map((point) => ({ date: point.date, value: growthOf(points, point) }))}
+            label={`${title} strength ${headline.value} ${headline.sub}`}
+            tick={formatPercent}
+            picked={picked}
+            onPick={setPicked}
+          />
+        )
+      }
+      tiles={[
+        heaviest > 0 ? { value: formatKg(heaviest, unit), label: `top weight, ${unit}` } : { value: String(mostReps), label: "most reps" },
+        { value: String(days.length), label: days.length === 1 ? "workout" : "workouts" },
+        { value: String(prs), label: prs === 1 ? "PR" : "PRs" },
+      ]}
+      values={[...points].reverse().map((point, i) => ({
+        key: `${point.date}-${i}`,
+        label: daily ? formatDay(point.date, true) : `Week of ${formatDay(point.date, true)}`,
+        value: `${formatSet(point.set, unit)} · ${formatPercent(growthOf(points, point))}`,
+      }))}
+    />
+  );
+}
+
 function ExerciseView({ id, ...view }: ViewProps & { id: string }) {
-  const { data, filters, metric } = view;
+  const { data, filters } = view;
+  // Strength has its own view above.
+  const metric = view.metric === "strength" ? "reps" : view.metric;
   const [picked, setPicked] = useState<number | null>(null);
   const { unit } = data;
   const info = data.exercises[id];
@@ -222,7 +266,7 @@ function ExerciseView({ id, ...view }: ViewProps & { id: string }) {
   const point = picked === null ? undefined : points[picked];
   const prs = points.filter((item) => item.pr).length;
   const show = (value: number) => formatMetric(metric, value, unit);
-  const about: Record<Metric, string> = {
+  const about: Record<typeof metric, string> = {
     e1rm: `Estimated from sets of up to ${E1RM_MAX_REPS} reps.`,
     heaviest: "The heaviest set of the day, without warm-ups.",
     volume: "Weight × reps of the day, without warm-ups.",
@@ -239,7 +283,7 @@ function ExerciseView({ id, ...view }: ViewProps & { id: string }) {
         label: title,
         value: show(last?.value ?? 0),
         pill: first && points.length > 1 ? changeOf(first.value, last?.value ?? 0) : null,
-        sub: points.length > 1 && first ? `From ${show(first.value)} ${periodText(filters.period, first.date)}` : "One workout so far",
+        sub: points.length > 1 && first ? `From ${show(first.value)} ${periodText(filters.period, first.date)}` : "One workout in this period",
       };
 
   return (
@@ -301,31 +345,39 @@ function GroupView(view: ViewProps) {
   const [week, setWeek] = useState<string | null>(null);
   const muscles = filters.view === "muscle" ? filters.muscles : NO_MUSCLES;
   const from = periodStart(filters.period, data.today);
-  const strength = useMemo(() => overallStrength(data.workouts, data.exercises, from, muscles), [data, from, muscles]);
+  const daily = filters.period === "1W";
+  const strength = useMemo(() => overallStrength(data.workouts, data.exercises, from, muscles, daily), [data, from, muscles, daily]);
+  const week7 = useMemo(() => dailySeries(data.workouts, data.exercises, muscles, metric === "reps" ? "reps" : "volume", data.today), [data, muscles, metric]);
   const weekly = useMemo(
-    () => (metric === "e1rm" ? [] : weeklySeries(data.workouts, data.exercises, muscles, metric === "reps" ? "reps" : "volume", from, data.today)),
+    () => (metric === "strength" ? [] : weeklySeries(data.workouts, data.exercises, muscles, metric === "reps" ? "reps" : "volume", from, data.today)),
     [data, muscles, metric, from],
   );
   const lifts = useMemo(
-    () => (metric === "e1rm" ? strength.lifts : mainLifts(data.workouts, data.exercises, muscles, from)),
-    [metric, strength, data, muscles, from],
+    () => (metric === "strength" ? strength.lifts : mainLifts(data.workouts, data.exercises, muscles, from, daily)),
+    [metric, strength, data, muscles, from, daily],
   );
   const totals = useMemo(() => periodTotals(data.workouts, data.exercises, muscles, from, data.today), [data, muscles, from]);
+  const volume7 = useMemo(
+    () => dailySeries(data.workouts, data.exercises, muscles, "volume", data.today).points.reduce((sum, item) => sum + item.value, 0),
+    [data, muscles],
+  );
   const groups = useMemo(
     () =>
       muscles.length > 0
         ? []
         : MUSCLES.filter((muscle) => muscle !== "Other").flatMap((muscle) => {
-            const { points } = overallStrength(data.workouts, data.exercises, from, [muscle]);
+            const { points } = overallStrength(data.workouts, data.exercises, from, [muscle], daily);
             const last = points[points.length - 1];
             return last === undefined || points.length < 2 ? [] : [{ muscle, percent: last.value }];
           }),
-    [data, muscles, from],
+    [data, muscles, from, daily],
   );
 
   const name = muscles.length === 0 ? null : muscles.join(" + ");
   const color = muscles.length === 1 ? MUSCLE_COLOR[muscles[0] as Muscle] : undefined;
-  const points = metric === "e1rm" ? strength.points : weekly;
+  const total7 = week7.points.reduce((sum, item) => sum + item.value, 0);
+  const points: readonly { date: string; value: number }[] =
+    metric === "strength" ? strength.points : daily ? (total7 > 0 ? week7.points : []) : weekly;
   const index = week === null ? -1 : points.findIndex((point) => point.date === week);
   const point = points[index];
   const pick = {
@@ -338,22 +390,33 @@ function GroupView(view: ViewProps) {
 
   let headline: Headline;
   let summary: string;
-  if (metric === "e1rm") {
+  const pointLabel = point ? (daily ? formatDay(point.date, true) : `Week of ${formatDay(point.date, true)}`) : "";
+  if (metric === "strength") {
     const value = (point ?? points[points.length - 1])?.value ?? 0;
     const count = strength.lifts.length;
     summary = strengthSummary(strength.points, filters.period, name ?? "Overall");
     headline = {
-      label: point ? `Week of ${formatDay(point.date, true)}` : `${name ?? "Overall"} strength`,
+      label: point ? pointLabel : `${name ?? "Overall"} strength`,
       value: formatPercent(value),
       sub: point
-        ? "Since the start of this period"
+        ? daily
+          ? "Against the week before"
+          : "Since the start of this period"
         : `${count === 1 ? "Growth of your main lift" : `Average growth of your ${count} main lifts`} ${periodText(filters.period, firstDay)}`,
+    };
+  } else if (daily) {
+    summary = `${name ?? "Total"} ${unitMetric} in the last 7 days: ${formatMetric(unitMetric, total7, unit)}`;
+    headline = {
+      label: point ? pointLabel : `${name ?? "Total"} ${unitMetric} in 7 days`,
+      value: formatMetric(unitMetric, point?.value ?? total7, unit),
+      pill: point ? null : changeOf(week7.before, total7),
+      sub: point ? `${METRIC_LABEL[metric]} of this day` : `From ${formatMetric(unitMetric, week7.before, unit)} in the 7 days before`,
     };
   } else {
     const compared = compareWeeks(weekly);
     summary = weeklySummary(name ?? "Total", unitMetric, weekly, filters.period, unit);
     headline = {
-      label: point ? `Week of ${formatDay(point.date, true)}` : `${name ?? "Total"} ${unitMetric}${compared === null ? "" : " per week"}`,
+      label: point ? pointLabel : `${name ?? "Total"} ${unitMetric}${compared === null ? "" : " per week"}`,
       value: formatMetric(unitMetric, point?.value ?? compared?.to ?? weekly[weekly.length - 1]?.value ?? 0, unit),
       pill: point || compared === null ? null : changeOf(compared.from, compared.to),
       sub: point
@@ -369,29 +432,37 @@ function GroupView(view: ViewProps) {
       view={view}
       headline={headline}
       note={
-        metric === "e1rm"
-          ? "Strength is your est. 1RM. Each exercise counts for its main muscle group."
-          : "Without warm-ups. The line is the 4-week average, the light bar is this week so far."
+        metric === "strength"
+          ? `Strength grows with more weight or more reps on your best set${daily ? ", here against the week before" : ""}. Each exercise counts for its main muscle group.`
+          : daily
+            ? "Without warm-ups. Tap a bar to see that day."
+            : "Without warm-ups. The line is the 4-week average, the light bar is this week so far."
       }
       empty={
         loading
           ? "Your workouts are still loading."
-          : metric === "e1rm"
+          : metric === "strength" && daily
+            ? `No ${name === null ? "" : `${name} `}lifts of the last week to compare with the week before.`
+            : metric === "strength"
             ? `Not enough ${name === null ? "" : `${name} `}sets with weight to show strength ${PERIOD_WORDS[filters.period]}.`
             : `No sets ${name === null ? "with weight or reps" : `for ${name}`} ${PERIOD_WORDS[filters.period]}.`
       }
       chart={
-        points.length < (metric === "e1rm" ? 2 : 1) ? null : metric === "e1rm" ? (
+        points.length < (metric === "strength" ? 2 : 1) ? null : metric === "strength" ? (
           <Chart kind="line" points={strength.points} label={summary} tick={formatPercent} color={color} {...pick} />
         ) : (
           <Chart
             kind="bar"
-            points={weekly.map((item) => ({
-              date: item.date,
-              value: shown(item.value),
-              line: item.trend === null ? null : shown(item.trend),
-              faded: item.partial,
-            }))}
+            points={
+              daily
+                ? week7.points.map((item) => ({ date: item.date, value: shown(item.value) }))
+                : weekly.map((item) => ({
+                    date: item.date,
+                    value: shown(item.value),
+                    line: item.trend === null ? null : shown(item.trend),
+                    faded: item.partial,
+                  }))
+            }
             label={summary}
             tick={plainTick}
             color={color}
@@ -402,12 +473,12 @@ function GroupView(view: ViewProps) {
       tiles={[
         { value: String(totals.workouts), label: totals.workouts === 1 ? "workout" : "workouts" },
         { value: String(totals.prs), label: totals.prs === 1 ? "PR" : "PRs" },
-        { value: compact(toUnit(totals.weeklyVolume, unit)), label: `${unit} a week` },
+        { value: compact(toUnit(daily ? volume7 : totals.weeklyVolume, unit)), label: daily ? `${unit} in total` : `${unit} a week` },
       ]}
       extra={
         <>
-          <MainLifts data={data} ids={lifts} from={from} week={point?.date ?? null} onWholePeriod={() => setWeek(null)} />
-          <MuscleTiles changes={groups} />
+          <MainLifts data={data} ids={lifts} period={filters.period} week={daily ? null : (point?.date ?? null)} onWholePeriod={() => setWeek(null)} />
+          <MuscleTiles changes={groups} period={filters.period} />
         </>
       }
     />

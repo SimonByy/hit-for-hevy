@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Check } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { InsetGroup } from "@/components/ui/InsetGroup";
@@ -25,11 +25,13 @@ const TRIGGER_TEXT = {
 
 type Trigger = keyof typeof TRIGGER_TEXT;
 
-/** "How do you feel?": the manual rating of today's date. The Apple Health values show as rings above it. */
+/** "How do you feel?" under the rings, folded until the arrow is tapped: the manual rating of today's date. */
 export function SleepCard({ date, rating }: { date: string; rating: Rating | null }) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const chosen = RATINGS.find(({ value }) => value === rating)?.label;
 
   async function save(next: Rating | null) {
     setSaving(true);
@@ -44,9 +46,20 @@ export function SleepCard({ date, rating }: { date: string; rating: Rating | nul
   }
 
   return (
-    <InsetGroup footer="Optional. It overrides your sleep data for today.">
-      <div className="flex flex-col gap-2 px-4 py-3">
-        <span className="text-[17px] text-label">How do you feel?</span>
+    <section className="mx-4 -mt-4 mb-6">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls="feel"
+        onClick={() => setOpen(!open)}
+        className="flex min-h-[44px] items-center gap-1.5 px-3 text-left text-[15px] text-secondary active:opacity-60"
+      >
+        <ChevronRight size={18} strokeWidth={2.25} aria-hidden="true" className={`shrink-0 transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`} />
+        How do you feel?
+        {chosen ? <span className="font-semibold text-label">{chosen}</span> : null}
+      </button>
+      {open ? (
+      <div id="feel" className="flex flex-col gap-2 rounded-[10px] bg-group px-4 py-3">
         <SegmentedControl
           label="How do you feel?"
           options={RATINGS}
@@ -55,13 +68,15 @@ export function SleepCard({ date, rating }: { date: string; rating: Rating | nul
             if (!saving) void save(next === rating ? null : next);
           }}
         />
+        <span className="text-[13px] leading-[18px] text-secondary">(This will override today&apos;s sleep score)</span>
         {error !== null ? (
           <span role="alert" className="text-[13px] leading-[18px] text-label">
             {error}
           </span>
         ) : null}
       </div>
-    </InsetGroup>
+      ) : null}
+    </section>
   );
 }
 

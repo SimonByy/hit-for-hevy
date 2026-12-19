@@ -37,7 +37,7 @@ Live: **https://hit-for-hevy.vercel.app** (open it on your iPhone and add it to 
 6. **Look ahead or back.** Swipe, or use the arrows around **Today**, to move a week back or ahead. Past days show what you logged. Later days show that workout's targets as two plans, **Rough night** (match last time) and **Good night** (one step further). They go into Hevy only on the day itself.
 7. **Plan.** A week strip shows what you logged and what comes next. Tap a day for its exercises. Below it you change the folder and the rotation.
 8. **Done for today.** Once today's routine is logged in Hevy, Today marks it done and links to the targets for the next time.
-9. **Progress.** Search for an exercise or muscle group, or filter by view, muscle group, exercise, period and metric (est. 1RM, heaviest set, volume, reps). Four tabs: Overall, Muscles, Exercise and Body. Charts show strength for everything or per muscle group, weekly volume with its trend, each exercise with its PRs, and bodyweight with a 7-day average. Tap a week to see your main lifts of that week: best set and change against the week before. Tap a day of one exercise to see its sets.
+9. **Progress.** Search for an exercise or muscle group, or filter by view, muscle group, exercise, period (from one week to everything) and metric (strength, heaviest set, volume, reps, est. 1RM). Strength is growth in %. Tap a lift to see its chart in a sheet. Four tabs: Overall, Muscles, Exercise and Body. Charts show strength for everything or per muscle group, weekly volume with its trend, each exercise with its PRs, and bodyweight with a 7-day average. Tap a week to see your main lifts of that week: best set and change against the week before. Tap a day of one exercise to see its sets.
 10. **Goals.** Set a target est. 1RM for a lift, or a target bodyweight. Each goal shows how far you are from start to target and opens its chart.
 
 HIT never writes to Hevy, moves or skips anything on its own.
@@ -53,7 +53,7 @@ No AI and no paid APIs: the same history always gives the same target.
 - **Warm-ups:** 50% × 5 (one set), 50% × 5 and 70% × 3 (two sets), or 40% × 6, 60% × 4 and 80% × 2 (three sets) of the first work set. **Drop sets:** 75% of the set before, one more rep.
 - **Recovery:** a bad night is under 6 hours of sleep, or HRV low and resting heart rate high compared with *your own* last 28 days (at least 14 values from the same source). Two bad nights in a row means match last time. Values are never compared between people or devices, and nothing here is medical advice.
 
-- **Progress:** est. 1RM uses the Epley formula on sets of up to 12 reps. Warm-ups never count. Overall strength is the average change in est. 1RM of your 6 most trained lifts. The running week is shown but left out of trends.
+- **Progress:** strength is the growth of your best set per week, so more weight and more reps both count. Under the hood it compares est. 1RM, from the Epley formula on sets of up to 12 reps. For one week it compares with the week before. Warm-ups never count. Overall strength is the average change in est. 1RM of your 6 most trained lifts. The running week is shown but left out of trends.
 
 All rules are pure functions in `lib/progression.ts`, `lib/recovery.ts`, `lib/rotation.ts` and `lib/stats.ts`, covered by unit tests.
 

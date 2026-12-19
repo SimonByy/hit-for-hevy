@@ -158,3 +158,9 @@ Status: fase 3 klaar. Wacht op akkoord voor fase 4.
 - Keuzes van Simon uitgewerkt (D24). Kaarten zijn op elk scherm nu even breed.
 - Gevonden bij het bekijken: Core toonde bovenaan een ander percentage dan de enige lift eronder (beste week tegenover laatste dag). Beide rekenen nu per week; test toegevoegd.
 - Bekeken op 390 px donker en licht, en 320 px donker.
+
+## 2026-12-19: Strength voorop, 1 week en pop-up (D25)
+
+- Uitgewerkt en bekeken op 390 px donker en licht, en 320 px donker. Lijst en pop-up tonen hetzelfde percentage.
+- Gevonden tijdens het testen: pagina's mislukten als de Hevy-sleutel net vernieuwd werd. Oorzaak en oplossing in D25.
+- Open: waar de periodes in Progress komen; Simon kiest uit mock-ups.

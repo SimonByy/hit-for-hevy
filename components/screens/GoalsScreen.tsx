@@ -80,7 +80,7 @@ function GoalCard({ goal, data, onEdit }: { goal: GoalRow; data: ProgressData; o
 
   function openChart() {
     if (goal.kind === "strength" && goal.templateId !== null) {
-      updateFilters({ type: "metric", metric: "e1rm" }, { type: "exercise", id: goal.templateId });
+      updateFilters({ type: "metric", metric: "strength" }, { type: "exercise", id: goal.templateId });
     } else {
       updateFilters({ type: "view", view: "bodyweight" });
     }

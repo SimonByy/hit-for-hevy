@@ -14,7 +14,7 @@ const workout = (title: string, date: string, routine_id: string | null = null) 
   title,
   start_time: `${date}T10:00:00Z`,
   routine_id,
-  exercises: [{ title: "Bench", exercise_template_id: "b", sets: [{ type: "warmup", weight_kg: 90, reps: 1 }, { type: "normal", weight_kg: 80, reps: 5 }] }],
+  exercises: [{ title: "Bench", exercise_template_id: "b", sets: [{ type: "warmup", weight_kg: 90, reps: 1 }, { type: "normal", weight_kg: 80, reps: 5 }, { type: "normal", weight_kg: 77.5, reps: 6 }] }],
 });
 const plan = (workouts: ReturnType<typeof workout>[]) =>
   planDays({
@@ -40,11 +40,11 @@ describe("planDays", () => {
     expect(days.slice(7, 14).map((d) => `${d.mark}:${d.state}`)).toEqual([
       "U:done", "–:none", "L:planned", "U:planned", "L:planned", "U:planned", "L:planned",
     ]);
-    expect(days[7]?.workouts[0]?.exercises).toEqual([{ title: "Bench", detail: "80 × 5" }]);
+    expect(days[7]?.workouts[0]?.exercises).toEqual([{ title: "Bench", details: ["80 × 5", "77.5 × 6"] }]);
     expect(days[9]?.workouts[0]).toMatchObject({
       done: false,
       targets: { href: "/today" },
-      exercises: [{ title: "Squat", detail: "3 sets" }, { title: "Plank", detail: "1 set" }],
+      exercises: [{ title: "Squat", details: ["3 sets"] }, { title: "Plank", details: ["1 set"] }],
     });
   });
   it("knows when later targets can be shown", () => {

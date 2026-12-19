@@ -209,3 +209,11 @@ Gecontroleerd (57 acties, uitgepakt uit het ondertekende bestand):
 - **Kleur per spiergroep** staat altijd naast de naam: de zes kleuren zijn voor kleurenblinden niet allemaal te onderscheiden en staan daarom nooit samen zonder naam.
 - Tekst op de hoofdkleur is donker in donkere modus (`--on-accent`); wit op dit blauw leest te slecht.
 - Boven 20 punten is de lijn recht in plaats van gebogen.
+
+## D25. Strength voorop, 1 week, pop-up per lift (2026-12-19)
+
+- Keuzes van Simon: alle werksets onder elkaar in Plan, alleen de naam bij main lifts, korte pop-up bij een tik, Strength als groei in procent, periode bij de spiergroepen, "How do you feel?" uitklapbaar.
+- **Strength** = groei van de beste set per week. Rekent met est. 1RM (anders gewicht, anders reps), maar toont de set zelf. De est. 1RM is de laatste keuze.
+- **1W** = de laatste 7 dagen tegenover de 7 dagen ervoor, of de vorige keer als een lift toen niet getraind is (max. 42 dagen). Volume en reps per dag. Zonder vorige keer tonen we geen groei.
+- De pop-up heeft een eigen periode, zodat de pagina erachter niet verandert.
+- **Databasevragen altijd vers** (`lib/db.ts`): React onthoudt gelijke GET-vragen binnen een pagina. Wie op een nieuwe Hevy-sleutel wachtte, zag daardoor steeds de oude, en Plan of Today gaf elk uur kans op "Could not load". Nagespeeld met een verlopen sleutel: eerst 32 s en mislukt, nu onder 2 s.

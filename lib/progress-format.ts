@@ -3,6 +3,7 @@ import { compareWeeks } from "@/lib/stats";
 import { LB_IN_KG, type WeightUnit } from "@/lib/units";
 
 export const METRIC_LABEL: Record<Metric, string> = {
+  strength: "Strength",
   e1rm: "Est. 1RM",
   heaviest: "Heaviest set",
   volume: "Volume",
@@ -65,11 +66,22 @@ function formatWeightExact(kg: number, unit: WeightUnit): string {
 }
 
 const PERIOD_TEXT: Record<Exclude<Period, "All">, string> = {
+  "1W": "in 1 week",
   "4W": "in 4 weeks",
   "3M": "in 3 months",
   "6M": "in 6 months",
   "1Y": "in 1 year",
 };
+
+const PERIOD_TITLE: Record<Period, string> = {
+  "1W": "Last week",
+  "4W": "Last 4 weeks",
+  "3M": "Last 3 months",
+  "6M": "Last 6 months",
+  "1Y": "Last year",
+  All: "All time",
+};
+export const periodTitle = (period: Period) => PERIOD_TITLE[period];
 
 /** "in 3 months", or "since Apr 2025" for everything. */
 export const periodText = (period: Period, first: string) => (period === "All" ? `since ${formatMonth(first)}` : PERIOD_TEXT[period]);

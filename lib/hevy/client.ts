@@ -14,7 +14,8 @@ const API_BASE = "https://api.hevyapp.com";
 const FRESH_MARGIN_MS = 60_000;
 const LOCK_MS = 30_000;
 const POLL_INTERVAL_MS = 500;
-const POLL_ATTEMPTS = 10;
+/** Wait as long as the lock can last: Hevy sometimes takes more than 5 seconds for a new token. */
+const POLL_ATTEMPTS = LOCK_MS / POLL_INTERVAL_MS;
 const PAGE_SIZE = 10;
 const SAVE_ATTEMPTS = 3;
 const TIMEOUT_MS = 10_000;

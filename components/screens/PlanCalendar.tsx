@@ -117,7 +117,13 @@ function DayDetail({ day }: { day: PlanDay }) {
           {workout.exercises.map((exercise, n) => (
             <li key={n} className="flex items-baseline justify-between gap-3 py-1 text-[15px] leading-[20px]">
               <span className="min-w-0 text-label">{exercise.title}</span>
-              <span className="tnum shrink-0 text-secondary">{exercise.detail}</span>
+              <span className="tnum shrink-0 text-right text-secondary">
+                {exercise.details.map((detail, line) => (
+                  <span key={line} className="block">
+                    {detail}
+                  </span>
+                ))}
+              </span>
             </li>
           ))}
         </ul>

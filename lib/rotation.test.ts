@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "@/lib/schedule";
-import { finishedSteps, forecast, keepRoutines, lastPosition, matchRoutine, moveSlot, parseSlots, shortMarks, type Done, type Slot } from "@/lib/rotation";
+import { finishedSteps, forecast, keepRoutines, lastPosition, matchRoutine, moveSlot, parseSlots, renameSlots, shortMarks, type Done, type Slot } from "@/lib/rotation";
 
 // 2026-12-19 is a Saturday. U = Upper, L = Lower, - = rest.
 const TODAY = "2026-12-19";
@@ -102,6 +102,12 @@ describe("editing", () => {
   it("drops workouts of another folder", () => {
     expect(keepRoutines(rotation("UL-"), new Set(["U"]))).toEqual(rotation("U-"));
     expect(keepRoutines(rotation("UL-"), new Set())).toEqual([]);
+  });
+  it("takes over names that changed in Hevy", () => {
+    const routines = [{ id: "U", title: "Push day " }, { id: "L", title: "Lower" }];
+    expect(renameSlots(rotation("UL-"), routines)?.map((s) => s.title)).toEqual(["Push day", "Lower", ""]);
+    expect(renameSlots(rotation("L-"), routines)).toBeNull();
+    expect(renameSlots(rotation("P"), routines)).toBeNull();
   });
   it("reads stored slots", () => {
     expect(parseSlots([{ routineId: "a", title: "A" }, { routineId: null, title: "" }, 3, { routineId: 4 }])).toHaveLength(2);

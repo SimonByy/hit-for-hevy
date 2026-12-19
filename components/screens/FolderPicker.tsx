@@ -123,6 +123,8 @@ export function FolderPicker({ mode, currentFolderId }: FolderPickerProps) {
     if (!changingFolder) {
       setSaving(false);
       router.push("/plan");
+      // The same folder can have a new name in Hevy.
+      router.refresh();
       return;
     }
 

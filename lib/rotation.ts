@@ -121,6 +121,13 @@ export function keepRoutines(slots: readonly Slot[], allowed: ReadonlySet<string
   return kept.some((slot) => slot.routineId !== null) ? kept : [];
 }
 
+/** The slots with the names the routines have in Hevy now, or null when no name changed. */
+export function renameSlots(slots: readonly Slot[], routines: readonly { id: string; title: string }[]): Slot[] | null {
+  const titles = new Map(routines.map((routine) => [routine.id, routine.title.trim()]));
+  const next = slots.map((slot) => (slot.routineId === null ? slot : { ...slot, title: titles.get(slot.routineId) ?? slot.title }));
+  return next.some((slot, i) => slot.title !== slots[i]?.title) ? next : null;
+}
+
 /** Moves one slot a place earlier (-1) or later (1). */
 export function moveSlot(slots: readonly Slot[], index: number, by: -1 | 1): Slot[] {
   const next = [...slots];

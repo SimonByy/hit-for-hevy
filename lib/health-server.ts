@@ -73,6 +73,21 @@ export async function rotateHealthToken(userId: string): Promise<string | null> 
   return data ? token : null;
 }
 
+/** A fresh key for one start of the iPhone Shortcut. Leaves the key of other apps alone. Null when not connected. */
+export async function newShortcutKey(userId: string): Promise<string | null> {
+  const token = newHealthToken();
+  const { data, error } = await getDb()
+    .from("health_tokens")
+    .update({ shortcut_token_hash: hashToken(token) })
+    .eq("user_id", userId)
+    .select("user_id")
+    .maybeSingle();
+  if (error) {
+    throw new Error("Could not create a Shortcut key");
+  }
+  return data ? token : null;
+}
+
 /** Deletes the token and every health sample. Sleep ratings are manual input and stay. */
 export async function disconnectHealth(userId: string): Promise<void> {
   const db = getDb();
@@ -143,10 +158,12 @@ export async function loadHealthStatus(userId: string): Promise<HealthStatus> {
 export async function findHealthToken(
   token: string,
 ): Promise<{ userId: string; rateWindowStart: string | null; rateCount: number } | null> {
+  // The hash is hex, so it is safe inside the filter.
+  const hash = hashToken(token);
   const { data, error } = await getDb()
     .from("health_tokens")
     .select("user_id, rate_window_start, rate_count")
-    .eq("token_hash", hashToken(token))
+    .or(`token_hash.eq.${hash},shortcut_token_hash.eq.${hash}`)
     .maybeSingle();
   if (error) {
     throw new Error("Could not check the token");

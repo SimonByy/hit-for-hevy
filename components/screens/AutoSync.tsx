@@ -2,17 +2,17 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { LAST_SYNC_ATTEMPT_KEY, SHORTCUT_CONNECTED_KEY, shortcutUrl, shouldAutoSync } from "@/lib/auto-sync";
+import { LAST_SYNC_ATTEMPT_KEY, shouldAutoSync } from "@/lib/auto-sync";
+import { startShortcut } from "@/lib/start-shortcut";
 
 /**
  * When Today opens and last night's Apple Health data hasn't arrived, starts the HIT Health Shortcut
  * once (at most every 30 minutes). Coming back to HIT reloads Today with the new data.
  */
-export function AutoSync({ hasTodayData, connected: connectedOnServer }: { hasTodayData: boolean; connected: boolean }) {
+export function AutoSync({ hasTodayData, connected }: { hasTodayData: boolean; connected: boolean }) {
   const router = useRouter();
 
   useEffect(() => {
-    const connected = connectedOnServer || window.localStorage.getItem(SHORTCUT_CONNECTED_KEY) === "1";
     const raw = window.localStorage.getItem(LAST_SYNC_ATTEMPT_KEY);
     const lastAttempt = raw === null ? null : Number(raw);
     const now = Date.now();
@@ -20,9 +20,11 @@ export function AutoSync({ hasTodayData, connected: connectedOnServer }: { hasTo
       return;
     }
     window.localStorage.setItem(LAST_SYNC_ATTEMPT_KEY, String(now));
-    const standalone = window.matchMedia("(display-mode: standalone)").matches;
-    window.location.href = shortcutUrl({ returnTo: standalone ? undefined : `${window.location.origin}/today` });
-  }, [hasTodayData, connectedOnServer]);
+    void startShortcut({ returnToToday: true }).then((error) => {
+      // Nothing was started: try again the next time Today opens.
+      if (error !== null) window.localStorage.removeItem(LAST_SYNC_ATTEMPT_KEY);
+    });
+  }, [hasTodayData, connected]);
 
   useEffect(() => {
     if (hasTodayData) return;

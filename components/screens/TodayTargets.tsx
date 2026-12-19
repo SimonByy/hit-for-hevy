@@ -38,8 +38,8 @@ type TodayTargetsProps = {
   top?: ReactNode;
   /** The day switcher for the middle of the navigation bar. */
   center?: ReactNode;
-  /** Apple Health is connected (server state), so the sync button shows. */
-  healthConnected?: boolean;
+  /** The user uses the Shortcut (server state), so the sync button shows. */
+  shortcutConnected?: boolean;
 };
 
 /** A weight with its reps, e.g. "86 × 7" or "12 reps" for bodyweight. */
@@ -106,7 +106,7 @@ export function TodayTargets({
   initialBackupId,
   top,
   center,
-  healthConnected = false,
+  shortcutConnected = false,
 }: TodayTargetsProps) {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>(initialBackupId === null ? "idle" : "added");
@@ -320,7 +320,7 @@ export function TodayTargets({
   }
 
   return (
-    <LargeTitlePage title={title} center={center} right={<SyncButton connected={healthConnected} />}>
+    <LargeTitlePage title={title} center={center} right={<SyncButton connected={shortcutConnected} />}>
       {top}
       {exercises.map((exercise, i) => (
         <InsetGroup key={`${i}-${exercise.templateId}`}>

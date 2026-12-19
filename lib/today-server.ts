@@ -47,8 +47,10 @@ export type TodayContext = {
   health: NightSample | null;
   /** The next training day: on a rest day, or once today's routine is logged. */
   nextTraining: { date: string; title: string } | null;
-  /** The user made an Apple Health token, so the HIT Health Shortcut is set up. */
+  /** Apple Health is connected, through the Shortcut or another app. */
   healthConnected: boolean;
+  /** The user uses the HIT Health Shortcut, so HIT may start it. */
+  shortcutConnected: boolean;
   /** When Apple Health data last arrived ("today 07:12"), if ever. */
   healthLastReceived: string | null;
   /** Health samples of every source, far enough back for the baselines. */
@@ -97,7 +99,7 @@ export async function loadTodayContext(userId: string): Promise<TodayContext> {
     db.from("day_choices").select("choice").eq("user_id", userId).eq("date", today).maybeSingle(),
     db.from("health_samples").select("date, source, sleep_minutes, hrv_ms, resting_hr").eq("user_id", userId).gte("date", sampleSince),
     db.from("sleep_ratings").select("date, rating").eq("user_id", userId).gte("date", since),
-    db.from("health_tokens").select("last_received_at").eq("user_id", userId).maybeSingle(),
+    db.from("health_tokens").select("last_received_at, shortcut_token_hash").eq("user_id", userId).maybeSingle(),
   ]);
   if (overrideRows.error || choiceRow.error || sampleRows.error || ratingRows.error || healthToken.error) {
     throw new Error("Could not load today");
@@ -160,6 +162,7 @@ export async function loadTodayContext(userId: string): Promise<TodayContext> {
     health: pickNightSample(today, samples),
     nextTraining: training && !logged ? null : nextTrainingDay(today, weekly, overrides),
     healthConnected: healthToken.data !== null,
+    shortcutConnected: Boolean(healthToken.data?.shortcut_token_hash),
     healthLastReceived:
       healthToken.data?.last_received_at ? formatLastReceived(new Date(String(healthToken.data.last_received_at)), timezone, now) : null,
     samples,

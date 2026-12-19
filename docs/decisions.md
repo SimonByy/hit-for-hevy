@@ -160,3 +160,11 @@ Gecontroleerd (57 acties, uitgepakt uit het ondertekende bestand):
 
 - Apple laat geen app of website een Opdrachten-automatisering aanmaken of meesturen, en er is geen trigger "nieuwe slaapdata". Daarom start HIT de Opdracht zelf: opent Today en ontbreekt de slaap van vannacht, dan opent de app `shortcuts://run-shortcut?name=HIT%20Health` (max. 1× per 30 min, alleen als "Connect the Shortcut" ooit getikt is). Terug in HIT ververst Today. Buiten de beginscherm-app met `x-success` terug naar `/today`; in de beginscherm-app zonder (iOS zou de link in Safari openen).
 - Gevolg: geen enkele instelling voor de gebruiker. De data komt binnen op het moment dat ze nodig is (bij het openen van Today). Nadeel: kort wisselen naar Opdrachten de eerste keer per ochtend.
+
+## D20. De Opdracht bewaart niets meer op de iPhone (2026-12-19)
+
+- Bij de tweede gebruiker stopte de Opdracht met "Locatie bestaat niet": het bewaren van `hit_token.txt` (stap 3) mislukte, dus er kwam nooit een verzoek op de server. De oorzaak op dat toestel is niet vastgesteld (mogelijk iCloud Drive uit).
+- HIT haalt nu bij elke start een verse sleutel (`POST /api/health/shortcut-key`) en geeft die als invoer mee. De vorige Opdracht-sleutel vervalt dan. Kolom `shortcut_token_hash`; `token_hash` blijft de sleutel voor andere apps (webhook) en wordt niet door een sync vervangen.
+- De sync-knop en automatische start verschijnen alleen bij wie de Opdracht gebruikt (`shortcut_token_hash` gevuld), niet bij gebruikers van een andere app.
+- `hit_sent.txt` is ook niet nodig: HIT start alleen zelf als de slaap van vannacht ontbreekt, max. 1x per 30 min, en de server voegt dubbele metingen samen.
+- Vervangt het bewaren van token en datum uit D16, D17 en D18.

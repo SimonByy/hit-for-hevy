@@ -29,17 +29,17 @@ function TodayFailure({
   error,
   top,
   center,
-  healthConnected = false,
+  shortcutConnected = false,
 }: {
   title: string;
   error: unknown;
   top?: ReactNode;
   center?: ReactNode;
-  healthConnected?: boolean;
+  shortcutConnected?: boolean;
 }) {
   const disconnected = error instanceof HevyDisconnectedError;
   return (
-    <LargeTitlePage title={title} center={center} right={<SyncButton connected={healthConnected} />}>
+    <LargeTitlePage title={title} center={center} right={<SyncButton connected={shortcutConnected} />}>
       {top}
       <InsetGroup>
         <Row label={disconnected ? "Your Hevy connection has ended. Connect again." : "Could not load the targets. Try again."} />
@@ -102,7 +102,7 @@ async function TodayScreen() {
   const next = ctx.nextTraining;
   const moved = isRestChoice(ctx.stored) ? (ctx.stored as "move" | "skip") : null;
   return (
-    <LargeTitlePage title="Rest day" center={center} right={<SyncButton connected={ctx.healthConnected} />}>
+    <LargeTitlePage title="Rest day" center={center} right={<SyncButton connected={ctx.shortcutConnected} />}>
       {lastNight(ctx)}
       <InsetGroup>
         <Row
@@ -119,7 +119,7 @@ async function TodayScreen() {
 function lastNight(ctx: TodayContext, withRating = true) {
   return (
     <>
-      <AutoSync hasTodayData={ctx.health !== null && ctx.health.sleepMinutes !== null} connected={ctx.healthConnected} />
+      <AutoSync hasTodayData={ctx.health !== null && ctx.health.sleepMinutes !== null} connected={ctx.shortcutConnected} />
       <DayRings ctx={ctx} date={ctx.today} />
       {withRating ? <SleepCard date={ctx.today} rating={ctx.rating} /> : null}
     </>
@@ -131,7 +131,7 @@ function TodayDone({ ctx, routineId, title, center }: { ctx: TodayContext; routi
   const nextDate = nextDateOfRoutine(ctx.today, routineId, ctx.weekly, ctx.overrides);
   const next = ctx.nextTraining;
   return (
-    <LargeTitlePage title={title} center={center} right={<SyncButton connected={ctx.healthConnected} />}>
+    <LargeTitlePage title={title} center={center} right={<SyncButton connected={ctx.shortcutConnected} />}>
       {lastNight(ctx, false)}
       <InsetGroup>
         <Row
@@ -185,7 +185,7 @@ async function TodayRoutine({ userId, ctx, routineId, fallbackTitle, unit, defau
     const backup = await lastBackupToday(userId, routineId);
     loaded = { ...targets, initialBackupId: backup?.id ?? null };
   } catch (error) {
-    return <TodayFailure title={fallbackTitle} error={error} top={top} center={center} healthConnected={ctx.healthConnected} />;
+    return <TodayFailure title={fallbackTitle} error={error} top={top} center={center} shortcutConnected={ctx.shortcutConnected} />;
   }
 
   return (
@@ -198,7 +198,7 @@ async function TodayRoutine({ userId, ctx, routineId, fallbackTitle, unit, defau
       initialBackupId={loaded.initialBackupId}
       top={top}
       center={center}
-      healthConnected={ctx.healthConnected}
+      shortcutConnected={ctx.shortcutConnected}
     />
   );
 }

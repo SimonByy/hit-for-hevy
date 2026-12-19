@@ -120,3 +120,14 @@ De afbeelding wordt gemaakt met `node scripts/shortcut-preview.mjs`. Het is een 
 ## Huidige gedeelde versie
 
 `https://www.icloud.com/shortcuts/3c300f2da4204bac96f2fe1968360811` (2026-12-18): token via invoer of `hit_token.txt`, één keer per dag via `hit_sent.txt`, slaap en rusthartslag met "ligt in laatste 2 dagen". Geen token in het bestand (nagekeken).
+
+## Versie zonder bestanden (D20, 2026-12-19)
+
+Vertrek van de huidige gedeelde versie en:
+
+1. Verwijder alles boven de eerste **Datum**-actie (zoek `^hit_`, Als, `hit_token.txt`, Stop).
+2. Houd **Datum** en **Formatteer datum** (`yyyy-MM-dd`). Verwijder daarna `hit_sent.txt` openen, Haal tekst op, en de Als/Stop/Einde als eronder.
+3. In **Haal inhoud van URL op**, header `Authorization`: `Bearer ` + **Opdrachtinvoer** (in plaats van "Als resultaat").
+4. Verwijder alles onder **Haal inhoud van URL op**.
+
+Controle: nergens in de Opdracht staat nog `hit_token.txt` of `hit_sent.txt`. Start hem altijd vanuit HIT: zonder invoer is er geen sleutel.

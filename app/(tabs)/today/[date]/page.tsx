@@ -52,7 +52,7 @@ async function DayScreen({ date }: { date: string }) {
 
   const plan = effectiveDay(date, ctx.weekly, ctx.overrides);
   const center = <DayNav ctx={ctx} date={date} />;
-  const right = <SyncButton connected={ctx.healthConnected} />;
+  const right = <SyncButton connected={ctx.shortcutConnected} />;
 
   if (offset < 0) {
     const done = workoutsOn(date, ctx.recentWorkouts, ctx.timezone);

@@ -1,12 +1,11 @@
 /** Starting the HIT Health Shortcut from the app, so nobody has to set up a Shortcuts automation. */
 
-export const SHORTCUT_CONNECTED_KEY = "hit_shortcut_connected";
 export const LAST_SYNC_ATTEMPT_KEY = "hit_last_sync_attempt";
 /** Don't start the Shortcut again within this time (it also checks itself whether there is new data). */
 export const SYNC_COOLDOWN_MS = 30 * 60 * 1000;
 
 /**
- * shortcuts:// link that runs HIT Health. Input (the token) only for the first connect. A return link
+ * shortcuts:// link that runs HIT Health, with a fresh key as its input. A return link
  * only outside the Home Screen app: iOS opens https links in Safari, not in the installed web app.
  */
 export function shortcutUrl(opts: { token?: string; returnTo?: string }): string {

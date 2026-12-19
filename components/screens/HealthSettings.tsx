@@ -9,9 +9,9 @@ import { DestructiveButton } from "@/components/ui/DestructiveButton";
 import { InsetGroup } from "@/components/ui/InsetGroup";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Row } from "@/components/ui/Row";
-import { SHORTCUT_CONNECTED_KEY, shortcutUrl } from "@/lib/auto-sync";
 import { apiRequest } from "@/lib/client-api";
 import type { HealthStatus } from "@/lib/health-server";
+import { startShortcut } from "@/lib/start-shortcut";
 
 type Props = {
   initial: HealthStatus;
@@ -23,14 +23,12 @@ type Props = {
 const SHORTCUT_LINK = (process.env.NEXT_PUBLIC_SHORTCUT_URL ?? "").trim();
 
 type View = "start" | "setup" | "connected";
-type Sheet = "reconnect" | "disconnect" | "iphone" | "android" | null;
+type Sheet = "disconnect" | "iphone" | "android" | null;
 
 /** Apple Health screen: connect, set up the Shortcut, status, and the other apps. */
 export function HealthSettings({ initial, appUrl }: Props) {
   const router = useRouter();
   const [view, setView] = useState<View>(initial.connected ? "connected" : "start");
-  // Setup only: the token is kept in component state and never stored.
-  const [token, setToken] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
   const [linked, setLinked] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -39,8 +37,8 @@ export function HealthSettings({ initial, appUrl }: Props) {
   const [otherKey, setOtherKey] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  function startSetup(next: string) {
-    setToken(next);
+  function startSetup() {
+    setError(null);
     setAdded(false);
     setLinked(false);
     setView("setup");
@@ -58,10 +56,10 @@ export function HealthSettings({ initial, appUrl }: Props) {
       setError(result.message);
       return;
     }
-    startSetup(result.data.token);
+    startSetup();
   }
 
-  /** A new token. The old one stops working at once. */
+  /** A new key for another app. The old one stops working at once; the Shortcut has its own key. */
   async function createToken(): Promise<string | null> {
     setBusy(true);
     setError(null);
@@ -72,12 +70,6 @@ export function HealthSettings({ initial, appUrl }: Props) {
       return null;
     }
     return result.data.token;
-  }
-
-  async function reconnect() {
-    const next = await createToken();
-    setSheet(null);
-    if (next !== null) startSetup(next);
   }
 
   async function createOtherKey() {
@@ -104,15 +96,15 @@ export function HealthSettings({ initial, appUrl }: Props) {
     }
   }
 
-  function connectShortcut() {
-    if (token === null) return;
-    window.localStorage.setItem(SHORTCUT_CONNECTED_KEY, "1");
-    setLinked(true);
-    window.location.href = shortcutUrl({ token });
+  async function connectShortcut() {
+    setBusy(true);
+    const message = await startShortcut({ returnToToday: false });
+    setBusy(false);
+    setError(message);
+    if (message === null) setLinked(true);
   }
 
   function finishSetup() {
-    setToken(null);
     setAdded(false);
     setLinked(false);
     setView("connected");
@@ -120,7 +112,6 @@ export function HealthSettings({ initial, appUrl }: Props) {
   }
 
   async function disconnect() {
-    window.localStorage.removeItem(SHORTCUT_CONNECTED_KEY);
     setBusy(true);
     setError(null);
     const result = await apiRequest("/api/health/disconnect", { method: "POST" });
@@ -130,7 +121,6 @@ export function HealthSettings({ initial, appUrl }: Props) {
       setError(result.message);
       return;
     }
-    setToken(null);
     setView("start");
     router.refresh();
   }
@@ -189,8 +179,8 @@ export function HealthSettings({ initial, appUrl }: Props) {
             <p className="min-w-0 flex-1 text-[17px] text-label">Connect it</p>
             <button
               type="button"
-              onClick={connectShortcut}
-              disabled={!added || linked}
+              onClick={() => void connectShortcut()}
+              disabled={!added || linked || busy}
               className="flex min-h-[44px] items-center text-[17px] font-semibold text-accent active:opacity-60 disabled:opacity-40"
             >
               Connect
@@ -229,7 +219,7 @@ export function HealthSettings({ initial, appUrl }: Props) {
         ) : (
           <Row label="Add the Shortcut again" href={SHORTCUT_LINK} chevron />
         )}
-        <Row label="Reconnect" chevron onClick={() => setSheet("reconnect")} />
+        <Row label="Reconnect" chevron onClick={startSetup} />
       </InsetGroup>
 
       <InsetGroup header="Other apps" footer="For people who don't use the Shortcut.">
@@ -244,22 +234,6 @@ export function HealthSettings({ initial, appUrl }: Props) {
           Disconnect Apple Health
         </DestructiveButton>
       </div>
-
-      <BottomSheet
-        open={sheet === "reconnect"}
-        onClose={() => !busy && setSheet(null)}
-        title="Reconnect the Shortcut?"
-      >
-        <div className="px-4">
-          <p className="pb-4 text-center text-[15px] leading-[20px] text-secondary">
-            This makes a new key and connects the Shortcut again.
-          </p>
-          <PrimaryButton onClick={reconnect} disabled={busy}>
-            Reconnect
-          </PrimaryButton>
-          <CancelButton onClick={() => setSheet(null)} disabled={busy} />
-        </div>
-      </BottomSheet>
 
       <BottomSheet
         open={sheet === "disconnect"}
@@ -303,8 +277,7 @@ export function HealthSettings({ initial, appUrl }: Props) {
               </div>
               <PrimaryButton onClick={copyOtherKey}>{copied ? "Copied" : "Copy"}</PrimaryButton>
               <p className="text-[13px] leading-[18px] text-secondary">
-                Shown once. Creating a key reconnects nothing: tap Reconnect in Shortcut afterwards if you use the
-                Shortcut.
+                Shown once. A new key replaces the old one. The Shortcut keeps working.
               </p>
             </div>
           )}

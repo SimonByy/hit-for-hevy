@@ -76,11 +76,18 @@ describe("fuzz: rotation", () => {
         exercises: chance(0.2) ? undefined : [{ title: "Bench", exercise_template_id: "b", sets: chance(0.2) ? undefined : [{ type: pick(["normal", "warmup", "weird"]), weight_kg: pick([null, 0, 80]), reps: pick([null, 0, 8]) }] }],
       }));
       const done = finishedSteps(workouts, chance(0.3) ? [{ date: addDays(today, -int(0, 5)), routineId: "U", title: "Upper" }] : [], slots, zone, today);
-      const days = planDays({ today, timezone: zone, unit: "kg", slots, days: forecast(slots, done, today, chance(0.2)), workouts, routines: [] });
+      const days = planDays({ today, timezone: zone, slots, days: forecast(slots, done, today, chance(0.2)), workouts, routines: [] });
       expect(days).toHaveLength(28);
       expect(new Set(days.map((d) => d.date)).size).toBe(28);
       expect(days.filter((d) => d.label === "Today")).toHaveLength(1);
-      expect(bad(JSON.stringify(days).replaceAll('"targets":null', "").replaceAll('"href":null', ""))).toBe(false);
+      // A logged set may lack a weight; what the page shows for it may not look broken.
+      const shown = days.map((day) => ({
+        ...day,
+        workouts: day.workouts.map((w) =>
+          w.done ? [w.title, w.sets.exercises.map((e) => [e.title, e.sets.map(({ set }) => formatSet(set, "kg"))])] : w,
+        ),
+      }));
+      expect(bad(JSON.stringify(shown).replaceAll('"targets":null', "").replaceAll('"href":null', ""))).toBe(false);
     }
   });
 });

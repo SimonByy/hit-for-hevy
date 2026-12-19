@@ -20,7 +20,6 @@ const plan = (workouts: ReturnType<typeof workout>[]) =>
   planDays({
     today: TODAY,
     timezone: "UTC",
-    unit: "kg",
     slots,
     days: forecast(slots, finishedSteps(workouts, [], slots, "UTC", TODAY), TODAY, false),
     workouts,
@@ -40,17 +39,19 @@ describe("planDays", () => {
     expect(days.slice(7, 14).map((d) => `${d.mark}:${d.state}`)).toEqual([
       "U:done", "–:none", "L:planned", "U:planned", "L:planned", "U:planned", "L:planned",
     ]);
-    expect(days[7]?.workouts[0]?.exercises).toEqual([{ title: "Bench", details: ["80 × 5", "77.5 × 6"] }]);
+    expect(days[7]?.workouts).toEqual([
+      { title: "Upper", done: true, sets: { exercises: [{ title: "Bench", sets: [{ set: ["n", 80, 5], hit: null }, { set: ["n", 77.5, 6], hit: null }] }], hit: 0, total: 0 } },
+    ]);
     expect(days[9]?.workouts[0]).toMatchObject({
       done: false,
       targets: { href: "/today" },
-      exercises: [{ title: "Squat", details: ["3 sets"] }, { title: "Plank", details: ["1 set"] }],
+      exercises: [{ title: "Squat", sets: 3 }, { title: "Plank", sets: 1 }],
     });
   });
   it("knows when later targets can be shown", () => {
     const days = plan([workout("Upper", "2026-12-14")]);
-    expect(days[10]?.workouts[0]?.targets).toEqual({ href: "/today/2026-12-17/targets?from=plan" });
-    expect(days[11]?.workouts[0]?.targets).toEqual({ href: null, after: "After today" });
+    expect(days[10]?.workouts[0]).toMatchObject({ targets: { href: "/today/2026-12-17/targets?from=plan" } });
+    expect(days[11]?.workouts[0]).toMatchObject({ targets: { href: null, after: "After today" } });
   });
   it("shows today as done once it is logged, but not for a workout outside the rotation", () => {
     expect(plan([workout("Lower", TODAY)])[9]).toMatchObject({ state: "done", mark: "L" });

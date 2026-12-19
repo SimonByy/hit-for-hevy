@@ -1,18 +1,32 @@
 "use client";
 
-import { Check, ChevronLeft, ChevronRight, CircleCheck } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { TodayHits } from "@/components/screens/TodayHits";
 import { InsetGroup } from "@/components/ui/InsetGroup";
 import { Row } from "@/components/ui/Row";
 import { weekdayName } from "@/lib/dates";
-import type { PlanDay } from "@/lib/plan-days";
+import { apiRequest } from "@/lib/client-api";
+import type { Hits } from "@/lib/hits";
+import type { DoneWorkout, PlanDay } from "@/lib/plan-days";
 import { formatDay } from "@/lib/progress-format";
+import type { WeightUnit } from "@/lib/units";
 
 /**
  * A week strip with the plan per day. Tap a day to see its workout right below, again to close it. Then the
- * rest of the page (`children`), and today's workout at the bottom. `days` starts on a Monday.
+ * rest of the page (`children`). Without a picked day, today's workout is at the bottom. `days` starts on a Monday.
  */
-export function PlanCalendar({ days, today, children }: { days: readonly PlanDay[]; today: string; children: ReactNode }) {
+export function PlanCalendar({
+  days,
+  today,
+  unit,
+  children,
+}: {
+  days: readonly PlanDay[];
+  today: string;
+  unit: WeightUnit;
+  children: ReactNode;
+}) {
   const weeks = Math.floor(days.length / 7);
   const weekOf = (date: string) => Math.max(0, Math.floor(days.findIndex((day) => day.date === date) / 7));
   const [picked, setPicked] = useState<string | null>(null);
@@ -86,14 +100,16 @@ export function PlanCalendar({ days, today, children }: { days: readonly PlanDay
           ))}
         </ul>
       </section>
-      <div aria-live="polite">{day !== null ? <DayDetail day={day} /> : null}</div>
+      <div aria-live="polite">{day !== null ? <DayDetail key={day.date} day={day} unit={unit} /> : null}</div>
       {children}
-      {now !== null && picked !== today ? <DayDetail day={now} /> : null}
+      {now !== null && day === null ? <DayDetail day={now} unit={unit} /> : null}
     </>
   );
 }
 
-function DayDetail({ day }: { day: PlanDay }) {
+function DayDetail({ day, unit }: { day: PlanDay; unit: WeightUnit }) {
+  const done = day.workouts.filter((workout) => workout.done);
+  const planned = day.workouts.filter((workout) => !workout.done);
   if (day.workouts.length === 0) {
     return (
       <InsetGroup header={day.label}>
@@ -101,38 +117,53 @@ function DayDetail({ day }: { day: PlanDay }) {
       </InsetGroup>
     );
   }
-  return day.workouts.map((workout, i) => (
-    <InsetGroup key={i} header={i === 0 ? day.label : undefined}>
-      <Row
-        label={
-          <span className="flex items-center gap-2 font-semibold">
-            {workout.done ? <CircleCheck size={22} strokeWidth={2} className="shrink-0 text-success" aria-hidden="true" /> : null}
-            {workout.title}
-          </span>
-        }
-        value={workout.done ? "Done" : "Planned"}
-      />
-      {workout.exercises.length > 0 ? (
-        <ul className="px-4 py-2">
-          {workout.exercises.map((exercise, n) => (
-            <li key={n} className="flex items-baseline justify-between gap-3 py-1 text-[15px] leading-[20px]">
-              <span className="min-w-0 text-label">{exercise.title}</span>
-              <span className="tnum shrink-0 text-right text-secondary">
-                {exercise.details.map((detail, line) => (
-                  <span key={line} className="block">
-                    {detail}
+  return (
+    <>
+      {done.length > 0 ? <DoneWorkouts key={JSON.stringify([day.date, done])} date={day.date} label={day.label} done={done} unit={unit} /> : null}
+      {planned.map((workout, i) => (
+        <InsetGroup key={i} header={i === 0 && done.length === 0 ? day.label : undefined}>
+          <Row label={<span className="font-semibold">{workout.title}</span>} value="Planned" />
+          {workout.exercises.length > 0 ? (
+            <ul className="px-4 py-2">
+              {workout.exercises.map((exercise, n) => (
+                <li key={n} className="flex items-baseline justify-between gap-3 py-1 text-[15px] leading-[20px]">
+                  <span className="min-w-0 text-label">{exercise.title}</span>
+                  <span className="tnum shrink-0 text-right text-secondary">
+                    {exercise.sets} {exercise.sets === 1 ? "set" : "sets"}
                   </span>
-                ))}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {workout.targets === null ? null : workout.targets.href !== null ? (
-        <Row label="Targets" href={workout.targets.href} chevron />
-      ) : (
-        <Row label="Targets" value={workout.targets.after} />
-      )}
-    </InsetGroup>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {workout.targets === null ? null : workout.targets.href !== null ? (
+            <Row label="Targets" href={workout.targets.href} chevron />
+          ) : (
+            <Row label="Targets" value={workout.targets.after} />
+          )}
+        </InsetGroup>
+      ))}
+    </>
+  );
+}
+
+/** The logged workouts of a day, like on Today: the sets at once, the hits a moment later. */
+function DoneWorkouts({ date, label, done, unit }: { date: string; label: string; done: DoneWorkout[]; unit: WeightUnit }) {
+  const [hits, setHits] = useState<Hits[] | null>(null);
+  const [checking, setChecking] = useState(true);
+  useEffect(() => {
+    if (!checking) return;
+    let left = false;
+    void apiRequest<{ workouts: Hits[] }>(`/api/hits?date=${date}`).then((result) => {
+      if (left) return;
+      // Without an answer, or when a workout was added or removed in Hevy just now, the sets still show.
+      if (result.ok && result.data.workouts.length === done.length) setHits(result.data.workouts);
+      setChecking(false);
+    });
+    return () => {
+      left = true;
+    };
+  }, [checking, date, done.length]);
+  return done.map((workout, i) => (
+    <TodayHits key={i} header={i === 0 ? label : undefined} title={workout.title} hits={hits?.[i] ?? workout.sets} unit={unit} checking={checking} />
   ));
 }

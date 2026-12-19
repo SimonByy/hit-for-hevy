@@ -25,11 +25,11 @@ export function isHit([, kg, reps]: LoggedSet, target: { weightKg: number | null
 /**
  * The logged work sets next to their targets. Sets are matched by their place: the second work set has the second
  * target, also when it was marked as a failure set only in the gym. Warm-ups and planned sets that were not done
- * don't count.
+ * don't count. Exercises without reps, like a plank, are only listed by name.
  */
 export function compareWithTargets(logged: readonly LoggedExercise[], targets: readonly ExerciseTargets[]): Hits {
   const used = new Set<number>();
-  const exercises = logged.flatMap((exercise) => {
+  const exercises = logged.map((exercise) => {
     const at = targets.findIndex((candidate, i) => !used.has(i) && candidate.templateId === exercise.id);
     if (at >= 0) used.add(at);
     const planned = (targets[at]?.targets ?? []).filter((target) => target.type !== "warmup");
@@ -39,7 +39,7 @@ export function compareWithTargets(logged: readonly LoggedExercise[], targets: r
         const target = planned[i]?.target ?? null;
         return { set, hit: target === null ? null : isHit(set, target) };
       });
-    return sets.length === 0 ? [] : [{ title: exercise.title, sets }];
+    return { title: exercise.title, sets };
   });
   const judged = exercises.flatMap((exercise) => exercise.sets).filter((set) => set.hit !== null);
   return { exercises, hit: judged.filter((set) => set.hit).length, total: judged.length };

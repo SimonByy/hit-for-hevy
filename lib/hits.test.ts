@@ -50,8 +50,8 @@ describe("compareWithTargets", () => {
     expect(hits.exercises.map((exercise) => exercise.sets.map((set) => set.hit))).toEqual([[true], [null], [false]]);
     expect([hits.hit, hits.total]).toEqual([1, 2]);
   });
-  it("leaves out timed sets and shows the rest without targets", () => {
+  it("lists timed exercises by name only and shows the rest without targets", () => {
     const hits = compareWithTargets([{ id: "p", title: "Plank", sets: [n(null, null)] }, { id: "a", title: "A", sets: [n(50, 5)] }], []);
-    expect(hits).toEqual({ exercises: [{ title: "A", sets: [{ set: n(50, 5), hit: null }] }], hit: 0, total: 0 });
+    expect(hits).toEqual({ exercises: [{ title: "Plank", sets: [] }, { title: "A", sets: [{ set: n(50, 5), hit: null }] }], hit: 0, total: 0 });
   });
 });

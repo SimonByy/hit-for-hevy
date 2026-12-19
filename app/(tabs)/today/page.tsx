@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import { AutoSync } from "@/components/screens/AutoSync";
+import { CheckedHits } from "@/components/screens/CheckedHits";
 import { DayNav, DayRings } from "@/components/screens/DayParts";
 import { RoughNightCard, SleepCard, UndoChoice } from "@/components/screens/TodayChoices";
 import { TodayHits } from "@/components/screens/TodayHits";
@@ -12,7 +13,7 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Row } from "@/components/ui/Row";
 import { Spinner } from "@/components/ui/Spinner";
 import { HevyApiError, HevyDisconnectedError } from "@/lib/hevy/errors";
-import { loadHits, withoutTargets, workoutOfToday } from "@/lib/hits-server";
+import { workoutOfToday } from "@/lib/hits-server";
 import { weekdayName } from "@/lib/dates";
 import { nextDateOfRoutine } from "@/lib/days";
 import { isoWeekdayOf } from "@/lib/schedule";
@@ -22,7 +23,6 @@ import { loadTodayContext, targetOptionsOf, type TodayContext } from "@/lib/toda
 import { lastBackupToday } from "@/lib/write-server";
 import type { WeightUnit } from "@/lib/units";
 import { requireOnboardedViewer } from "@/lib/viewer-server";
-import type { HevyWorkout } from "@/lib/workout-data";
 
 /**
  * Shown when the targets cannot be loaded: a Hevy problem, or a Hevy connection that has ended.
@@ -178,9 +178,7 @@ function TodayDone({
     <LargeTitlePage title={title} center={center} left={<SyncButton connected={ctx.shortcutConnected} />} right={<SettingsLink />}>
       {lastNight(ctx, false)}
       {workout !== null ? (
-        <Suspense fallback={<TodayHits title={title} hits={withoutTargets(workout)} unit={unit} checking />}>
-          <CheckedHits userId={userId} ctx={ctx} routineId={routineId} title={title} unit={unit} workout={workout} />
-        </Suspense>
+        <CheckedHits userId={userId} ctx={ctx} date={ctx.today} title={title} unit={unit} workout={workout} />
       ) : (
         <TodayHits title={title} hits={{ exercises: [], hit: 0, total: 0 }} unit={unit} />
       )}
@@ -192,27 +190,6 @@ function TodayDone({
       ) : null}
     </LargeTitlePage>
   );
-}
-
-/** Needs the history of every exercise from Hevy, so it comes in after the rest of the page. */
-async function CheckedHits({
-  userId,
-  ctx,
-  routineId,
-  title,
-  unit,
-  workout,
-}: {
-  userId: string;
-  ctx: TodayContext;
-  routineId: string;
-  title: string;
-  unit: WeightUnit;
-  workout: HevyWorkout;
-}) {
-  // Without targets the sets themselves still show.
-  const hits = await loadHits(userId, ctx, routineId, workout).catch(() => withoutTargets(workout));
-  return <TodayHits title={title} hits={hits} unit={unit} />;
 }
 
 type TodayRoutineProps = {

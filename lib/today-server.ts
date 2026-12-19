@@ -12,7 +12,7 @@ import {
   type Rating,
 } from "@/lib/recovery";
 import type { RoughChoice } from "@/lib/progression";
-import { finishedSteps, planOn, type DayPlan } from "@/lib/rotation";
+import { finishedSteps, planOn, type DayPlan, type Slot } from "@/lib/rotation";
 import { loadRotationState, type RecentWorkout } from "@/lib/rotation-server";
 import { addDays } from "@/lib/schedule";
 import { loadTimezone, readClock, type TargetOptions } from "@/lib/targets-server";
@@ -22,6 +22,7 @@ import { nextTrainingDay, resolveChoice, showRoughPanel, type DayChoice } from "
 export type TodayContext = {
   timezone: string;
   today: string;
+  slots: Slot[];
   /** The rotation has at least one workout. */
   hasRotation: boolean;
   /** The plan from today on, worked out from the rotation and the last workout. */
@@ -37,6 +38,8 @@ export type TodayContext = {
   stored: DayChoice | null;
   /** Manual rating of last night (today's date), if any. */
   rating: Rating | null;
+  /** Manual ratings per local date, today included. */
+  ratings: Map<string, Rating>;
   rough: ReturnType<typeof isRoughNight>;
   /** The rough-night panel is shown. */
   panel: boolean;
@@ -117,6 +120,7 @@ export async function loadTodayContext(userId: string): Promise<TodayContext> {
   return {
     timezone,
     today,
+    slots,
     hasRotation: slots.some((slot) => slot.routineId !== null),
     days,
     hevyError,
@@ -125,6 +129,7 @@ export async function loadTodayContext(userId: string): Promise<TodayContext> {
     logged,
     stored,
     rating: ratings.get(today) ?? null,
+    ratings,
     rough,
     panel,
     choice: resolveChoice(panel, stored),

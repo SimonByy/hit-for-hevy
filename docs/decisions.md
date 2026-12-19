@@ -235,3 +235,11 @@ Gecontroleerd (57 acties, uitgepakt uit het ondertekende bestand):
 
 - Ontwerp van Simon: een halter met een roos in het midden. Gekozen versie (B): grotere roos met een stip, een dikke schijf per kant, en blauw. Rood betekent in de app verwijderen en zou naast een gehaalde set als een fout lezen.
 - Een tekening voor alles (`lib/logo.tsx`): app-icoon, welkomstscherm en favicon. Naast een gehaalde set staat alleen de roos.
+
+## D28. Hits ook bij voorbije dagen (2026-12-20)
+
+- Vraag van Simon: gisteren toonde nog "Legs done" zonder hits. Today en Plan gebruiken nu voor elke voorbije dag dezelfde kaart.
+- De targets van die dag worden opnieuw berekend met de geschiedenis, nacht, keuze en eigen aanpassingen van toen, maar met de routine en instellingen van nu. Een routine die sindsdien veranderd is, kan dus een ander doel geven. Eigen aanpassingen van voor 20 december zijn niet bewaard.
+- Plan toont de sets meteen en vraagt de hits pas op als je een dag opent (`/api/hits`), want dat kost een Hevy-verzoek per oefening.
+- Is in Plan een andere dag gekozen, dan staat vandaag niet meer onderaan.
+- Oefeningen zonder reps (plank, lopen) staan er met alleen hun naam.

@@ -53,7 +53,7 @@ async function loadPlan({ userId, timezone, settings }: Viewer) {
 
   const routines = all.filter((routine) => settings.folder_id === null || routine.folder_id === settings.folder_id);
   const { slots, days, workouts } = state;
-  return { today, slots, routines, folderTitle, days: planDays({ slots, days, workouts, today, timezone, unit: settings.unit, routines }) };
+  return { today, slots, routines, folderTitle, days: planDays({ slots, days, workouts, today, timezone, routines }) };
 }
 
 async function PlanScreen() {
@@ -77,7 +77,7 @@ async function PlanScreen() {
             <RetryRow />
           </InsetGroup>
         ) : (
-          <PlanCalendar days={plan.days} today={plan.today}>
+          <PlanCalendar days={plan.days} today={plan.today} unit={viewer.settings.unit}>
             {folder}
             <RotationEditor mode="plan" routines={plan.routines.map(({ id, title }) => ({ id, title }))} slots={plan.slots} />
           </PlanCalendar>

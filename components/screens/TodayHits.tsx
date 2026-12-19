@@ -5,10 +5,24 @@ import { formatSet } from "@/lib/progress-format";
 import type { WeightUnit } from "@/lib/units";
 
 /** The finished workout: how many targets were hit, then every work set with the mark of the app when it was. */
-export function TodayHits({ title, hits, unit, checking = false }: { title: string; hits: Hits; unit: WeightUnit; checking?: boolean }) {
+export function TodayHits({
+  title,
+  hits,
+  unit,
+  checking = false,
+  header,
+}: {
+  title: string;
+  hits: Hits;
+  unit: WeightUnit;
+  checking?: boolean;
+  /** The day, where the page doesn't say it. */
+  header?: string;
+}) {
   let order = 0;
   return (
     <section aria-label={`${title} done`} className="mx-4 mb-6">
+      {header ? <h2 className="px-4 pb-2 text-[13px] leading-[18px] uppercase text-secondary">{header}</h2> : null}
       <div className="inset-group overflow-hidden rounded-[14px] bg-group">
         <div className="flex min-h-[72px] items-center gap-3.5 px-4 py-3">
           {hits.total > 0 ? (
@@ -31,15 +45,17 @@ export function TodayHits({ title, hits, unit, checking = false }: { title: stri
         {hits.exercises.map((exercise, i) => (
           <div key={i} className="px-4 py-2.5">
             <h2 className="text-[15px] leading-[20px] font-semibold text-label">{exercise.title}</h2>
-            <ul>
-              {exercise.sets.map(({ set, hit }, n) => (
-                <li key={n} className="tnum flex min-h-[32px] items-center gap-3 text-[15px] leading-[20px]">
-                  <span className="w-11 shrink-0 text-secondary">Set {n + 1}</span>
-                  <span className="min-w-0 flex-1 text-label">{formatSet(set, unit)}</span>
-                  {hit === null ? null : hit ? <TargetMark size={22} order={++order} label="Target hit" /> : <TargetMissed />}
-                </li>
-              ))}
-            </ul>
+            {exercise.sets.length > 0 ? (
+              <ul>
+                {exercise.sets.map(({ set, hit }, n) => (
+                  <li key={n} className="tnum flex min-h-[32px] items-center gap-3 text-[15px] leading-[20px]">
+                    <span className="w-11 shrink-0 text-secondary">Set {n + 1}</span>
+                    <span className="min-w-0 flex-1 text-label">{formatSet(set, unit)}</span>
+                    {hit === null ? null : hit ? <TargetMark size={22} order={++order} label="Target hit" /> : <TargetMissed />}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </div>
         ))}
       </div>

@@ -1,6 +1,6 @@
-import { CircleCheck } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
+import { CheckedHits } from "@/components/screens/CheckedHits";
 import { DayNav, DayRings } from "@/components/screens/DayParts";
 import { SyncButton } from "@/components/screens/SyncButton";
 import { SettingsLink } from "@/components/ui/SettingsLink";
@@ -68,26 +68,21 @@ async function DayScreen({ date }: { date: string }) {
 
   if (offset < 0) {
     const done = workoutsOn(date, ctx.recentWorkouts, ctx.timezone);
-    const title = done[0]?.title ?? "No workout";
+    const title = done.length === 0 ? "No workout" : done[0]?.title.trim() || "Workout";
     return (
       <LargeTitlePage title={title} center={center} left={sync} right={<SettingsLink />}>
         <DayRings ctx={ctx} date={date} />
-        {done.length > 0 ? (
-          <InsetGroup>
-            {done.map((workout, i) => (
-              <Row
-                key={`${i}-${workout.start_time}`}
-                label={
-                  <span className="flex items-center gap-3">
-                    <CircleCheck size={22} strokeWidth={2} className="shrink-0 text-success" aria-hidden="true" />
-                    {workout.title} done
-                  </span>
-                }
-                value="In Hevy"
-              />
-            ))}
-          </InsetGroup>
-        ) : null}
+        {done.map((workout, i) => (
+          <CheckedHits
+            key={`${i}-${workout.start_time}`}
+            userId={viewer.userId}
+            ctx={ctx}
+            date={date}
+            title={workout.title.trim() || "Workout"}
+            unit={viewer.settings.unit}
+            workout={workout}
+          />
+        ))}
       </LargeTitlePage>
     );
   }

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { Check, HeartPulse, Moon, Trash2, type LucideIcon } from "lucide-react";
 import { useState } from "react";
+import { HealthAccessHelp } from "@/components/screens/HealthAccessHelp";
 import { BottomBar } from "@/components/ui/BottomBar";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { DestructiveButton } from "@/components/ui/DestructiveButton";
@@ -176,7 +177,10 @@ export function HealthSettings({ initial, appUrl }: Props) {
           </div>
           <div className="flex min-h-[44px] items-center gap-3 px-4 py-[11px]">
             <StepBadge number={2} done={linked} />
-            <p className="min-w-0 flex-1 text-[17px] text-label">Connect it</p>
+            <div className="min-w-0 flex-1">
+              <p className="text-[17px] text-label">Connect it</p>
+              <p className="text-[13px] leading-[18px] text-secondary">Tap Allow each time your iPhone asks.</p>
+            </div>
             <button
               type="button"
               onClick={() => void connectShortcut()}
@@ -187,6 +191,7 @@ export function HealthSettings({ initial, appUrl }: Props) {
             </button>
           </div>
         </InsetGroup>
+        <HealthAccessHelp />
         {errorText}
         {added && linked ? (
           <BottomBar>
@@ -221,6 +226,7 @@ export function HealthSettings({ initial, appUrl }: Props) {
         )}
         <Row label="Reconnect" chevron onClick={startSetup} />
       </InsetGroup>
+      <HealthAccessHelp />
 
       <InsetGroup header="Other apps" footer="For people who don't use the Shortcut.">
         <Row label="iPhone: Life Dashboard Companion" chevron onClick={() => openOtherApp("iphone")} />

@@ -26,9 +26,9 @@ function ringsFooter(ctx: TodayContext, date: string, hasData: boolean): string 
   if (offset > 0) {
     return offset === 1 ? "Fills in tomorrow morning." : `Fills in on ${dayWord(ctx.today, date)} morning.`;
   }
-  if (!ctx.healthConnected) return "Connect Apple Health in Settings to fill these in.";
-  if (offset < 0) return hasData ? "From Apple Health." : "No Apple Health data for this night.";
-  return ctx.healthLastReceived !== null ? `From Apple Health, ${ctx.healthLastReceived}.` : "Waiting for Apple Health.";
+  if (!ctx.healthConnected) return "Connect your sleep data in Settings to fill these in.";
+  if (offset < 0) return hasData ? "From your phone." : "No sleep data for this night.";
+  return ctx.healthLastReceived !== null ? `Received ${ctx.healthLastReceived}.` : "Waiting for your first night.";
 }
 
 /** The "Last night" rings for the night that ends on `date`. Empty on days still to come. */

@@ -7,7 +7,7 @@ import { APP_NAME, APP_SLOGAN } from "@/lib/config";
 const POINTS: readonly { icon: LucideIcon; title: string; text: string }[] = [
   { icon: Target, title: "Your next target for every set", text: "Based on your own Hevy history." },
   { icon: NotebookPen, title: "Into your Hevy notes", text: "One tap. Undo any time." },
-  { icon: HeartPulse, title: "Adjusts to your sleep", text: "Optional, with Apple Health." },
+  { icon: HeartPulse, title: "Adjusts to your sleep", text: "Optional, on iPhone and Android." },
 ];
 
 /** First screen for signed-out users. */

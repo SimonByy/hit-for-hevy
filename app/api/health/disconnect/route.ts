@@ -13,6 +13,6 @@ export async function POST(request: Request) {
     await disconnectHealth(userId);
     return Response.json({ ok: true });
   } catch {
-    return jsonError(500, "server_error", "Could not delete the Apple Health data. Try again.");
+    return jsonError(500, "server_error", "Could not delete your sleep data. Try again.");
   }
 }

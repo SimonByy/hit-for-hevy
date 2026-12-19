@@ -5,6 +5,7 @@ import {
   hashToken,
   healthTexts,
   mergeHealthValues,
+  sendsInParts,
   newHealthToken,
   RATE_LIMIT_COUNT,
   RATE_WINDOW_MS,
@@ -25,6 +26,8 @@ export type HealthSampleView = {
 
 export type HealthStatus = {
   connected: boolean;
+  /** Connected through the iPhone Shortcut (not only another app). */
+  usesShortcut: boolean;
   lastReceivedAt: string | null;
   /** "today 08:41", "yesterday 07:55" or "Dec 14 07:55", formatted on the server in the user's zone. */
   lastReceivedLabel: string | null;
@@ -106,14 +109,14 @@ export async function loadHealthStatus(userId: string): Promise<HealthStatus> {
   const db = getDb();
   const { data: token, error: tokenError } = await db
     .from("health_tokens")
-    .select("last_received_at")
+    .select("last_received_at, shortcut_token_hash")
     .eq("user_id", userId)
     .maybeSingle();
   if (tokenError) {
     throw new Error("Could not load the Apple Health status");
   }
   if (!token) {
-    return { connected: false, lastReceivedAt: null, lastReceivedLabel: null, latest: null, texts: [] };
+    return { connected: false, usesShortcut: false, lastReceivedAt: null, lastReceivedLabel: null, latest: null, texts: [] };
   }
 
   const { data: row, error: sampleError } = await db
@@ -147,6 +150,7 @@ export async function loadHealthStatus(userId: string): Promise<HealthStatus> {
     : null;
   return {
     connected: true,
+    usesShortcut: Boolean(token.shortcut_token_hash),
     lastReceivedAt,
     lastReceivedLabel,
     latest,
@@ -260,7 +264,7 @@ export async function storeHealthSample(
         restingHr: numberOrNull(existing.resting_hr),
       }
     : null;
-  const merged = mergeHealthValues(stored, payload);
+  const merged = mergeHealthValues(stored, payload, sendsInParts(payload.source));
 
   const { error: upsertError } = await db.from("health_samples").upsert(
     {

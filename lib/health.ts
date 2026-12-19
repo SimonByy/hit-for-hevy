@@ -3,8 +3,11 @@ import { isValidTimeZone, localDateString } from "@/lib/dates";
 import { addDays } from "@/lib/schedule";
 import { formatSleep, mergeSleepSegments } from "@/lib/recovery";
 
-/** Largest accepted body for POST /api/health. */
-export const HEALTH_BODY_LIMIT_BYTES = 256 * 1024;
+/**
+ * Largest accepted body for POST /api/health. Life Dashboard sends up to a few MB when every data type
+ * is on; Vercel itself stops at 4.5 MB.
+ */
+export const HEALTH_BODY_LIMIT_BYTES = 4 * 1024 * 1024;
 /** Rate limit per token: at most this many requests per window. */
 export const RATE_LIMIT_COUNT = 30;
 export const RATE_WINDOW_MS = 10 * 60_000;
@@ -25,7 +28,11 @@ export type HealthPayload = {
 
 export type HealthErrorCode = "invalid_body" | "invalid_date" | "invalid_source" | "invalid_value" | "no_data";
 
-export type HealthParse = HealthPayload | { test: true } | { error: HealthErrorCode };
+/**
+ * ignored: a valid Life Dashboard payload without anything for a recent night (only steps, an old night
+ * from a backfill). Accepted, because the app would offer a refused payload again for a week.
+ */
+export type HealthParse = HealthPayload | { test: true } | { ignored: true } | { error: HealthErrorCode };
 
 /** Stage names from Health Connect that count as asleep. "awake" and anything else do not. */
 const SLEEP_STAGES = new Set(["sleeping", "light", "deep", "rem"]);
@@ -205,18 +212,33 @@ function localHour(ms: number, tz: string): number {
   return Number(part);
 }
 
+/** A longer session is a broken record: its duration is not used. */
+const SESSION_MAX_SECONDS = 48 * 60 * 60;
+/** A session shorter than this that starts at or after NAP_FROM_HOUR is a nap, never the night. */
+const NAP_MAX_SECONDS = 3 * 60 * 60;
+const NAP_FROM_HOUR = 9;
+/** Sleep that goes on within this time after waking up still belongs to the same night. */
+const SPLIT_NIGHT_GAP_MS = 3 * 60 * 60 * 1000;
+
 type HcSession = { end: number; start: number | null; duration: number; session: Dict };
 
 /**
- * The night: the longest session that ends before 14:00 on its local date; if none does, the
- * longest session overall. Null when there is no session with an end time.
+ * The night: the session with the most sleep that ends before 14:00 on its local date; if none does,
+ * the one with the most sleep overall. Time in bed only breaks ties: a phone can log a long "in bed"
+ * next to the watch's real night. The other parts of a split night come after it; a session that
+ * overlaps it is another device's copy and is left out. Empty when there is no night.
  */
-function chooseSession(sessions: Dict[], tz: string): HcSession | null {
+function nightSessions(sessions: Dict[], tz: string): HcSession[] {
   const candidates: HcSession[] = [];
   for (const session of sessions) {
     const end = timeOf(session.session_end_time);
     if (end === null) continue;
-    const seconds = finiteNumber(session.duration_seconds);
+    const given = finiteNumber(session.duration_seconds);
+    const seconds = given !== null && given >= 0 && given <= SESSION_MAX_SECONDS ? given : null;
+    if (seconds !== null && seconds < NAP_MAX_SECONDS && localHour(end - seconds * 1000, tz) >= NAP_FROM_HOUR) {
+      const sameDay = localDateString(new Date(end - seconds * 1000), tz) === localDateString(new Date(end), tz);
+      if (sameDay) continue;
+    }
     candidates.push({
       end,
       start: seconds === null ? null : end - seconds * 1000,
@@ -228,9 +250,30 @@ function chooseSession(sessions: Dict[], tz: string): HcSession | null {
   const pool = night.length > 0 ? night : candidates;
   let best: HcSession | null = null;
   for (const candidate of pool) {
-    if (best === null || candidate.duration > best.duration) best = candidate;
+    if (best === null) {
+      best = candidate;
+      continue;
+    }
+    const slept = (sessionSleepMinutes(candidate.session) ?? 0) - (sessionSleepMinutes(best.session) ?? 0);
+    if (slept > 0 || (slept === 0 && candidate.duration > best.duration)) best = candidate;
   }
-  return best;
+  if (best === null) return [];
+
+  const parts = [best];
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const candidate of pool) {
+      const { start, end } = candidate;
+      if (start === null || parts.includes(candidate)) continue;
+      const spans = parts.filter((part): part is HcSession & { start: number } => part.start !== null);
+      const overlaps = spans.some((part) => start < part.end && end > part.start);
+      const near = spans.some((part) => Math.max(start - part.end, part.start - end) <= SPLIT_NIGHT_GAP_MS);
+      if (overlaps || !near) continue;
+      parts.push(candidate);
+      grew = true;
+    }
+  }
+  return parts;
 }
 
 /**
@@ -257,24 +300,42 @@ function sessionSleepMinutes(session: Dict): number | null {
 }
 
 /**
- * Life Dashboard Companion (Health Connect) webhook shape. Only the keys listed in lib/health.ts are used.
- * No sleep session means no night: daytime HRV or heart rate never stand in for it (no_data).
+ * Life Dashboard Companion webhook shape (Health Connect and the iPhone app). Its first sync holds 7 days,
+ * so the night is the one of the most recent date; later syncs hold only what is new. Without sleep, only a
+ * resting heart rate is kept: it is one value per day and may arrive on its own. Daytime HRV never counts.
  */
-function parseHealthConnect(body: Dict, tz: string): DraftResult {
+function parseHealthConnect(body: Dict, tz: string, today: string): DraftResult {
   const sessions = Array.isArray(body.sleep) ? body.sleep.filter(isRecord) : [];
   const hrvItems = Array.isArray(body.heart_rate_variability) ? body.heart_rate_variability.filter(isRecord) : [];
   const rhrItems = Array.isArray(body.resting_heart_rate) ? body.resting_heart_rate.filter(isRecord) : [];
 
-  const night = chooseSession(sessions, tz);
-  if (night === null) return { error: "no_data" };
-  const date = localDateString(new Date(night.end), tz);
-  const sleep = sessionSleepMinutes(night.session);
+  const endDate = (session: Dict): string | null => {
+    const end = timeOf(session.session_end_time);
+    return end === null ? null : localDateString(new Date(end), tz);
+  };
+  const lastDate = sessions.reduce<string | null>((last, session) => {
+    const date = endDate(session);
+    return date !== null && (last === null || date > last) ? date : last;
+  }, null);
+  // An old night (a backfill, a watch that stopped syncing) must not hide today's resting heart rate.
+  const recent = lastDate !== null && isInDateWindow(lastDate, today);
+  const night = recent
+    ? nightSessions(
+        sessions.filter((session) => endDate(session) === lastDate),
+        tz,
+      )
+    : [];
+  const rhrTimes = rhrItems.map((item) => timeOf(item.time)).filter((time): time is number => time !== null);
+  if (night.length === 0 && rhrTimes.length === 0) return { error: "no_data" };
+  const date = localDateString(new Date(night[0]?.end ?? rhrTimes.reduce((a, b) => Math.max(a, b))), tz);
+  const slept = night.map((part) => sessionSleepMinutes(part.session)).filter((minutes) => minutes !== null);
+  const sleep = slept.length === 0 ? null : slept.reduce((sum, minutes) => sum + minutes, 0);
 
-  // HRV: average of the samples inside the chosen session window only.
+  // HRV: average of the samples inside the night only.
   const hrvInWindow = hrvItems
     .map((item) => ({ time: timeOf(item.time), value: finiteNumber(item.heart_rate_variability_millis) }))
     .filter((item): item is { time: number; value: number } => item.time !== null && item.value !== null)
-    .filter((item) => night.start !== null && item.time >= night.start && item.time <= night.end);
+    .filter((item) => night.some((part) => part.start !== null && item.time >= part.start && item.time <= part.end));
   const hrv = mean(hrvInWindow.map((item) => item.value));
 
   // Resting heart rate: the latest bpm on the chosen local date.
@@ -288,11 +349,24 @@ function parseHealthConnect(body: Dict, tz: string): DraftResult {
   return { date, source: body.source === HEALTH_SOURCE_IOS_APP ? HEALTH_SOURCE_IOS_APP : HEALTH_SOURCE_CONNECT, sleep, hrv, rhr };
 }
 
-/** Merges a new payload into the stored values of the same night: a null field keeps the stored value. */
+/** True for the Life Dashboard apps, which send each day in parts. */
+export function sendsInParts(source: string): boolean {
+  return source === HEALTH_SOURCE_CONNECT || source === HEALTH_SOURCE_IOS_APP;
+}
+
+/**
+ * Merges a new payload into the stored values of the same night: a null field keeps the stored value.
+ * With inParts, a shorter sleep than the stored one is a nap later that day: the night stays.
+ */
 export function mergeHealthValues(
   stored: Pick<HealthPayload, "sleepMinutes" | "hrvMs" | "restingHr"> | null,
   incoming: Pick<HealthPayload, "sleepMinutes" | "hrvMs" | "restingHr">,
+  inParts = false,
 ): Pick<HealthPayload, "sleepMinutes" | "hrvMs" | "restingHr"> {
+  const stays = stored?.sleepMinutes ?? null;
+  if (inParts && stays !== null && incoming.sleepMinutes !== null && incoming.sleepMinutes < stays) {
+    return { sleepMinutes: stays, hrvMs: stored?.hrvMs ?? null, restingHr: incoming.restingHr ?? stored?.restingHr ?? null };
+  }
   return {
     sleepMinutes: incoming.sleepMinutes ?? stored?.sleepMinutes ?? null,
     hrvMs: incoming.hrvMs ?? stored?.hrvMs ?? null,
@@ -307,6 +381,8 @@ export function mergeHealthValues(
 export function parseHealthPayload(body: unknown, userTimeZone: string, now: Date = new Date()): HealthParse {
   if (!isRecord(body)) return { error: "invalid_body" };
   if (body.test === true) return { test: true };
+  // Life Dashboard's other section, when the user leaves it on.
+  if (body.source === "screen_time") return { ignored: true };
 
   const userTz = isValidTimeZone(userTimeZone) ? userTimeZone : "UTC";
   const isConnect =
@@ -319,11 +395,11 @@ export function parseHealthPayload(body: unknown, userTimeZone: string, now: Dat
     isConnect && typeof body.timezone === "string" && isValidTimeZone(body.timezone) ? body.timezone : userTz;
   const today = localDateString(now, tz);
 
-  const draft = isConnect ? parseHealthConnect(body, tz) : parseFlat(body, tz);
-  if ("error" in draft) return { error: draft.error };
+  const draft = isConnect ? parseHealthConnect(body, tz, today) : parseFlat(body, tz);
+  if ("error" in draft) return isConnect && draft.error === "no_data" ? { ignored: true } : { error: draft.error };
 
   if (draft.date === null || !isRealDate(draft.date) || !isInDateWindow(draft.date, today)) {
-    return { error: "invalid_date" };
+    return isConnect ? { ignored: true } : { error: "invalid_date" };
   }
   if (!SOURCE_PATTERN.test(draft.source)) return { error: "invalid_source" };
 
@@ -343,7 +419,9 @@ export function parseHealthPayload(body: unknown, userTimeZone: string, now: Dat
     if (restingHr < 20 || restingHr > 250) return { error: "invalid_value" };
   }
 
-  if (sleepMinutes === null && hrvMs === null && restingHr === null) return { error: "no_data" };
+  if (sleepMinutes === null && hrvMs === null && restingHr === null) {
+    return isConnect ? { ignored: true } : { error: "no_data" };
+  }
   return { date: draft.date, source: draft.source, sleepMinutes, hrvMs, restingHr };
 }
 

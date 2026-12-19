@@ -29,7 +29,7 @@ Live: **https://hit-for-hevy.vercel.app** (open it on your iPhone and add it to 
    ```
 
    Only HIT's own lines (marked with `| 🎯`) are replaced. Your own notes, such as "seat 4", always stay. **Undo** puts the routine back the same day.
-5. **Apple Health (optional).** An iPhone Shortcut sends last night's sleep, heart rate variability and resting heart rate. Today shows them as three rings under **Last night**: sleep against 8 hours, HRV and resting heart rate against *your own* normal. After a rough night, HIT offers **Match last time**, **Move workout** or **Skip**. You can also just tell it how you feel.
+5. **Your sleep (optional).** On iPhone, a Shortcut sends last night's sleep, heart rate variability and resting heart rate from Apple Health. On Android, the open source app [Life Dashboard](https://github.com/owen282000/life-dashboard-companion-app) sends them from Health Connect. The app walks you through both. Today shows them as three rings under **Last night**: sleep against 8 hours, HRV and resting heart rate against *your own* normal. After a rough night, HIT offers **Match last time**, **Move workout** or **Skip**. You can also just tell it how you feel.
 6. **Look ahead or back.** Swipe, or use the arrows around **Today**, to move a week back or ahead. Past days show what you logged. Later days show that workout's targets as two plans, **Rough night** (match last time) and **Good night** (one step further). They go into Hevy only on the day itself.
 7. **Done for today.** Once today's routine is logged in Hevy, Today marks it done and links to the targets for the next time.
 
@@ -52,7 +52,7 @@ All rules are pure functions in `lib/progression.ts`, `lib/recovery.ts` and `lib
 
 - Hevy access uses OAuth with a server-side `state`. Hevy tokens are encrypted with AES-256-GCM and only ever used on the server.
 - Scopes: `read-workout`, `modify-routine`, `read-exercise`. Only routine notes are changed.
-- The Apple Health endpoint takes a per-user secret key in the `Authorization` header (never in the URL). Only its SHA-256 hash is stored. Input is validated, rate limited and kept for at most 60 days.
+- The health endpoint takes a per-user secret key in the `Authorization` header (never in the URL). Only its SHA-256 hash is stored. Input is validated, rate limited and kept for at most 60 days.
 - Row Level Security is on for every table; the browser never talks to the database.
 - **Settings → Disconnect and delete my data** removes everything.
 

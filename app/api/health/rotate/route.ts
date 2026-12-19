@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   try {
     const token = await rotateHealthToken(userId);
     if (token === null) {
-      return jsonError(404, "not_connected", "Connect Apple Health first.");
+      return jsonError(404, "not_connected", "Connect your sleep data first.");
     }
     return Response.json({ token }, { headers: { "Cache-Control": "no-store" } });
   } catch {

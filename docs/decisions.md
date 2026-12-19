@@ -168,3 +168,12 @@ Gecontroleerd (57 acties, uitgepakt uit het ondertekende bestand):
 - De sync-knop en automatische start verschijnen alleen bij wie de Opdracht gebruikt (`shortcut_token_hash` gevuld), niet bij gebruikers van een andere app.
 - `hit_sent.txt` is ook niet nodig: HIT start alleen zelf als de slaap van vannacht ontbreekt, max. 1x per 30 min, en de server voegt dubbele metingen samen.
 - Vervangt het bewaren van token en datum uit D16, D17 en D18.
+
+## D21. iPhone of Android kiezen, en Life Dashboard echt nagekeken (2026-12-19)
+
+- Stap 4 van de onboarding en Settings vragen nu iPhone of Android, elk met een eigen volledige uitleg. iPhone = de Opdracht; Android = de app Life Dashboard (Health Connect). Op iPhone staat Life Dashboard onderaan als andere manier.
+- Nagekeken tegen hun eigen bronnen: broncode Android (8848e7d) en iPhone (2b0cf00), payload-referentie, en de officiele testvoorbeelden van het Life Dashboard Protocol (c9f6e35). Geen geldige Health-zending van de apps wordt nog geweigerd; 369 kapotte voorbeelden geven geen crash.
+- Daardoor gevonden en opgelost: de eerste sync bevat 7 dagen (we namen de langste nacht, nu de laatste); latere syncs bevatten alleen wat nieuw is (zonder slaap gaven we 400, dat blijft een week in hun wachtrij; nu 200 en genegeerd, een losse rusthartslag wordt bewaard); een dutje vervangt de nacht niet; "in bed" telt niet als de nacht; limiet van 256 KB naar 4 MB.
+- **Niet getest op een echt Android-toestel of met de betaalde iPhone-app.** De knopnamen in de uitleg komen uit hun handleiding van december 2026.
+- Toestemming: een sleutel wordt pas gemaakt als de gebruiker op Connect of Create my key tikt, onder de uitleg wat er bewaard wordt.
+- HealthArrival toont in de uitleg zelf of er data is aangekomen.

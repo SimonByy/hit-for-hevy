@@ -67,7 +67,10 @@ test.describe("login approved in Safari, app reopened on the welcome screen", ()
     // A cold start of the app: the page loads fresh with the pending login in storage.
     await page.reload();
     await expect.poll(() => claimed).toEqual({ secret });
-    await expect.poll(() => page.evaluate(() => window.localStorage.getItem("hit_handoff"))).toBeNull();
+    // The app moves on right after the claim, so a read can land in the middle of that navigation.
+    await expect
+      .poll(() => page.evaluate(() => window.localStorage.getItem("hit_handoff")).catch(() => "navigating"))
+      .toBeNull();
   });
 
   test("ignores and clears a login older than ten minutes", async ({ page }) => {

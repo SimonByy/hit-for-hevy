@@ -21,6 +21,6 @@ export async function POST(request: Request) {
     const token = await connectHealth(userId);
     return Response.json({ token }, { headers: { "Cache-Control": "no-store" } });
   } catch {
-    return jsonError(500, "server_error", "Could not connect Apple Health. Try again.");
+    return jsonError(500, "server_error", "Could not connect your sleep data. Try again.");
   }
 }

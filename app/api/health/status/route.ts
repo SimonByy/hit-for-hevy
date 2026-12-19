@@ -10,6 +10,6 @@ export async function GET() {
     const status = await loadHealthStatus(userId);
     return Response.json(status, { headers: { "Cache-Control": "no-store" } });
   } catch {
-    return jsonError(500, "server_error", "Could not load the Apple Health status. Try again.");
+    return jsonError(500, "server_error", "Could not load your sleep data. Try again.");
   }
 }

@@ -44,7 +44,7 @@ export function SleepCard({ date, rating }: { date: string; rating: Rating | nul
   }
 
   return (
-    <InsetGroup footer="Optional. It overrides Apple Health for today.">
+    <InsetGroup footer="Optional. It overrides your sleep data for today.">
       <div className="flex flex-col gap-2 px-4 py-3">
         <span className="text-[17px] text-label">How do you feel?</span>
         <SegmentedControl

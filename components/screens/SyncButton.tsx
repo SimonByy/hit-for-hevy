@@ -29,7 +29,7 @@ export function SyncButton({ connected = false }: { connected?: boolean }) {
         type="button"
         onClick={() => void sync()}
         disabled={busy}
-        aria-label="Sync Apple Health"
+        aria-label="Sync sleep data"
         className="flex h-11 w-11 items-center justify-center text-accent active:opacity-50 disabled:opacity-40"
       >
         <RefreshCw width={22} height={22} strokeWidth={2} aria-hidden="true" />

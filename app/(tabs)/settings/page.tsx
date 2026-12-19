@@ -24,9 +24,9 @@ async function SettingsScreen() {
     <LargeTitlePage title="Settings">
       <SettingsForm
         healthSection={
-          <InsetGroup header="Apple Health">
+          <InsetGroup header="Sleep data">
             <Row
-              label="Apple Health"
+              label="Sleep and heart rate"
               value={
                 healthLabel === "Connected" ? (
                   <span className="inline-flex items-center gap-2 text-success">

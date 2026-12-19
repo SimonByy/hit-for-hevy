@@ -47,12 +47,12 @@ export async function POST(request: Request) {
 
     const declared = Number(request.headers.get("content-length") ?? "0");
     if (declared > HEALTH_BODY_LIMIT_BYTES) {
-      return jsonError(413, "body_too_large", "The request is larger than 256 KB.");
+      return jsonError(413, "body_too_large", "The request is larger than 4 MB.");
     }
     // Counted while reading: stops as soon as the body passes the limit, with or without Content-Length.
     const text = await readBodyCapped(request.body, HEALTH_BODY_LIMIT_BYTES);
     if (text === null) {
-      return jsonError(413, "body_too_large", "The request is larger than 256 KB.");
+      return jsonError(413, "body_too_large", "The request is larger than 4 MB.");
     }
 
     let body: unknown;
@@ -65,6 +65,9 @@ export async function POST(request: Request) {
     const parsed = parseHealthPayload(body, timezone, clock.now);
     if ("test" in parsed) {
       return Response.json({ ok: true });
+    }
+    if ("ignored" in parsed) {
+      return Response.json({ ok: true, stored: false });
     }
     if ("error" in parsed) {
       return jsonError(400, parsed.error, MESSAGES[parsed.error]);

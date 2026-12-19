@@ -220,9 +220,9 @@ describe("parseHealthPayload: Health Connect shape", () => {
 
   it("derives the date in the timezone sent by the app", () => {
     // 01:30 UTC is still 16 December in New York.
-    const body = { ...connectBody, timezone: "America/New_York", sleep: [{ session_end_time: "2026-12-17T01:30:00Z", duration_seconds: 3600, stages: [] }] };
+    const body = { ...connectBody, timezone: "America/New_York", sleep: [{ session_end_time: "2026-12-17T01:30:00Z", duration_seconds: 14400, stages: [] }] };
     const result = parseHealthPayload(body, TZ, new Date("2026-12-17T12:00:00Z"));
-    expect(result).toMatchObject({ date: "2026-12-16", sleepMinutes: 60 });
+    expect(result).toMatchObject({ date: "2026-12-16", sleepMinutes: 240 });
   });
 
   it("uses the user's timezone when the app sends none", () => {
@@ -231,8 +231,98 @@ describe("parseHealthPayload: Health Connect shape", () => {
     expect(parseHealthPayload(rest, TZ, NOW)).toMatchObject({ date: TODAY });
   });
 
-  it("returns no_data when there is no sleep and no heart measurement", () => {
-    expect(parseHealthPayload({ source: "health_connect", sleep: [] }, TZ, NOW)).toEqual({ error: "no_data" });
+  it("accepts and ignores a payload without sleep or heart measurement", () => {
+    // A refusal would be offered again for a week; syncs without anything for us are normal.
+    expect(parseHealthPayload({ source: "health_connect", sleep: [] }, TZ, NOW)).toEqual({ ignored: true });
+    expect(parseHealthPayload({ source: "healthkit_ios", steps: [{ count: 412 }] }, TZ, NOW)).toEqual({ ignored: true });
+  });
+
+  it("takes last night from a first sync of 7 days, also when an older night was longer", () => {
+    const sleep = [6, 5, 4, 3, 2, 1].map((back) => ({
+      session_end_time: `2026-12-${String(17 - back).padStart(2, "0")}T07:00:00Z`,
+      duration_seconds: 9 * 3600,
+      stages: [],
+    }));
+    const last = { session_end_time: "2026-12-17T05:30:00Z", duration_seconds: 5 * 3600, stages: [] };
+    expect(parseHealthPayload({ source: "health_connect", sleep: [last, ...sleep] }, TZ, NOW)).toMatchObject({
+      date: TODAY,
+      sleepMinutes: 300,
+    });
+  });
+
+  it("picks the real night over a longer time in bed on the same morning", () => {
+    const session = (end: string, hours: number, asleepFrom: string) => ({
+      session_end_time: end,
+      duration_seconds: hours * 3600,
+      stages: [{ stage: "light", start_time: asleepFrom, end_time: end, duration_seconds: 0 }],
+    });
+    const sleep = [
+      session("2026-12-17T06:00:00Z", 9, "2026-12-17T05:30:00Z"),
+      session("2026-12-17T06:10:00Z", 6, "2026-12-17T00:10:00Z"),
+    ];
+    expect(parseHealthPayload({ source: "healthkit_ios", sleep }, TZ, NOW)).toMatchObject({ sleepMinutes: 360 });
+  });
+
+  it("adds up a night in two parts, but not another device's copy of it", () => {
+    const part = (start: string, end: string) => ({
+      session_end_time: end,
+      duration_seconds: (Date.parse(end) - Date.parse(start)) / 1000,
+      stages: [],
+    });
+    const first = part("2026-12-16T22:00:00Z", "2026-12-17T01:30:00Z");
+    const second = part("2026-12-17T02:00:00Z", "2026-12-17T06:00:00Z");
+    const copy = part("2026-12-17T02:10:00Z", "2026-12-17T05:50:00Z");
+    expect(parseHealthPayload({ source: "health_connect", sleep: [first, second, copy] }, TZ, NOW)).toMatchObject({
+      sleepMinutes: 450,
+    });
+  });
+
+  it("never takes a daytime nap for the night", () => {
+    const nap = { session_end_time: "2026-12-17T12:40:00+01:00", duration_seconds: 2400, stages: [] };
+    expect(parseHealthPayload({ source: "health_connect", sleep: [nap] }, TZ, NOW)).toEqual({ ignored: true });
+    // A long sleep after a night shift is the night.
+    const shift = { session_end_time: "2026-12-17T16:00:00+01:00", duration_seconds: 6 * 3600, stages: [] };
+    expect(parseHealthPayload({ source: "health_connect", sleep: [nap, shift] }, TZ, NOW)).toMatchObject({ sleepMinutes: 360 });
+  });
+
+  it("keeps today's resting heart rate next to an old night", () => {
+    const sleep = [{ session_end_time: "2026-12-12T06:00:00Z", duration_seconds: 28800, stages: [] }];
+    const resting_heart_rate = [{ bpm: 52, time: "2026-12-17T06:00:00Z" }];
+    expect(parseHealthPayload({ source: "health_connect", sleep, resting_heart_rate }, TZ, NOW)).toMatchObject({
+      date: TODAY,
+      sleepMinutes: null,
+      restingHr: 52,
+    });
+  });
+
+  it("survives impossible durations and times", () => {
+    for (const duration_seconds of [1e300, -1e300, 1e15, -5]) {
+      const sleep = [{ session_end_time: "2026-12-17T06:00:00Z", duration_seconds, stages: [] }];
+      expect(() => parseHealthPayload({ source: "health_connect", sleep }, TZ, NOW)).not.toThrow();
+    }
+    const sleep = [{ session_end_time: "+275760-09-13T00:00:00Z", duration_seconds: 60, stages: [] }];
+    expect(() => parseHealthPayload({ source: "health_connect", sleep }, TZ, NOW)).not.toThrow();
+  });
+
+  it("ignores screen time", () => {
+    expect(parseHealthPayload({ source: "screen_time", screen_time: [] }, TZ, NOW)).toEqual({ ignored: true });
+  });
+
+  it("ignores old nights from a backfill", () => {
+    const sleep = [{ session_end_time: "2026-10-04T06:30:00Z", duration_seconds: 28800, stages: [] }];
+    expect(parseHealthPayload({ source: "health_connect", backfill: true, sleep }, TZ, NOW)).toEqual({ ignored: true });
+  });
+
+  it("reads the stages of the iPhone app: in bed is not sleep", () => {
+    const stages = [
+      { stage: "in_bed", start_time: "2026-12-16T22:00:00Z", end_time: "2026-12-17T06:00:00Z", duration_seconds: 28800 },
+      { stage: "light", start_time: "2026-12-16T22:30:00Z", end_time: "2026-12-17T05:30:00Z", duration_seconds: 25200 },
+    ];
+    const sleep = [{ session_end_time: "2026-12-17T06:00:00Z", duration_seconds: 28800, stages }];
+    expect(parseHealthPayload({ source: "healthkit_ios", sleep }, TZ, NOW)).toMatchObject({
+      source: "healthkit_ios",
+      sleepMinutes: 420,
+    });
   });
 
   it("returns a test ping for test:true, without any data", () => {
@@ -490,9 +580,15 @@ describe("Health Connect: night, naps and no-sleep rules", () => {
     expect(parseHealthPayload(body, TZ, NOW)).toMatchObject({ date: TODAY, sleepMinutes: 480 });
   });
 
-  it("returns no_data when there is no sleep session, even with HRV and heart rate of today", () => {
+  it("keeps only the resting heart rate when it arrives without a sleep session", () => {
     const body = { ...connectBody, sleep: [] };
-    expect(parseHealthPayload(body, TZ, NOW)).toEqual({ error: "no_data" });
+    expect(parseHealthPayload(body, TZ, NOW)).toEqual({
+      date: TODAY,
+      source: "health_connect",
+      sleepMinutes: null,
+      hrvMs: null,
+      restingHr: 52,
+    });
   });
 
   it("averages only the HRV inside the chosen session window", () => {
@@ -508,6 +604,16 @@ describe("Health Connect: night, naps and no-sleep rules", () => {
 });
 
 describe("mergeHealthValues", () => {
+  it("keeps the night when an app that sends in parts reports a nap later that day", () => {
+    const stored = { sleepMinutes: 420, hrvMs: 55, restingHr: 52 };
+    const nap = { sleepMinutes: 40, hrvMs: 80, restingHr: 51 };
+    expect(mergeHealthValues(stored, nap, true)).toEqual({ sleepMinutes: 420, hrvMs: 55, restingHr: 51 });
+    // A night that was read before it ended comes back longer.
+    expect(mergeHealthValues(nap, stored, true)).toEqual(stored);
+    // The Shortcut always sends the whole night, so its newest value counts.
+    expect(mergeHealthValues(stored, nap)).toEqual(nap);
+  });
+
   it("keeps the stored value for a field that is null in the new payload", () => {
     expect(
       mergeHealthValues(

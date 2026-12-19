@@ -52,7 +52,8 @@ function hitsFor(oldestFirst: Session[], type: SetType, occurrence: number): Hit
   const hits: Hit[] = [];
   for (const session of oldestFirst) {
     const set = session.sets.filter((s) => s.type === type)[occurrence];
-    if (set && set.reps !== null) {
+    // 0 reps is a failed try: nothing to repeat or to build on.
+    if (set && set.reps !== null && set.reps > 0) {
       hits.push({ weightKg: set.weightKg, reps: set.reps, badNight: session.badNight });
     }
   }
@@ -141,7 +142,11 @@ function warmupSpec(total: number, idx: number): { pct: number; reps: number } {
   ][idx];
 }
 
-export function computeTargets(plan: PlanSet[], sessions: Session[], ctx: Ctx): SetTarget[] {
+/**
+ * One target per planned set. `earlier` holds the sets per type of the same exercise higher up in the routine:
+ * the history has them all in one row, so the second time starts counting after those.
+ */
+export function computeTargets(plan: PlanSet[], sessions: Session[], ctx: Ctx, earlier: Partial<Record<SetType, number>> = {}): SetTarget[] {
   const oldestFirst = sortOldestFirst(sessions);
 
   const totals: Record<SetType, number> = { warmup: 0, normal: 0, failure: 0, dropset: 0 };
@@ -168,7 +173,7 @@ export function computeTargets(plan: PlanSet[], sessions: Session[], ctx: Ctx): 
     if (ctx.kind === "skip") {
       return { ...head, basis: null, target: null, reason: "skipped_kind" };
     }
-    const hits = hitsFor(oldestFirst, p.type, occurrence[i]);
+    const hits = hitsFor(oldestFirst, p.type, occurrence[i] + (earlier[p.type] ?? 0));
 
     if (p.type === "warmup") {
       const last = hits[hits.length - 1];

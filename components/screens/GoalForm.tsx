@@ -22,6 +22,9 @@ const GOAL_TEXT: Record<Goal, string> = {
   bulk: "Push for more reps and weight.",
 };
 
+/** English (US) is also a common phone language elsewhere, so the time zone has to be American too. */
+const usesPounds = () => /^(America|US)\/|^Pacific\/Honolulu$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone);
+
 /** Onboarding step 1: pick a training goal, then continue to the routine folder. */
 export function GoalForm({ initialGoal }: { initialGoal: Goal | null }) {
   const router = useRouter();
@@ -34,7 +37,12 @@ export function GoalForm({ initialGoal }: { initialGoal: Goal | null }) {
     setError(null);
     const result = await apiRequest("/api/settings", {
       method: "PUT",
-      body: { goal, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+      body: {
+        goal,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        // First time only. Everyone can switch in Settings.
+        ...(initialGoal === null && navigator.language === "en-US" && usesPounds() ? { unit: "lb" } : {}),
+      },
     });
     if (!result.ok) {
       setError(result.message);

@@ -64,6 +64,14 @@ describe("lastPosition", () => {
     expect(lastPosition(slots, [did("U", 4), did("P", 3), did("L", 2)])).toBe(2);
     expect(lastPosition(slots, [did("L", 4), did("U", 3), did("L", 2)])).toBe(4);
   });
+  it("uses the rest days in between when the order alone fits twice", () => {
+    // Upper, rest, Lower, Upper, rest, Lower, rest: after the second Lower comes the rest day.
+    const slots = rotation("U-LU-L-");
+    expect(lastPosition(slots, [did("U", 4), did("L", 2), did("U", 1)])).toBe(3);
+    expect(lastPosition(slots, [did("U", 6), did("L", 4), did("U", 3), did("L", 1)])).toBe(5);
+    expect(lastPosition(slots, [did("U", 3), did("L", 1)])).toBe(2);
+    expect(show("U-LU-L-", [did("U", 6), did("L", 4), did("U", 3), did("L", 1)])).toBe("-U-LU-L");
+  });
   it("is null before the first workout", () => {
     expect(lastPosition(rotation("UL"), [])).toBeNull();
   });

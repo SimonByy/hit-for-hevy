@@ -287,11 +287,14 @@ export async function loadProgress(userId: string): Promise<ProgressData> {
   return {
     today,
     unit: settings.data?.unit === "lb" ? "lb" : "kg",
-    workouts: workouts.map((workout) => ({
-      date: localDateString(new Date(workout.started_at), timezone),
-      title: workout.title,
-      exercises: workout.exercises,
-    })),
+    // A workout can be logged with a date that is still to come. It counts from that day on.
+    workouts: workouts
+      .map((workout) => ({
+        date: localDateString(new Date(workout.started_at), timezone),
+        title: workout.title,
+        exercises: workout.exercises,
+      }))
+      .filter((workout) => workout.date <= today),
     exercises: Object.fromEntries(
       infos.map((info) => [info.template_id, { title: titles.get(info.template_id) ?? "Exercise", type: info.type, muscle: info.muscle }]),
     ),

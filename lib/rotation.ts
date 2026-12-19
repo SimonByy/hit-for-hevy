@@ -57,21 +57,40 @@ export function finishedSteps(
   return [...skipped, ...logged].filter((done) => done.date <= today).sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/** Whole days between two YYYY-MM-DD dates. */
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+
 /**
- * Index of the last finished step in the rotation. When a workout is in it more than once, the place whose
- * earlier workouts fit best with what was done before. Null when nothing of the rotation was done yet.
+ * Index of the last finished step in the rotation. When a workout is in it more than once, its place is the
+ * one where most of the earlier workouts fit. Equal: where the rest days in between fit best too. Still equal:
+ * where the history starts at the beginning of the rotation. Null when nothing of the rotation was done yet.
  */
 export function lastPosition(slots: readonly Slot[], done: readonly Done[]): number | null {
   const training = slots.flatMap((slot, index) => (slot.routineId === null ? [] : [{ index, routineId: slot.routineId }]));
-  let best: { index: number; fit: number } | null = null;
+  const count = training.length;
+  let best: { index: number; score: readonly number[] } | null = null;
   training.forEach(({ index }, at) => {
     let fit = 0;
-    while (fit < done.length && fit < training.length * 2) {
-      const expected = training[(((at - fit) % training.length) + training.length) % training.length];
-      if (expected?.routineId !== done[done.length - 1 - fit]?.routineId) break;
+    let gaps = 0;
+    let place = at;
+    while (fit < done.length && fit < count * 2) {
+      place = (((at - fit) % count) + count) % count;
+      const step = done[done.length - 1 - fit];
+      if (training[place]?.routineId !== step?.routineId) break;
+      const later = done[done.length - fit];
+      const next = training[(place + 1) % count];
+      if (fit > 0 && step && later && next) {
+        const here = (training[place] as { index: number }).index;
+        const planned = (next.index - here + slots.length) % slots.length || slots.length;
+        if (daysBetween(step.date, later.date) === planned) gaps += 1;
+      }
       fit += 1;
     }
-    if (fit > 0 && (best === null || fit > best.fit)) best = { index, fit };
+    if (fit === 0) return;
+    const fromStart = fit === done.length && place === 0 ? 1 : 0;
+    const score = [fit, gaps, fromStart] as const;
+    const differs = best === null ? 0 : score.findIndex((value, i) => value !== best?.score[i]);
+    if (best === null || (differs >= 0 && (score[differs] as number) > (best.score[differs] as number))) best = { index, score };
   });
   return best === null ? null : (best as { index: number }).index;
 }
@@ -158,7 +177,8 @@ export function parseSlots(value: unknown): Slot[] {
 export function shortMarks(titles: readonly string[]): Map<string, string> {
   const unique = [...new Set(titles.map((title) => title.trim()))];
   const letters = (title: string, n: number) => {
-    const cut = [...title].slice(0, n).join("");
+    // A routine without a name still gets a mark.
+    const cut = [...title].slice(0, n).join("") || "•";
     return cut.charAt(0).toUpperCase() + cut.slice(1);
   };
   const initials = (title: string) =>

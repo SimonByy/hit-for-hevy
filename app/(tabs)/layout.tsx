@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { TimezoneSync } from "@/components/screens/TimezoneSync";
 import { TabBar } from "@/components/ui/TabBar";
 
 /**
@@ -10,6 +11,7 @@ export default function TabsLayout({ children }: { children: ReactNode }) {
     <div className="pb-[calc(49px+env(safe-area-inset-bottom))] [--tab-offset:calc(49px+env(safe-area-inset-bottom))] [--bar-safe:0px]">
       {children}
       <TabBar />
+      <TimezoneSync />
     </div>
   );
 }

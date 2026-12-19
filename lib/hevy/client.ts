@@ -170,7 +170,15 @@ export async function getAccessToken(userId: string, rejected?: string): Promise
 
 /** Calls the Hevy API as the user. One retry after a 401, no retry on 429. */
 export async function hevyFetch<T>(userId: string, path: string, init?: RequestInit): Promise<T> {
-  const send = (token: string) =>
+  const send = async (token: string) => {
+    try {
+      return await request(token);
+    } catch (e) {
+      // No answer in time, or no connection at all.
+      throw new HevyApiError(504, e instanceof Error ? e.name : "");
+    }
+  };
+  const request = (token: string) =>
     fetch(`${API_BASE}${path}`, {
       signal: AbortSignal.timeout(TIMEOUT_MS),
       ...init,
@@ -193,7 +201,12 @@ export async function hevyFetch<T>(userId: string, path: string, init?: RequestI
     const text = await response.text().catch(() => "");
     throw new HevyApiError(response.status, text);
   }
-  return (await response.json()) as T;
+  try {
+    return (await response.json()) as T;
+  } catch {
+    // A maintenance page instead of data.
+    throw new HevyApiError(502, "not json");
+  }
 }
 
 /** Fetches every page of a paginated list endpoint. A 404 after page 1 ends the list. */

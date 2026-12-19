@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   LB_IN_KG,
+  stepForUnit,
+  WEIGHT_STEP_MAX_KG,
   weightStepBounds,
   weightStepDisplay,
   weightStepKgFromDisplay,
@@ -38,5 +40,20 @@ describe("weightStepBounds", () => {
     expect(bounds.step).toBe(1);
     expect(bounds.min).toBe(1);
     expect(weightStepKgFromDisplay(bounds.max, "lb")).toBeLessThanOrEqual(50);
+  });
+});
+
+describe("stepForUnit", () => {
+  it("goes to the usual plates of the other unit and back", () => {
+    for (const [kg, lb] of [[2.5, 5], [1.25, 2.5], [5, 10], [0.5, 1], [10, 20]] as const) {
+      const inLb = stepForUnit(kg, "lb");
+      expect(weightStepDisplay(inLb, "lb")).toBe(lb);
+      expect(stepForUnit(inLb, "kg")).toBe(kg);
+    }
+  });
+  it("stays inside the limits", () => {
+    expect(stepForUnit(50, "lb")).toBeLessThanOrEqual(WEIGHT_STEP_MAX_KG);
+    expect(stepForUnit(0.1, "lb")).toBeGreaterThan(0);
+    expect(stepForUnit(50, "kg")).toBeLessThanOrEqual(WEIGHT_STEP_MAX_KG);
   });
 });

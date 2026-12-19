@@ -11,7 +11,7 @@ import { LargeTitlePage } from "@/components/ui/LargeTitlePage";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Row } from "@/components/ui/Row";
 import { Spinner } from "@/components/ui/Spinner";
-import { HevyDisconnectedError } from "@/lib/hevy/errors";
+import { HevyApiError, HevyDisconnectedError } from "@/lib/hevy/errors";
 import { weekdayName } from "@/lib/dates";
 import { nextDateOfRoutine } from "@/lib/days";
 import { isoWeekdayOf } from "@/lib/schedule";
@@ -39,11 +39,20 @@ function TodayFailure({
   shortcutConnected?: boolean;
 }) {
   const disconnected = error instanceof HevyDisconnectedError;
+  // Only the routine itself can be missing here: it was deleted in Hevy but is still in the rotation.
+  const deleted = error instanceof HevyApiError && error.status === 404;
   return (
     <LargeTitlePage title={title} center={center} left={<SyncButton connected={shortcutConnected} />} right={<SettingsLink />}>
       {top}
       <InsetGroup>
-        <Row label={disconnected ? "Your Hevy connection has ended. Connect again." : "Could not load the targets. Try again."} />
+        {deleted ? (
+          <>
+            <Row label="This routine no longer exists in Hevy." />
+            <Row label="Change your rotation" href="/plan" chevron />
+          </>
+        ) : (
+          <Row label={disconnected ? "Your Hevy connection has ended. Connect again." : "Could not load the targets. Try again."} />
+        )}
       </InsetGroup>
       {disconnected ? (
         <div className="mx-4">

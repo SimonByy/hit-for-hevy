@@ -30,3 +30,12 @@ export function weightStepBounds(unit: WeightUnit): { min: number; max: number; 
 export function weightStepKgFromDisplay(value: number, unit: WeightUnit): number {
   return round3(unit === "kg" ? value : value * LB_IN_KG);
 }
+
+/**
+ * The weight step after switching units, in kg. Plates differ: 2.5 kg becomes 5 lb, not 5.5 lb, and back.
+ * Both ways use 1 kg = 2 lb, in steps of 0.5 lb or 0.25 kg.
+ */
+export function stepForUnit(stepKg: number, to: WeightUnit): number {
+  if (to === "lb") return round3(Math.max(1, Math.round(stepKg * 4) / 2) * LB_IN_KG);
+  return Math.min(WEIGHT_STEP_MAX_KG, Math.max(0.5, Math.round((stepKg / LB_IN_KG) * 2) / 4));
+}

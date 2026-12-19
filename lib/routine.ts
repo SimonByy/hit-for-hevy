@@ -109,6 +109,17 @@ export function readHistory(type: string, entries: readonly HevyHistoryEntry[]):
   };
 }
 
+/** Sets per type of the same exercise higher up in the routine, for an exercise that is in it more than once. */
+export function setsBefore(routine: HevyRoutine, ex: HevyExercise): Partial<Record<SetType, number>> {
+  const counts: Partial<Record<SetType, number>> = {};
+  for (const other of routine.exercises) {
+    if (other === ex) break;
+    if (other.exercise_template_id !== ex.exercise_template_id) continue;
+    for (const set of other.sets) counts[set.type] = (counts[set.type] ?? 0) + 1;
+  }
+  return counts;
+}
+
 /** Kind of exercise from the Hevy template type. "skip" gets no targets. */
 export function kindFromTemplateType(type: string, historyHasWeight: boolean): ExerciseKind {
   if (BODYWEIGHT_TYPES.has(type)) return historyHasWeight ? "weight" : "reps";

@@ -190,6 +190,23 @@ describe("computeTargets: warm-ups", () => {
   });
 });
 
+describe("the same exercise twice in a routine", () => {
+  it("gives the second one its own sets from the history", () => {
+    const history = [session(1, [set(100, 8), set(60, 12)])];
+    expect(computeTargets(normalPlan, history, ctx())[0]?.basis).toEqual({ weightKg: 100, reps: 8 });
+    expect(computeTargets(normalPlan, history, ctx(), { normal: 1 })[0]?.basis).toEqual({ weightKg: 60, reps: 12 });
+    expect(computeTargets(normalPlan, history, ctx(), { normal: 2 })[0]?.target).toBeNull();
+  });
+});
+
+describe("a failed set of 0 reps", () => {
+  it("is skipped, so the set before it counts", () => {
+    const history = [session(1, [set(100, 5)]), session(2, [set(102.5, 0)])];
+    expect(computeTargets(normalPlan, history, ctx())[0]?.target).toEqual({ weightKg: 100, reps: 6 });
+    expect(computeTargets(normalPlan, [session(1, [set(100, 0)])], ctx({ choice: "match" }))[0]?.target).toBeNull();
+  });
+});
+
 describe("a bodyweight exercise last done without extra weight", () => {
   const plan: PlanSet[] = [{ type: "warmup", repRange: null }, ...normalPlan];
   const last = (reps: number) => [session(1, [set(10, 8)]), session(2, [set(0, reps)])];

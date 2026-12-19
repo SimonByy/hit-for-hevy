@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { FILTER_KEY } from "@/lib/progress-store";
 import { apiRequest } from "@/lib/client-api";
 import type { Goal } from "@/lib/viewer-types";
-import { weightStepBounds, weightStepDisplay, weightStepKgFromDisplay, type WeightUnit } from "@/lib/units";
+import { stepForUnit, weightStepBounds, weightStepDisplay, weightStepKgFromDisplay, type WeightUnit } from "@/lib/units";
 import { readThemeCookie, setThemePreference, subscribeTheme } from "@/lib/theme-client";
 import type { Theme } from "@/lib/theme";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -120,8 +120,12 @@ export function SettingsForm({
   }
 
   function changeUnit(next: WeightUnit) {
+    if (next === unit) return;
     setUnit(next);
-    queueSave({ unit: next }, 0);
+    // Sent along, so a step that was changed a moment ago is converted too. The server does those per exercise.
+    const step = stepForUnit(stepKg, next);
+    setStepKg(step);
+    queueSave({ unit: next, weight_step_kg: step }, 0);
   }
 
   function changeRepMin(next: number) {

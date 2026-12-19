@@ -17,6 +17,7 @@ import {
   kindFromTemplateType,
   planFromExercise,
   readHistory,
+  setsBefore,
   sessionsFromHistory,
   type HevyExercise,
   type HevyHistoryEntry,
@@ -176,20 +177,12 @@ async function exerciseInputs(userId: string, ex: HevyExercise): Promise<Exercis
   return { type, entries };
 }
 
-async function targetsForExercise(
-  userId: string,
-  ex: HevyExercise,
-  settings: TargetSettings,
-  options: TargetOptions,
-): Promise<ExerciseTargets> {
-  return targetsFromInputs(ex, await exerciseInputs(userId, ex), settings, options);
-}
-
 function targetsFromInputs(
   ex: HevyExercise,
   { type, entries: logged }: ExerciseInputs,
   settings: TargetSettings,
   options: TargetOptions,
+  routine: HevyRoutine,
 ): ExerciseTargets {
   const templateId = ex.exercise_template_id;
   const { kind, entries } = readHistory(type, logged);
@@ -205,7 +198,7 @@ function targetsFromInputs(
     badNightsInARow: options.badNightsInARow ?? 0,
     unit: settings.unit,
   };
-  const targets = computeTargets(planFromExercise(ex), sessions, ctx);
+  const targets = computeTargets(planFromExercise(ex), sessions, ctx, setsBefore(routine, ex));
 
   let explanation: string;
   if (kind === "skip") {
@@ -236,7 +229,9 @@ export async function computeRoutineTargets(
   settings: TargetSettings,
   options: TargetOptions = {},
 ): Promise<ExerciseTargets[]> {
-  return mapWithLimit(routine.exercises, LOOKUP_CONCURRENCY, (ex) => targetsForExercise(userId, ex, settings, options));
+  return mapWithLimit(routine.exercises, LOOKUP_CONCURRENCY, async (ex) =>
+    targetsFromInputs(ex, await exerciseInputs(userId, ex), settings, options, routine),
+  );
 }
 
 /** Loads the routine from Hevy and computes its targets. */
@@ -267,7 +262,7 @@ export async function loadRoutinePreview<C extends RoughChoice>(
   const byChoice = {} as Record<C, ExerciseTargets[]>;
   for (const choice of choices) {
     byChoice[choice] = routine.exercises.map((ex, i) =>
-      targetsFromInputs(ex, inputs[i] as ExerciseInputs, settings, { ...options, choice }),
+      targetsFromInputs(ex, inputs[i] as ExerciseInputs, settings, { ...options, choice }, routine),
     );
   }
   return { routine, byChoice };

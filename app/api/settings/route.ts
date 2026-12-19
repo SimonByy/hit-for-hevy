@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db";
 import { keepRoutines, type Slot } from "@/lib/rotation";
 import { loadSlots } from "@/lib/rotation-server";
 import { listRoutines } from "@/lib/hevy/client";
+import { stepForUnit } from "@/lib/units";
 
 const SETTINGS_COLUMNS =
   "goal, unit, rep_min, rep_max, weight_step_kg, folder_id, folder_title, onboarded_at, updated_at";
@@ -71,7 +72,7 @@ export async function PUT(request: Request) {
   const db = getDb();
   const { data: current, error: readError } = await db
     .from("settings")
-    .select("rep_min, rep_max, folder_id")
+    .select("rep_min, rep_max, folder_id, unit, weight_step_kg")
     .eq("user_id", userId)
     .maybeSingle();
   if (readError) {
@@ -96,6 +97,10 @@ export async function PUT(request: Request) {
       return jsonError(500, "server_error", "Could not save settings. Try again.");
     }
   }
+
+  // Another unit: the weight step goes to the plates of that unit.
+  const otherUnit = patch.unit !== undefined && patch.unit !== current.unit ? patch.unit : null;
+  if (otherUnit !== null) patch.weight_step_kg ??= stepForUnit(Number(current.weight_step_kg), otherUnit);
 
   // A new folder: workouts outside it leave the rotation, in the same request.
   let rotation: Slot[] | undefined;
@@ -122,6 +127,16 @@ export async function PUT(request: Request) {
     .single();
   if (error || !data) {
     return jsonError(500, "server_error", "Could not save settings. Try again.");
+  }
+
+  // The steps per exercise too, after the unit itself: a failure before it can't convert them twice.
+  if (otherUnit !== null) {
+    const { data: steps } = await db.from("exercise_steps").select("exercise_template_id, step_kg").eq("user_id", userId);
+    const converted = (steps ?? []).map((row) => ({ user_id: userId, ...row, step_kg: stepForUnit(Number(row.step_kg), otherUnit) }));
+    if (converted.length > 0) {
+      const { error: stepsError } = await db.from("exercise_steps").upsert(converted, { onConflict: "user_id,exercise_template_id" });
+      if (stepsError) console.error("Could not convert the weight steps per exercise");
+    }
   }
   return Response.json({ settings: data });
 }

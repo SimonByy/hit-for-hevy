@@ -170,3 +170,19 @@ Status: fase 3 klaar. Wacht op akkoord voor fase 4.
 - Fout: Hevy noemt het type `bodyweight_weighted`, de app kende alleen `bodyweight_reps`. Zulke oefeningen kregen geen targets. Nu wel; 0 kg en geen gewicht zijn daar hetzelfde. Nagekeken met drie oefeningen uit een echte geschiedenis. Assisted blijft zonder target (meer gewicht is daar juist makkelijker) en dat staat er nu ook bij.
 - Move, Skip, Undo, Match en Train doorgeklikt op een nagebootste trainingsdag: Today en Plan volgen allebei, een tweede keuze wordt geweigerd, Undo herstelt alles. Testrijen verwijderd.
 - Niet te testen: Android met een echt toestel, en een nieuw Hevy-account met weinig trainingen.
+
+## 2026-12-19: Zoektocht naar zeldzame fouten
+
+- Aanpak: willekeurige invoer door de rekenregels (`lib/random-input.test.ts`, loopt nu altijd mee) en een nagebootste Hevy op de eigen computer, met tijdelijke gebruikers: nieuw account, lb, vreemde routines, schrijven en Undo, en een Hevy die faalt of traag is. 88 controles.
+- Gevonden en opgelost:
+  - Rotatie met dezelfde training twee keer en rustdagen: de plek was soms dubbelzinnig. De dagen tussen de trainingen beslissen nu.
+  - Dezelfde oefening twee keer in een routine: de tweede kreeg de geschiedenis van de eerste.
+  - Na een mislukte "Add to Hevy" stond er na herladen toch "Added to Hevy".
+  - Set van 0 reps telde als basis. Training met een datum in de toekomst telde mee in Progress.
+  - Overschakelen naar lb gaf stappen van 5.5 lb; nu 5 lb (ook per oefening). Nieuwe gebruikers in de VS starten in lb.
+  - De tijdzone werd alleen bij het instellen bewaard; nu volgt ze de telefoon.
+  - Verwijderde routine in de rotatie: Today legt het uit en verwijst naar Plan.
+  - Hevy traag of in onderhoud: duidelijke melding.
+- Aanname: Hevy geeft de sets van een training in volgorde terug, ook als een oefening er twee keer in staat.
+- Bekende grens: staat een oefening twee keer in een routine en deed je de eerste keer minder sets dan gepland, dan kan de tweede een set te ver kijken. Hevy zegt niet bij welke van de twee een set hoort.
+- Review verwerkt: na een time-out blijft Undo mogelijk, stappen worden nooit dubbel omgerekend, tijdzone vergelijkt met de server.

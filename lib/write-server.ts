@@ -2,6 +2,7 @@ import "server-only";
 import { getDb } from "@/lib/db";
 import { mapHevyError, jsonError } from "@/lib/api";
 import { hevyFetch } from "@/lib/hevy/client";
+import { HevyApiError } from "@/lib/hevy/errors";
 import { applySetEdits, type SetEdit } from "@/lib/edits";
 import { mergePinnedNotes, TARGET_MARK } from "@/lib/notes";
 import {
@@ -134,9 +135,16 @@ export async function applyTargets(
   }
   const backupId = String(backup.id);
 
-  // If the PUT throws (timeout, 5xx) Hevy may still have applied it, so the backup stays
-  // "written": Undo then restores the notes, or does nothing when nothing changed.
-  await putRoutine(userId, routineId, before, notesAfter);
+  try {
+    await putRoutine(userId, routineId, before, notesAfter);
+  } catch (error) {
+    // Hevy answered with an error: look whether it wrote anything. If not, the backup goes, so Today doesn't say
+    // "Added". Without an answer (504) it can still be written later: the backup stays, so Undo remains possible.
+    const answered = !(error instanceof HevyApiError && error.status === 504);
+    const now = answered ? await fetchRoutine(userId, routineId).catch(() => null) : null;
+    if (now !== null && sameNotes(notesOf(now), notesBefore)) await markBackup(userId, backupId, "failed");
+    throw error;
+  }
 
   const after = await fetchRoutine(userId, routineId);
   const intact =

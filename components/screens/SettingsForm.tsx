@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { apiRequest } from "@/lib/client-api";
 import type { Goal } from "@/lib/viewer-types";
@@ -62,7 +61,6 @@ export function SettingsForm({
   /** Rendered after the Training group (the Apple Health entry, built on the server). */
   healthSection?: ReactNode;
 }) {
-  const router = useRouter();
   const [goal, setGoal] = useState<Goal>(initial.goal ?? "maintain");
   const [unit, setUnit] = useState<WeightUnit>(initial.unit);
   const [repMin, setRepMin] = useState(initial.rep_min);
@@ -150,8 +148,13 @@ export function SettingsForm({
       setDisconnecting(false);
       return;
     }
-    router.replace("/connect");
-    router.refresh();
+    try {
+      window.localStorage.removeItem("hit_progress_filters");
+    } catch {
+      // Nothing was remembered.
+    }
+    // A full load, so nothing of the deleted data stays in memory.
+    window.location.replace("/connect");
   }
 
   const bounds = weightStepBounds(unit);
@@ -257,7 +260,7 @@ export function SettingsForm({
       <BottomSheet open={confirming} onClose={() => !disconnecting && setConfirming(false)} title="Disconnect Hevy?">
         <div className="px-4">
         <p className="pb-4 text-center text-[15px] leading-[20px] text-secondary">
-          This deletes your settings, plan and note backups from HIT. Targets already in your Hevy notes stay there.
+          This deletes your settings, plan, goals, bodyweight, workouts and note backups from HIT. Nothing is deleted in Hevy. Targets already in your Hevy notes stay there.
         </p>
         {disconnectError !== null ? <p className="pb-3 text-center text-[15px] text-label">{disconnectError}</p> : null}
         <DestructiveButton onClick={onDisconnect} disabled={disconnecting}>

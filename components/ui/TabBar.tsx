@@ -2,17 +2,19 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense } from "react";
-import { CalendarDays, Dumbbell, Settings as SettingsIcon, type LucideIcon } from "lucide-react";
+import { Suspense, useEffect } from "react";
+import { CalendarDays, ChartLine, Dumbbell, Target, type LucideIcon } from "lucide-react";
+import { rememberTab } from "@/lib/last-tab";
 
 const TABS: readonly { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/today", label: "Today", icon: Dumbbell },
   { href: "/plan", label: "Plan", icon: CalendarDays },
-  { href: "/settings", label: "Settings", icon: SettingsIcon },
+  { href: "/progress", label: "Progress", icon: ChartLine },
+  { href: "/goals", label: "Goals", icon: Target },
 ];
 
 /**
- * Fixed bottom tab bar for the three main screens. The address is runtime data on pages with a date
+ * Fixed bottom tab bar for the main screens. Settings opens from the gear at the top right. The address is runtime data on pages with a date
  * in it, so the bar first renders without a selected tab and fills that in as it streams.
  */
 export function TabBar() {
@@ -24,7 +26,12 @@ export function TabBar() {
 }
 
 function TabBarWithPath() {
-  return <TabBarView pathname={usePathname()} />;
+  const pathname = usePathname();
+  useEffect(() => {
+    const tab = TABS.find(({ href }) => pathname === href);
+    if (tab) rememberTab(tab.href);
+  }, [pathname]);
+  return <TabBarView pathname={pathname} />;
 }
 
 function TabBarView({ pathname }: { pathname: string | null }) {

@@ -6,7 +6,7 @@ import { LAST_SYNC_ATTEMPT_KEY } from "@/lib/auto-sync";
 import { startShortcut } from "@/lib/start-shortcut";
 
 /**
- * Top-right sync button on Today: runs the HIT Health Shortcut again, for when a watch syncs the night
+ * Sync button at the top left of Today: runs the HIT Health Shortcut again, for when a watch syncs the night
  * later than usual. `connected` comes from the server, so Safari and the Home Screen app agree.
  */
 export function SyncButton({ connected = false }: { connected?: boolean }) {
@@ -30,12 +30,12 @@ export function SyncButton({ connected = false }: { connected?: boolean }) {
         onClick={() => void sync()}
         disabled={busy}
         aria-label="Sync sleep data"
-        className="flex h-11 w-11 items-center justify-center text-accent active:opacity-50 disabled:opacity-40"
+        className="-ml-2.5 flex h-11 w-11 items-center justify-center text-accent active:opacity-50 disabled:opacity-40"
       >
         <RefreshCw width={22} height={22} strokeWidth={2} aria-hidden="true" />
       </button>
       {error !== null ? (
-        <p role="alert" className="absolute top-full right-0 w-56 text-right text-[13px] leading-[18px] text-label">
+        <p role="alert" className="absolute top-full left-0 w-56 text-[13px] leading-[18px] text-label">
           {error}
         </p>
       ) : null}

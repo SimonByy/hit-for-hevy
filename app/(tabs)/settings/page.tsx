@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { SettingsForm } from "@/components/screens/SettingsForm";
+import { LastTabLink } from "@/components/ui/LastTabLink";
 import { InsetGroup } from "@/components/ui/InsetGroup";
 import { LargeTitlePage } from "@/components/ui/LargeTitlePage";
 import { Row } from "@/components/ui/Row";
@@ -10,7 +11,7 @@ import { requireOnboardedViewer } from "@/lib/viewer-server";
 
 export default function SettingsPage() {
   return (
-    <Suspense fallback={<LargeTitlePage title="Settings" />}>
+    <Suspense fallback={<LargeTitlePage title="Settings" left={<LastTabLink />} />}>
       <SettingsScreen />
     </Suspense>
   );
@@ -21,7 +22,7 @@ async function SettingsScreen() {
   const health = await loadHealthStatus(viewer.userId);
   const healthLabel = healthStatusLabel(health);
   return (
-    <LargeTitlePage title="Settings">
+    <LargeTitlePage title="Settings" left={<LastTabLink />}>
       <SettingsForm
         healthSection={
           <InsetGroup header="Sleep data">

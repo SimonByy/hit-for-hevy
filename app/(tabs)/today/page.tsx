@@ -6,6 +6,7 @@ import { RoughNightCard, SleepCard, UndoChoice } from "@/components/screens/Toda
 import { TodayTargets } from "@/components/screens/TodayTargets";
 import { InsetGroup } from "@/components/ui/InsetGroup";
 import { SyncButton } from "@/components/screens/SyncButton";
+import { SettingsLink } from "@/components/ui/SettingsLink";
 import { LargeTitlePage } from "@/components/ui/LargeTitlePage";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Row } from "@/components/ui/Row";
@@ -39,7 +40,7 @@ function TodayFailure({
 }) {
   const disconnected = error instanceof HevyDisconnectedError;
   return (
-    <LargeTitlePage title={title} center={center} right={<SyncButton connected={shortcutConnected} />}>
+    <LargeTitlePage title={title} center={center} left={<SyncButton connected={shortcutConnected} />} right={<SettingsLink />}>
       {top}
       <InsetGroup>
         <Row label={disconnected ? "Your Hevy connection has ended. Connect again." : "Could not load the targets. Try again."} />
@@ -57,7 +58,7 @@ export default function TodayPage() {
   return (
     <Suspense
       fallback={
-        <LargeTitlePage title="Today" right={<SyncButton />}>
+        <LargeTitlePage title="Today" left={<SyncButton />} right={<SettingsLink />}>
           <InsetGroup>
             <div className="flex min-h-[44px] items-center gap-3 px-4 py-[11px] text-[17px] text-secondary">
               <Spinner />
@@ -102,7 +103,7 @@ async function TodayScreen() {
   const next = ctx.nextTraining;
   const moved = isRestChoice(ctx.stored) ? (ctx.stored as "move" | "skip") : null;
   return (
-    <LargeTitlePage title="Rest day" center={center} right={<SyncButton connected={ctx.shortcutConnected} />}>
+    <LargeTitlePage title="Rest day" center={center} left={<SyncButton connected={ctx.shortcutConnected} />} right={<SettingsLink />}>
       {lastNight(ctx)}
       <InsetGroup>
         <Row
@@ -131,7 +132,7 @@ function TodayDone({ ctx, routineId, title, center }: { ctx: TodayContext; routi
   const nextDate = nextDateOfRoutine(ctx.today, routineId, ctx.weekly, ctx.overrides);
   const next = ctx.nextTraining;
   return (
-    <LargeTitlePage title={title} center={center} right={<SyncButton connected={ctx.shortcutConnected} />}>
+    <LargeTitlePage title={title} center={center} left={<SyncButton connected={ctx.shortcutConnected} />} right={<SettingsLink />}>
       {lastNight(ctx, false)}
       <InsetGroup>
         <Row

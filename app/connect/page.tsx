@@ -37,7 +37,8 @@ export default function ConnectPage({ searchParams }: { searchParams: SearchPara
         footer="Disconnect in Settings to delete all your data. You can also remove access in Hevy under Settings, Apps and AI plugins."
       >
         <Row label="Your Hevy connection, encrypted" />
-        <Row label="Your settings and plan" />
+        <Row label="Your settings, plan and goals" />
+        <Row label="Sets, weights and reps of your workouts" />
         <Row label="A backup of notes we change, for Undo" />
       </InsetGroup>
 

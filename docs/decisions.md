@@ -177,3 +177,15 @@ Gecontroleerd (57 acties, uitgepakt uit het ondertekende bestand):
 - **Niet getest op een echt Android-toestel of met de betaalde iPhone-app.** De knopnamen in de uitleg komen uit hun handleiding van december 2026.
 - Toestemming: een sleutel wordt pas gemaakt als de gebruiker op Connect of Create my key tikt, onder de uitleg wat er bewaard wordt.
 - HealthArrival toont in de uitleg zelf of er data is aangekomen.
+
+## D22. Progress en Goals (2026-12-19)
+
+- **Oude app `progress-dashboard`** (Vercel, broncode uit de deploy gelezen): data in een KV-opslag voor een gebruiker, grafieken met Recharts en kleurverloop. Overgenomen: Epley tot 12 reps, warm-ups niet meetellen, de lopende week niet in de trend. Niet overgenomen: opslag en grafieken (ontwerpregels, gewicht van de bibliotheek).
+- **Trainingen worden nu wel bewaard** (wijzigt D10): zonder kopie kost elke grafiek tientallen Hevy-verzoeken. Alleen datum, titel, oefening, settype, gewicht en reps; geen notities, foto's of RPE. Eerst alles per 8 pagina's, daarna alleen `/v1/workouts/events`. Verdwijnt mee bij "Disconnect and delete my data" (cascade).
+- **Filteren gebeurt in de browser**: een keer laden, daarna geen verzoeken meer. Filters blijven bewaard in localStorage.
+- **Overall strength** = gemiddelde verandering in est. 1RM van de 6 meest getrainde lifts, per week aan elkaar geketend. Een som in kg zou springen als een oefening begint of stopt. Een lift telt niet meer na 6 weken zonder training.
+- **PR** = nieuw record aller tijden in est. 1RM of zwaarste set; de eerste keer telt niet.
+- **Spiergroep** = de hoofdspiergroep van Hevy, samengevoegd tot Chest, Back, Shoulders, Arms, Legs, Core, Other.
+- **Goal**: huidig = beste est. 1RM ooit (of laatste lichaamsgewicht). Start wordt ingevuld met de huidige waarde en is aanpasbaar.
+- **Lichaamsgewicht** wordt in HIT zelf gelogd; voor Hevy's `body_measurements` heeft de app geen scope.
+- "Geen grafieken" uit de oorspronkelijke opdracht vervalt op vraag van Simon.

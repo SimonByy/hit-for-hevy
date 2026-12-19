@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { InsetGroup } from "@/components/ui/InsetGroup";
 import { SyncButton } from "@/components/screens/SyncButton";
+import { SettingsLink } from "@/components/ui/SettingsLink";
 import { LargeTitlePage } from "@/components/ui/LargeTitlePage";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Row } from "@/components/ui/Row";
@@ -320,7 +321,7 @@ export function TodayTargets({
   }
 
   return (
-    <LargeTitlePage title={title} center={center} right={<SyncButton connected={shortcutConnected} />}>
+    <LargeTitlePage title={title} center={center} left={<SyncButton connected={shortcutConnected} />} right={<SettingsLink />}>
       {top}
       {exercises.map((exercise, i) => (
         <InsetGroup key={`${i}-${exercise.templateId}`}>

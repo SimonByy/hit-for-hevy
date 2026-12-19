@@ -134,3 +134,13 @@ Status: fase 3 klaar. Wacht op akkoord voor fase 4.
 - 2026-12-19: keuze iPhone/Android met uitleg per toestel in onboarding en Settings (D21). Hele route getest met een tijdelijke gebruiker in de echte database (daarna verwijderd): sleutel, test ping, 7 dagen tegelijk (>1 MB), losse rusthartslag, dutje, en de melding dat data aankwam. Sync van de tweede gebruiker werkt.
 - Review (aparte agent) verwerkt: nacht in twee delen opgeteld (kopie van een ander toestel niet), dutje overdag nooit als nacht, rusthartslag van vandaag blijft bij oude slaap, hulp voor Opdrachten alleen bij wie de Opdracht gebruikt. Bewust niet: sleutel in `shortcuts://` (D16) en verse sleutel per sync (D20). Bekend: komen twee delen van een nacht in aparte zendingen, dan telt het langste deel. Vitest 324/324, Playwright 44/44.
 - Deze repo is openbaar: geen namen, gebruikersnamen of gezondheidswaarden van gebruikers in notities of commits.
+
+## 2026-12-19: Progress, Goals, vier tabs en ringen naast elkaar
+
+- Tabs: Today, Plan, Progress, Goals. Settings achter het tandwiel rechtsboven; Back gaat naar de tab waar je vandaan kwam. Sync-knop staat nu linksboven.
+- Back op de doelenpagina gaat altijd naar Today. Drie ringen naast elkaar, naam in de ring, ook op 320 px.
+- Progress: zoeken, filters in lagen, vier weergaven, samenvatting in een regel, punt aantikken voor datum en sets. Goals: kracht (est. 1RM) en lichaamsgewicht, met eigen log. Keuzes in D22, migratie 0007.
+- Getest: volledige import van een echte geschiedenis (aantal gelijk aan Hevy), twee waarden met de hand nagerekend, bijwerken via events laat elke training gelijk, twee syncs tegelijk botsen niet. Goals met een tijdelijke gebruiker: 70 naar 100 bij 80 = 33%.
+- Review (aparte agent) verwerkt: slot langer dan de langste aanvraag en alleen door de eigenaar vrijgegeven, exacte waarde blijft bij bewerken, scrollen over de grafiek kiest geen punt, volledige herlaadbeurt na Disconnect. Bewust niet: overall strength alleen delen door de lifts van die week; dat telt dezelfde winst dubbel op als lifts in verschillende weken getraind worden (test toegevoegd).
+- Screenshots: ringen met voorbeeldwaarden, Progress en Goals met een verzonnen gebruiker (`SET=progress`).
+- Vitest 356/356, Playwright 48/48.

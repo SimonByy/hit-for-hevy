@@ -8,7 +8,7 @@ const FALLBACK_MESSAGE = "Something went wrong. Try again.";
 /** Calls an API route with JSON in and JSON out. Never throws. */
 export async function apiRequest<T>(
   url: string,
-  options: { method?: "GET" | "PUT" | "POST"; body?: unknown } = {},
+  options: { method?: "GET" | "PUT" | "POST" | "DELETE"; body?: unknown } = {},
 ): Promise<ApiResult<T>> {
   let response: Response;
   try {

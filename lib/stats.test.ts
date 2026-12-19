@@ -1,0 +1,172 @@
+import { describe, expect, it } from "vitest";
+import {
+  bestOneRepMax,
+  bodyweightSeries,
+  compareWeeks,
+  estimate1RM,
+  exerciseCounts,
+  exerciseSeries,
+  goalProgress,
+  metricsFor,
+  muscleOf,
+  overallStrength,
+  periodStart,
+  weeklySeries,
+  type ExerciseInfos,
+  type LoggedSet,
+  type LoggedWorkout,
+} from "@/lib/stats";
+
+const infos: ExerciseInfos = {
+  bench: { title: "Bench Press (Barbell)", type: "weight_reps", muscle: "chest" },
+  squat: { title: "Squat (Barbell)", type: "weight_reps", muscle: "quadriceps" },
+  pullup: { title: "Pull Up", type: "bodyweight_reps", muscle: "lats" },
+  assisted: { title: "Pull Up (Assisted)", type: "bodyweight_assisted_reps", muscle: "lats" },
+};
+const day = (date: string, id: string, ...sets: LoggedSet[]): LoggedWorkout => ({
+  date,
+  title: "W",
+  exercises: [{ id, title: id, sets }],
+});
+
+describe("estimate1RM", () => {
+  it("uses Epley up to 12 reps, and the weight itself for one rep", () => {
+    expect(estimate1RM(80, 5)).toBeCloseTo(93.33, 2);
+    expect(estimate1RM(100, 1)).toBe(100);
+    expect(estimate1RM(60, 13)).toBeNull();
+    expect(estimate1RM(0, 5)).toBeNull();
+    expect(estimate1RM(null, 5)).toBeNull();
+  });
+});
+
+describe("exerciseSeries", () => {
+  const workouts = [
+    day("2026-11-02", "bench", ["w", 200, 1], ["n", 70, 5]),
+    day("2026-11-09", "bench", ["n", 75, 5], ["n", 70, 8]),
+    day("2026-11-16", "bench", ["n", 72.5, 5]),
+    day("2026-11-23", "bench", ["n", 80, 5]),
+  ];
+  it("ignores warm-ups and marks new all-time bests, not the first time", () => {
+    const points = exerciseSeries(workouts, "bench", "weight_reps", "heaviest", null);
+    expect(points.map((p) => [p.value, p.pr])).toEqual([[70, false], [75, true], [72.5, false], [80, true]]);
+  });
+  it("judges PRs against workouts before the period", () => {
+    const points = exerciseSeries([day("2026-01-01", "bench", ["n", 90, 5]), ...workouts], "bench", "weight_reps", "heaviest", "2026-11-01");
+    expect(points).toHaveLength(4);
+    expect(points.some((p) => p.pr)).toBe(false);
+  });
+  it("adds up volume and reps, and merges two workouts on one day", () => {
+    const twice = [day("2026-11-02", "bench", ["n", 50, 10]), day("2026-11-02", "bench", ["n", 60, 5])];
+    expect(exerciseSeries(twice, "bench", "weight_reps", "volume", null)[0]).toMatchObject({ value: 800, pr: false });
+    expect(exerciseSeries(twice, "bench", "weight_reps", "reps", null)[0]?.value).toBe(15);
+  });
+});
+
+describe("metricsFor", () => {
+  it("offers only what makes sense for the type", () => {
+    expect(metricsFor("weight_reps", [["n", 80, 5]])).toEqual(["e1rm", "heaviest", "volume", "reps"]);
+    expect(metricsFor("weight_reps", [["n", 20, 20]])).toEqual(["heaviest", "volume", "reps"]);
+    expect(metricsFor("bodyweight_reps", [["n", null, 10]])).toEqual(["reps"]);
+    expect(metricsFor("bodyweight_assisted_reps", [["n", 30, 10]])).toEqual(["reps"]);
+    expect(metricsFor("duration", [["n", null, null]])).toEqual([]);
+  });
+});
+
+describe("weeklySeries", () => {
+  const today = "2026-12-16"; // a Wednesday
+  const workouts = [
+    day("2026-11-16", "bench", ["n", 100, 10]),
+    day("2026-11-19", "bench", ["n", 100, 10]),
+    day("2026-11-30", "bench", ["n", 100, 5]),
+    day("2026-12-01", "squat", ["n", 100, 50]),
+    day("2026-12-07", "bench", ["n", 100, 10]),
+    day("2026-12-15", "bench", ["n", 100, 1]),
+  ];
+  it("sums per week from Monday, with empty weeks as 0 and the running week marked", () => {
+    const weeks = weeklySeries(workouts, infos, ["Chest"], "volume", null, today);
+    expect(weeks.map((w) => [w.date, w.value, w.partial])).toEqual([
+      ["2026-11-16", 2000, false],
+      ["2026-11-23", 0, false],
+      ["2026-11-30", 500, false],
+      ["2026-12-07", 1000, false],
+      ["2026-12-14", 100, true],
+    ]);
+    expect(weeks[3]?.trend).toBe(875);
+    expect(weeks[4]?.trend).toBeNull();
+    expect(compareWeeks(weeks)).toEqual({ from: 1000, to: 750 });
+  });
+  it("combines muscle groups, and takes everything without a choice", () => {
+    const both = weeklySeries(workouts, infos, ["Chest", "Legs"], "volume", null, today);
+    expect(both[2]?.value).toBe(5500);
+    expect(both[2]?.top[0]).toEqual({ title: "Squat (Barbell)", value: 5000 });
+    expect(weeklySeries(workouts, infos, [], "volume", null, today)[2]?.value).toBe(5500);
+  });
+  it("is empty when the group was never trained", () => {
+    expect(weeklySeries(workouts, infos, ["Core"], "volume", null, today)).toEqual([]);
+  });
+});
+
+describe("overallStrength", () => {
+  it("averages each lift's own change", () => {
+    const workouts = [
+      day("2026-11-02", "bench", ["n", 100, 1]),
+      day("2026-11-03", "squat", ["n", 200, 1]),
+      day("2026-11-09", "bench", ["n", 110, 1]),
+      day("2026-11-10", "squat", ["n", 220, 1]),
+    ];
+    const { points, lifts } = overallStrength(workouts, infos, null);
+    expect(points.map((p) => Math.round(p.value))).toEqual([0, 10]);
+    expect(lifts).toHaveLength(2);
+  });
+  it("does not jump when a lift starts later", () => {
+    const workouts = [
+      day("2026-11-02", "bench", ["n", 100, 1]),
+      day("2026-11-09", "bench", ["n", 100, 1]),
+      day("2026-11-10", "squat", ["n", 300, 1]),
+      day("2026-11-16", "bench", ["n", 100, 1]),
+      day("2026-11-17", "squat", ["n", 300, 1]),
+    ];
+    expect(overallStrength(workouts, infos, null).points.every((p) => Math.abs(p.value) < 1e-9)).toBe(true);
+  });
+  it("does not add up the same gain when lifts are trained in different weeks", () => {
+    const workouts = [
+      day("2026-11-02", "bench", ["n", 100, 1]),
+      day("2026-11-03", "squat", ["n", 200, 1]),
+      day("2026-11-09", "bench", ["n", 110, 1]),
+      day("2026-11-17", "squat", ["n", 220, 1]),
+    ];
+    const { points } = overallStrength(workouts, infos, null);
+    expect(points[points.length - 1]?.value).toBeCloseTo(10, 6);
+  });
+  it("leaves out bodyweight and assisted exercises", () => {
+    const workouts = [day("2026-11-02", "assisted", ["n", 40, 5]), day("2026-11-09", "assisted", ["n", 20, 5])];
+    expect(overallStrength(workouts, infos, null).points).toEqual([]);
+  });
+});
+
+describe("bodyweight, goals and periods", () => {
+  it("averages 7 days so daily swings disappear", () => {
+    const points = bodyweightSeries([["2026-12-03", 82], ["2026-12-01", 80], ["2026-12-10", 81]], null);
+    expect(points.map((p) => p.average)).toEqual([80, 81, 81]);
+  });
+  it("measures progress from start to target in both directions", () => {
+    expect(goalProgress(70, 100, 80)).toBeCloseTo(1 / 3);
+    expect(goalProgress(90, 80, 85)).toBe(0.5);
+    expect(goalProgress(70, 100, 60)).toBe(0);
+    expect(goalProgress(70, 100, 120)).toBe(1);
+  });
+  it("finds the best est. 1RM of all time", () => {
+    expect(bestOneRepMax([day("2026-01-01", "bench", ["n", 100, 1]), day("2026-02-01", "bench", ["n", 90, 1])], "bench")).toBe(100);
+    expect(bestOneRepMax([], "bench")).toBeNull();
+  });
+  it("groups muscles and counts training days", () => {
+    expect(muscleOf("lats")).toBe("Back");
+    expect(muscleOf("full_body")).toBe("Other");
+    const counts = exerciseCounts([day("2026-01-01", "bench", ["n", 1, 1]), day("2026-01-02", "bench", ["n", 1, 1]), day("2026-01-02", "squat", ["w", 1, 1])], infos);
+    expect(counts).toEqual([{ id: "bench", title: "Bench Press (Barbell)", muscle: "Chest", sessions: 2 }]);
+  });
+  it("starts a period so that today is its last day", () => {
+    expect(periodStart("4W", "2026-12-28")).toBe("2026-12-01");
+    expect(periodStart("All", "2026-12-28")).toBeNull();
+  });
+});

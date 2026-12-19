@@ -12,6 +12,10 @@ Live: **https://hit-for-hevy.vercel.app** (open it on your iPhone and add it to 
 |---|---|---|
 | ![Today with last night's rings and the next target for every set](docs/screenshots/1-today-light.png) | ![Sleep and resting heart rate rings, and the workout marked done](docs/screenshots/6-done-light.png) | ![Preview of the next workout with Rough night and Good night plans](docs/screenshots/7-plan-preview-dark.png) |
 
+| Progress | One exercise | Goals |
+|---|---|---|
+| ![Overall strength over three months](docs/screenshots/8-progress-light.png) | ![Est. 1RM of one exercise with PRs marked and one day picked](docs/screenshots/9-exercise-light.png) | ![Two strength goals and a bodyweight goal with progress bars](docs/screenshots/10-goals-dark.png) |
+
 | Why this target | Change a set yourself | Your week |
 |---|---|---|
 | ![Explanation of a target](docs/screenshots/4-why-dark.png) | ![Changing the weight and reps of one set](docs/screenshots/5-edit-set-light.png) | ![Weekly plan](docs/screenshots/2-plan-light.png) |
@@ -33,6 +37,9 @@ Live: **https://hit-for-hevy.vercel.app** (open it on your iPhone and add it to 
 6. **Look ahead or back.** Swipe, or use the arrows around **Today**, to move a week back or ahead. Past days show what you logged. Later days show that workout's targets as two plans, **Rough night** (match last time) and **Good night** (one step further). They go into Hevy only on the day itself.
 7. **Done for today.** Once today's routine is logged in Hevy, Today marks it done and links to the targets for the next time.
 
+8. **Progress.** Search for an exercise or muscle group, or filter by view, muscle group, exercise, period and metric (est. 1RM, heaviest set, volume, reps). Charts show overall strength, weekly volume with its trend, each exercise with its PRs, and bodyweight with a 7-day average. Touch a chart to see that day's sets.
+9. **Goals.** Set a target est. 1RM for a lift, or a target bodyweight. Each goal shows how far you are from start to target and opens its chart.
+
 HIT never writes to Hevy, moves or skips anything on its own.
 
 ## The rules
@@ -46,13 +53,16 @@ No AI and no paid APIs: the same history always gives the same target.
 - **Warm-ups:** 50% × 5 (one set), 50% × 5 and 70% × 3 (two sets), or 40% × 6, 60% × 4 and 80% × 2 (three sets) of the first work set. **Drop sets:** 75% of the set before, one more rep.
 - **Recovery:** a bad night is under 6 hours of sleep, or HRV low and resting heart rate high compared with *your own* last 28 days (at least 14 values from the same source). Two bad nights in a row means match last time. Values are never compared between people or devices, and nothing here is medical advice.
 
-All rules are pure functions in `lib/progression.ts`, `lib/recovery.ts` and `lib/schedule.ts`, covered by unit tests.
+- **Progress:** est. 1RM uses the Epley formula on sets of up to 12 reps. Warm-ups never count. Overall strength is the average change in est. 1RM of your 6 most trained lifts. The running week is shown but left out of trends.
+
+All rules are pure functions in `lib/progression.ts`, `lib/recovery.ts`, `lib/schedule.ts` and `lib/stats.ts`, covered by unit tests.
 
 ## Privacy and security
 
 - Hevy access uses OAuth with a server-side `state`. Hevy tokens are encrypted with AES-256-GCM and only ever used on the server.
 - Scopes: `read-workout`, `modify-routine`, `read-exercise`. Only routine notes are changed.
 - The health endpoint takes a per-user secret key in the `Authorization` header (never in the URL). Only its SHA-256 hash is stored. Input is validated, rate limited and kept for at most 60 days.
+- For the charts, HIT keeps the date, exercises, set types, weights and reps of your workouts. Not your notes, photos or effort ratings. They are read once and then only updated.
 - Row Level Security is on for every table; the browser never talks to the database.
 - **Settings → Disconnect and delete my data** removes everything.
 

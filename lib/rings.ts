@@ -1,6 +1,5 @@
 import {
   baselineValues,
-  formatSleep,
   mean,
   MIN_BASELINE_VALUES,
   pickNightSample,
@@ -13,13 +12,20 @@ export const FULL_SLEEP_MINUTES = 480;
 
 export type RingMetric = "sleep" | "hrv" | "rhr";
 
+/** "8h55", short enough to sit under a ring. */
+function shortSleep(minutes: number): string {
+  const whole = Math.round(minutes);
+  return `${Math.floor(whole / 60)}h${String(whole % 60).padStart(2, "0")}`;
+}
+
 /**
  * One ring of the "Last night" group. fill is 0..1, or null when there is nothing to show yet
  * (no value, or not enough nights to know the user's own normal).
  */
-export type Ring = { metric: RingMetric; label: string; fill: number | null; value: string; note: string | null };
+/** label goes inside the ring; name is the full name, for screen readers. */
+export type Ring = { metric: RingMetric; label: string; fill: number | null; value: string; note: string | null; name: string };
 
-const LEARNING = "Learning your normal";
+const LEARNING = "Learning";
 
 function clamp01(x: number): number {
   return Math.min(1, Math.max(0, x));
@@ -42,7 +48,7 @@ function baselineRing(
   // For HRV higher is better; for resting heart rate lower is better.
   const better = metric === "hrv" ? z : -z;
   const fill = better >= 0 ? 1 : clamp01(1 + better / 2);
-  const note = z >= 1 ? "above your normal" : z <= -1 ? "below your normal" : "your normal";
+  const note = z >= 1 ? "Above normal" : z <= -1 ? "Below normal" : "Normal";
   return { fill, note };
 }
 
@@ -61,11 +67,12 @@ export function nightRings(date: string, history: NightSample[]): Ring[] {
     {
       metric: "sleep",
       label: "Sleep",
+      name: "Sleep",
       fill: sleep === null ? null : clamp01(sleep / FULL_SLEEP_MINUTES),
-      value: sleep === null ? "–" : formatSleep(sleep),
+      value: sleep === null ? "–" : shortSleep(sleep),
       note: null,
     },
-    { metric: "hrv", label: "HRV", ...hrvRing, value: hrv === null ? "–" : `${Math.round(hrv)} ms` },
-    { metric: "rhr", label: "Resting heart rate", ...rhrRing, value: rhr === null ? "–" : `${Math.round(rhr)} bpm` },
+    { metric: "hrv", label: "HRV", name: "Heart rate variability", ...hrvRing, value: hrv === null ? "–" : `${Math.round(hrv)} ms` },
+    { metric: "rhr", label: "RHR", name: "Resting heart rate", ...rhrRing, value: rhr === null ? "–" : `${Math.round(rhr)} bpm` },
   ];
 }

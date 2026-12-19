@@ -34,37 +34,37 @@ describe("nightRings", () => {
   it("fills the sleep ring against 8 hours and caps it", () => {
     expect(byMetric(nightRings(NIGHT, [night(NIGHT, { sleepMinutes: 360 })])).sleep.fill).toBe(0.75);
     expect(byMetric(nightRings(NIGHT, [night(NIGHT, { sleepMinutes: 600 })])).sleep.fill).toBe(1);
-    expect(byMetric(nightRings(NIGHT, [night(NIGHT, { sleepMinutes: 432 })])).sleep.value).toBe("7 h 12 min");
+    expect(byMetric(nightRings(NIGHT, [night(NIGHT, { sleepMinutes: 432 })])).sleep.value).toBe("7h12");
   });
 
   it("says it is still learning with fewer than 14 nights from the same source", () => {
     const history = [...baseline(13), night(NIGHT, { hrvMs: 50, restingHr: 55 })];
     const rings = byMetric(nightRings(NIGHT, history));
     expect(rings.hrv.fill).toBeNull();
-    expect(rings.hrv.note).toBe("Learning your normal");
+    expect(rings.hrv.note).toBe("Learning");
     expect(rings.hrv.value).toBe("50 ms");
   });
 
   it("never mixes sources for the normal", () => {
     const history = [...baseline(20, "garmin"), night(NIGHT, { hrvMs: 50 })];
-    expect(byMetric(nightRings(NIGHT, history)).hrv.note).toBe("Learning your normal");
+    expect(byMetric(nightRings(NIGHT, history)).hrv.note).toBe("Learning");
   });
 
   it("fills HRV at or above the normal and empties it below", () => {
     const at = byMetric(nightRings(NIGHT, [...baseline(), night(NIGHT, { hrvMs: 50 })])).hrv;
-    expect(at).toMatchObject({ fill: 1, note: "your normal" });
+    expect(at).toMatchObject({ fill: 1, note: "Normal" });
     const low = byMetric(nightRings(NIGHT, [...baseline(), night(NIGHT, { hrvMs: 40 })])).hrv;
-    expect(low).toMatchObject({ fill: 0.5, note: "below your normal" });
+    expect(low).toMatchObject({ fill: 0.5, note: "Below normal" });
     const veryLow = byMetric(nightRings(NIGHT, [...baseline(), night(NIGHT, { hrvMs: 20 })])).hrv;
     expect(veryLow.fill).toBe(0);
     const high = byMetric(nightRings(NIGHT, [...baseline(), night(NIGHT, { hrvMs: 70 })])).hrv;
-    expect(high).toMatchObject({ fill: 1, note: "above your normal" });
+    expect(high).toMatchObject({ fill: 1, note: "Above normal" });
   });
 
   it("treats a higher resting heart rate as the worse side", () => {
     const high = byMetric(nightRings(NIGHT, [...baseline(), night(NIGHT, { restingHr: 60 })])).rhr;
-    expect(high).toMatchObject({ fill: 0.5, note: "above your normal", value: "60 bpm" });
+    expect(high).toMatchObject({ fill: 0.5, note: "Above normal", value: "60 bpm" });
     const low = byMetric(nightRings(NIGHT, [...baseline(), night(NIGHT, { restingHr: 48 })])).rhr;
-    expect(low).toMatchObject({ fill: 1, note: "below your normal" });
+    expect(low).toMatchObject({ fill: 1, note: "Below normal" });
   });
 });

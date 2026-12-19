@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { DayNav, DayRings } from "@/components/screens/DayParts";
 import { SyncButton } from "@/components/screens/SyncButton";
+import { SettingsLink } from "@/components/ui/SettingsLink";
 import { InsetGroup } from "@/components/ui/InsetGroup";
 import { LargeTitlePage } from "@/components/ui/LargeTitlePage";
 import { Row } from "@/components/ui/Row";
@@ -52,13 +53,13 @@ async function DayScreen({ date }: { date: string }) {
 
   const plan = effectiveDay(date, ctx.weekly, ctx.overrides);
   const center = <DayNav ctx={ctx} date={date} />;
-  const right = <SyncButton connected={ctx.shortcutConnected} />;
+  const sync = <SyncButton connected={ctx.shortcutConnected} />;
 
   if (offset < 0) {
     const done = workoutsOn(date, ctx.recentWorkouts, ctx.timezone);
     const title = done[0]?.title ?? plan.title ?? "Rest day";
     return (
-      <LargeTitlePage title={title} center={center} right={right}>
+      <LargeTitlePage title={title} center={center} left={sync} right={<SettingsLink />}>
         <DayRings ctx={ctx} date={date} />
         {done.length > 0 ? (
           <InsetGroup>
@@ -88,7 +89,7 @@ async function DayScreen({ date }: { date: string }) {
   const earlier =
     plan.routineId !== null ? earlierSameRoutine(ctx.today, date, plan.routineId, ctx.weekly, ctx.overrides, ctx.logged) : null;
   return (
-    <LargeTitlePage title={title} center={center} right={right}>
+    <LargeTitlePage title={title} center={center} left={sync} right={<SettingsLink />}>
       <DayRings ctx={ctx} date={date} />
       {plan.routineId !== null && plan.title !== null ? (
         earlier !== null ? (

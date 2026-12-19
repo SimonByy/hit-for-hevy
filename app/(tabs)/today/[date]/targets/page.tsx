@@ -6,7 +6,7 @@ import { InsetGroup } from "@/components/ui/InsetGroup";
 import { LargeTitlePage } from "@/components/ui/LargeTitlePage";
 import { Row } from "@/components/ui/Row";
 import { Spinner } from "@/components/ui/Spinner";
-import { dayHref, dayLabel, dayOffset, dayWord, earlierSameRoutine, isDateParam, PREVIEW_DAYS_AHEAD } from "@/lib/days";
+import { dayOffset, dayWord, earlierSameRoutine, isDateParam, PREVIEW_DAYS_AHEAD } from "@/lib/days";
 import { effectiveDay } from "@/lib/schedule";
 import { loadRoutinePreview } from "@/lib/targets-server";
 import { loadTodayContext, type TodayContext } from "@/lib/today-server";
@@ -51,7 +51,7 @@ async function DayTargetsScreen({ date }: { date: string }) {
   const plan = effectiveDay(date, ctx.weekly, ctx.overrides);
   if (plan.routineId === null || plan.title === null) notFound();
 
-  const back = <BackLink href={dayHref(ctx.today, date)} label={dayLabel(ctx.today, date)} />;
+  const back = <BackLink href="/today" />;
   const earlier = earlierSameRoutine(ctx.today, date, plan.routineId, ctx.weekly, ctx.overrides, ctx.logged);
   if (earlier !== null) {
     return (

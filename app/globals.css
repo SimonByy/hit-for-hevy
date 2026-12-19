@@ -64,6 +64,9 @@
     --switch-on: #30d158;
     --success: #30d158;
     --tab-bar: #161616;
+    --ring-sleep: #40c8e0;
+    --ring-hrv: #30d158;
+    --ring-rhr: #ff9f0a;
   }
 }
 
@@ -171,4 +174,12 @@ body {
 .sheet-surface {
   background: var(--sheet);
   --color-group: var(--group-on-sheet);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

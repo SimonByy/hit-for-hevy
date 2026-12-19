@@ -34,7 +34,7 @@ test.describe("connect done page", () => {
 });
 
 test.describe("guard without a session", () => {
-  for (const path of ["/", "/today", "/plan", "/settings", "/onboarding/health"]) {
+  for (const path of ["/", "/today", "/plan", "/progress", "/goals", "/settings", "/onboarding/health"]) {
     test(`${path} ends on /welcome`, async ({ page }) => {
       await page.goto(path);
       await expect(page).toHaveURL(/\/welcome$/);

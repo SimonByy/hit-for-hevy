@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import { Chart } from "@/components/charts/Chart";
-import { HeadlineView, growthOf, PERIOD_OPTIONS, strengthHeadline, type Headline } from "@/components/screens/LiftStrength";
+import { HeadlineView, growthOf, strengthHeadline, type Headline } from "@/components/screens/LiftStrength";
 import { MainLifts, MuscleTiles } from "@/components/screens/MainLifts";
-import { FilterLayers, ProgressSearch } from "@/components/screens/ProgressFilters";
+import { FilterLayers, PeriodBar, ProgressSearch, ViewTabs } from "@/components/screens/ProgressFilters";
 import { ProgressNotice } from "@/components/screens/ProgressNotice";
 import { InsetGroup } from "@/components/ui/InsetGroup";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -88,6 +88,8 @@ export function ProgressScreen() {
     <>
       <ProgressNotice importing={importing} error={error} />
       <ProgressSearch exercises={exercises} />
+      <ViewTabs view={filters.view} />
+      <PeriodBar period={filters.period} />
       <FilterLayers filters={filters} exercises={exercises} shownExercise={exerciseId} />
       {filters.view === "bodyweight" ? (
         <BodyweightView key={filters.period} {...view} />
@@ -102,9 +104,9 @@ export function ProgressScreen() {
   );
 }
 
-/** The card everything is about: metric, one big number, the chart and the period. Then three tiles. */
+/** The card everything is about: metric, one big number and the chart. Then three tiles. */
 function Hero({
-  view: { filters, metrics, metric },
+  view: { metrics, metric },
   headline,
   note,
   empty,
@@ -125,7 +127,7 @@ function Hero({
 }) {
   const names: Record<Metric, string> = { ...METRIC_LABEL, heaviest: "Heaviest", e1rm: "1RM" };
   return (
-    <div className="-mx-4 pt-2">
+    <div className="-mx-4 pt-1">
       <section className="mx-4 rounded-[18px] bg-group px-4 pt-4 pb-4">
         {metrics.length > 1 ? (
           <div className="pb-4">
@@ -145,14 +147,6 @@ function Hero({
             {chart}
           </>
         )}
-        <div className="pt-3">
-          <SegmentedControl
-            label="Period"
-            options={PERIOD_OPTIONS}
-            value={filters.period}
-            onChange={(period) => updateFilters({ type: "period", period })}
-          />
-        </div>
       </section>
       {chart === null ? null : (
         <>

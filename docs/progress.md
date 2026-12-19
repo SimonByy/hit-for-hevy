@@ -163,4 +163,4 @@ Status: fase 3 klaar. Wacht op akkoord voor fase 4.
 
 - Uitgewerkt en bekeken op 390 px donker en licht, en 320 px donker. Lijst en pop-up tonen hetzelfde percentage.
 - Gevonden tijdens het testen: pagina's mislukten als de Hevy-sleutel net vernieuwd werd. Oorzaak en oplossing in D25.
-- Open: waar de periodes in Progress komen; Simon kiest uit mock-ups.
+- Periodes staan nu onder de tabs en blijven staan bij het scrollen (D25).

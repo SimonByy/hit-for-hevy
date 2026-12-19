@@ -217,3 +217,4 @@ Gecontroleerd (57 acties, uitgepakt uit het ondertekende bestand):
 - **1W** = de laatste 7 dagen tegenover de 7 dagen ervoor, of de vorige keer als een lift toen niet getraind is (max. 42 dagen). Volume en reps per dag. Zonder vorige keer tonen we geen groei.
 - De pop-up heeft een eigen periode, zodat de pagina erachter niet verandert.
 - **Databasevragen altijd vers** (`lib/db.ts`): React onthoudt gelijke GET-vragen binnen een pagina. Wie op een nieuwe Hevy-sleutel wachtte, zag daardoor steeds de oude, en Plan of Today gaf elk uur kans op "Could not load". Nagespeeld met een verlopen sleutel: eerst 32 s en mislukt, nu onder 2 s.
+- **Periodes** (keuze van Simon uit vijf mock-ups): een balk onder de tabs die blijft staan bij het scrollen, want ze geldt voor alles op de pagina.

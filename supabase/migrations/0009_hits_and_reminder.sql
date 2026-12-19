@@ -24,7 +24,7 @@ revoke all on public.push_subscriptions from anon, authenticated;
 -- nodig: het verstuurt alleen meldingen die op dat moment toch verstuurd moeten worden, elk hoogstens een keer.
 -- Uit te voeren nadat /api/reminders/send online staat:
 --   create extension if not exists pg_cron;
---   create extension if not exists pg_net;
+--   create extension if not exists pg_net with schema extensions;
 --   select cron.schedule('morning-reminders', '*/5 * * * *', $$
 --     select net.http_post('https://hit-for-hevy.vercel.app/api/reminders/send', timeout_milliseconds := 30000)
 --     where exists (select 1 from public.settings where reminder_time is not null)

@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { dayHref, dayLabel, dayOffset, dayWord, earlierSameRoutine, isDateParam, nextDateOfRoutine, workoutsOn } from "@/lib/days";
-import type { Override, WeeklySchedule } from "@/lib/schedule";
 
 // 2026-12-18 is a Friday.
 const TODAY = "2026-12-18";
-const upperLegs: WeeklySchedule = new Map([
-  [5, { routineId: "upper", title: "Upper" }],
-  [6, { routineId: "legs", title: "Legs" }],
-  [1, { routineId: "upper", title: "Upper" }],
-]);
+const days = new Map(
+  [["2026-12-18", "upper"], ["2026-12-19", "legs"], ["2026-12-21", "upper"], ["2026-12-22", "legs"]].map(([date, routineId]) => [
+    date as string,
+    { date: date as string, routineId: routineId as string, title: routineId === "upper" ? "Upper" : "Legs" },
+  ]),
+);
 
 describe("day labels", () => {
   it("names the nearby days and dates further out", () => {
@@ -40,27 +40,22 @@ describe("day labels", () => {
 
 describe("earlierSameRoutine", () => {
   it("blocks a later day while today's same routine is still to do", () => {
-    expect(earlierSameRoutine(TODAY, "2026-12-21", "upper", upperLegs, [], false)).toEqual({ date: TODAY, title: "Upper" });
+    expect(earlierSameRoutine(TODAY, "2026-12-21", "upper", days, false)).toEqual({ date: TODAY, title: "Upper" });
   });
 
   it("frees it once today's routine is logged", () => {
-    expect(earlierSameRoutine(TODAY, "2026-12-21", "upper", upperLegs, [], true)).toBeNull();
+    expect(earlierSameRoutine(TODAY, "2026-12-21", "upper", days, true)).toBeNull();
   });
 
   it("knows the next Legs already, with no Legs in between", () => {
-    expect(earlierSameRoutine(TODAY, "2026-12-19", "legs", upperLegs, [], false)).toBeNull();
-  });
-
-  it("follows moved days", () => {
-    const moved: Override[] = [{ date: "2026-12-20", routineId: "legs", title: "Legs", choiceId: "c" }];
-    expect(earlierSameRoutine(TODAY, "2026-12-26", "legs", upperLegs, moved, true)).toEqual({ date: "2026-12-19", title: "Legs" });
+    expect(earlierSameRoutine(TODAY, "2026-12-19", "legs", days, false)).toBeNull();
   });
 });
 
 describe("nextDateOfRoutine", () => {
   it("finds the routine's next day after today", () => {
-    expect(nextDateOfRoutine(TODAY, "upper", upperLegs, [])).toBe("2026-12-21");
-    expect(nextDateOfRoutine(TODAY, "push", upperLegs, [])).toBeNull();
+    expect(nextDateOfRoutine(TODAY, "upper", days)).toBe("2026-12-21");
+    expect(nextDateOfRoutine(TODAY, "push", days)).toBeNull();
   });
 });
 

@@ -21,7 +21,6 @@ async function FolderScreen() {
       <FolderPicker
         mode="onboarding"
         currentFolderId={viewer.settings.folder_id}
-        currentFolderTitle={viewer.settings.folder_title}
       />
     </LargeTitlePage>
   );

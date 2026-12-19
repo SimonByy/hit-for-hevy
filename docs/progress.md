@@ -144,3 +144,11 @@ Status: fase 3 klaar. Wacht op akkoord voor fase 4.
 - Review (aparte agent) verwerkt: slot langer dan de langste aanvraag en alleen door de eigenaar vrijgegeven, exacte waarde blijft bij bewerken, scrollen over de grafiek kiest geen punt, volledige herlaadbeurt na Disconnect. Bewust niet: overall strength alleen delen door de lifts van die week; dat telt dezelfde winst dubbel op als lifts in verschillende weken getraind worden (test toegevoegd).
 - Screenshots: ringen met voorbeeldwaarden, Progress en Goals met een verzonnen gebruiker (`SET=progress`).
 - Vitest 356/356, Playwright 48/48.
+
+## 2026-12-19: Rotatie, weekstrip en verfijning van Progress en Goals
+
+- Plan: weekstrip (vorige week tot twee weken vooruit), detail per dag, rotatie bewerken (toevoegen, wisselen, verplaatsen, verwijderen). Today, Move en Skip gebruiken dezelfde regels (D23, migratie 0008).
+- Doelen geopend vanuit Plan gaan met Back terug naar Plan, vanuit Today altijd naar Today.
+- Progress: filterlagen in een kaart met scheidingslijnen, metric altijd precies een keuze, week aantikken filtert "Your main lifts".
+- Goals: zoekveld met rand en icoon, laatst gebruikte gewicht met datum, "Log bodyweight" als rustige knop.
+- Getest in de browser op 390 en 320 px, licht en donker, met een echte geschiedenis: de volgende week wisselt elke dag af, zonder rustdagen.

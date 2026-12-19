@@ -6,19 +6,34 @@ import { DestructiveButton } from "@/components/ui/DestructiveButton";
 import { InsetGroup } from "@/components/ui/InsetGroup";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Row } from "@/components/ui/Row";
+import { SearchField } from "@/components/ui/SearchField";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { WeightField } from "@/components/ui/WeightField";
 import { apiRequest } from "@/lib/client-api";
 import { goalNow } from "@/lib/goal-now";
-import { formatKg, parseWeight, toUnit } from "@/lib/progress-format";
+import { formatDay, formatKg, parseWeight, toUnit } from "@/lib/progress-format";
 import { reloadProgress } from "@/lib/progress-store";
-import { bestOneRepMax, exerciseCounts } from "@/lib/stats";
+import { bestOneRepMax, exerciseCounts, lastUsed } from "@/lib/stats";
 import type { GoalRow, ProgressData } from "@/lib/workouts-server";
 
 const KINDS = [
   { value: "strength", label: "Strength" },
   { value: "bodyweight", label: "Bodyweight" },
 ] as const;
+
+/** The weight last used for an exercise, with its date. */
+function LastUsed({ data, id }: { data: ProgressData; id: string }) {
+  const last = lastUsed(data.workouts, id);
+  if (last === null) return null;
+  return (
+    <span className="block whitespace-nowrap">
+      <span className="block text-label">
+        {formatKg(last.set[1] ?? 0, data.unit)} {data.unit}
+      </span>
+      <span className="block text-[13px] leading-[18px]">{formatDay(last.date, last.date.slice(0, 4) !== data.today.slice(0, 4))}</span>
+    </span>
+  );
+}
 
 /** Plain number for an input: no thousands separator. */
 const inputText = (kg: number, unit: ProgressData["unit"]) => String(Math.round(toUnit(kg, unit) * 10) / 10);
@@ -114,15 +129,7 @@ export function GoalSheet({
       {!ready ? (
         <>
           <div className="mx-4 mb-3">
-            <input
-              type="search"
-              value={find}
-              onChange={(event) => setFind(event.target.value)}
-              placeholder="Search your exercises"
-              aria-label="Search your exercises"
-              autoComplete="off"
-              className="h-11 w-full rounded-[10px] bg-group px-3 text-[17px] text-label outline-none placeholder:text-secondary"
-            />
+            <SearchField value={find} onChange={setFind} placeholder="Search exercise" />
           </div>
           <InsetGroup>
             {found.length === 0 ? (
@@ -132,7 +139,7 @@ export function GoalSheet({
               <Row
                 key={lift.id}
                 label={lift.title}
-                value={`${formatKg(bestOneRepMax(data.workouts, lift.id) ?? 0, unit)} ${unit}`}
+                value={<LastUsed data={data} id={lift.id} />}
                 onClick={() => setTemplateId(lift.id)}
               />
             ))}

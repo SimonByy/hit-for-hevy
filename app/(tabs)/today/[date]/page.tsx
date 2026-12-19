@@ -9,7 +9,7 @@ import { LargeTitlePage } from "@/components/ui/LargeTitlePage";
 import { Row } from "@/components/ui/Row";
 import { Spinner } from "@/components/ui/Spinner";
 import { DAYS_AHEAD, DAYS_BACK, dayOffset, dayWord, earlierSameRoutine, isDateParam, workoutsOn } from "@/lib/days";
-import { effectiveDay } from "@/lib/schedule";
+import { planOn } from "@/lib/rotation";
 import { loadTodayContext, type TodayContext } from "@/lib/today-server";
 import { requireOnboardedViewer } from "@/lib/viewer-server";
 
@@ -51,13 +51,24 @@ async function DayScreen({ date }: { date: string }) {
   if (offset === 0) redirect("/today");
   if (offset < -DAYS_BACK || offset > DAYS_AHEAD) notFound();
 
-  const plan = effectiveDay(date, ctx.weekly, ctx.overrides);
+  const plan = planOn(ctx.days, date);
   const center = <DayNav ctx={ctx} date={date} />;
   const sync = <SyncButton connected={ctx.shortcutConnected} />;
 
+  if (ctx.hevyError !== null) {
+    return (
+      <LargeTitlePage title="Could not load this day" center={center} left={sync} right={<SettingsLink />}>
+        <DayRings ctx={ctx} date={date} />
+        <InsetGroup>
+          <Row label="Hevy could not be reached. Try again." />
+        </InsetGroup>
+      </LargeTitlePage>
+    );
+  }
+
   if (offset < 0) {
     const done = workoutsOn(date, ctx.recentWorkouts, ctx.timezone);
-    const title = done[0]?.title ?? plan.title ?? "Rest day";
+    const title = done[0]?.title ?? "No workout";
     return (
       <LargeTitlePage title={title} center={center} left={sync} right={<SettingsLink />}>
         <DayRings ctx={ctx} date={date} />
@@ -76,10 +87,6 @@ async function DayScreen({ date }: { date: string }) {
               />
             ))}
           </InsetGroup>
-        ) : plan.title !== null ? (
-          <InsetGroup>
-            <Row label={plan.title} value="Not logged" />
-          </InsetGroup>
         ) : null}
       </LargeTitlePage>
     );
@@ -87,7 +94,7 @@ async function DayScreen({ date }: { date: string }) {
 
   const title = plan.title ?? "Rest day";
   const earlier =
-    plan.routineId !== null ? earlierSameRoutine(ctx.today, date, plan.routineId, ctx.weekly, ctx.overrides, ctx.logged) : null;
+    plan.routineId !== null ? earlierSameRoutine(ctx.today, date, plan.routineId, ctx.days, ctx.logged) : null;
   return (
     <LargeTitlePage title={title} center={center} left={sync} right={<SettingsLink />}>
       <DayRings ctx={ctx} date={date} />

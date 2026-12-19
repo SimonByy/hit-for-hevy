@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Chart } from "@/components/charts/Chart";
-import { ActiveFilters, FilterLayers, MetricRow, ProgressSearch } from "@/components/screens/ProgressFilters";
+import { MainLifts } from "@/components/screens/MainLifts";
+import { ActiveFilters, FilterLayers, ProgressSearch } from "@/components/screens/ProgressFilters";
 import { ProgressNotice } from "@/components/screens/ProgressNotice";
 import { InsetGroup } from "@/components/ui/InsetGroup";
-import { Row } from "@/components/ui/Row";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import type { Filters } from "@/lib/progress-filters";
 import {
@@ -28,6 +28,7 @@ import {
   E1RM_MAX_REPS,
   exerciseCounts,
   exerciseSeries,
+  mainLifts,
   metricsFor,
   overallStrength,
   PERIODS,
@@ -50,38 +51,49 @@ const PERIOD_WORDS: Record<Period, string> = {
 const NO_MUSCLES: readonly Muscle[] = [];
 const plainTick = (value: number) => (value >= 1000 ? `${value / 1000}k` : String(value));
 
-type ViewProps = { data: ProgressData; filters: Filters; loading: boolean };
+type ViewProps = { data: ProgressData; filters: Filters; loading: boolean; metric: Metric };
+
+/** The metrics of this view. An exercise only has those that its sets can say something about. */
+function metricsOf(view: Filters["view"], data: ProgressData | null, exerciseId: string | null): readonly Metric[] {
+  if (view === "bodyweight") return [];
+  if (view === "muscle") return ["volume", "reps"];
+  if (view === "overall" || data === null || exerciseId === null) return ["e1rm", "volume", "reps"];
+  const sets = data.workouts.flatMap((workout) => workout.exercises.filter((e) => e.id === exerciseId).flatMap((e) => e.sets));
+  return metricsFor(data.exercises[exerciseId]?.type ?? "weight_reps", sets);
+}
 
 export function ProgressScreen() {
   const { data, importing, error } = useProgress();
   const filters = useFilters();
   const exercises = useMemo(() => (data === null ? [] : exerciseCounts(data.workouts, data.exercises)), [data]);
-  if (data === null) return <ProgressNotice first importing={importing} error={error} />;
-
   // Without a chosen exercise, show the most trained one right away.
   const inside = exercises.filter((item) => filters.muscles.length === 0 || filters.muscles.includes(item.muscle));
   const chosen = exercises.find((item) => item.id === filters.exerciseId) ?? null;
   const exercise = chosen ?? inside[0] ?? null;
-  const view: ViewProps = { data, filters, loading: importing !== null };
+  const exerciseId = exercise?.id ?? null;
+  const metrics = useMemo(() => metricsOf(filters.view, data, exerciseId), [filters.view, data, exerciseId]);
+  const metric = metrics.includes(filters.metric) ? filters.metric : (metrics[0] ?? "reps");
+  if (data === null) return <ProgressNotice first importing={importing} error={error} />;
+  const view: ViewProps = { data, filters, loading: importing !== null, metric };
 
   return (
     <>
       <ProgressNotice importing={importing} error={error} />
       <ProgressSearch exercises={exercises} />
       <ActiveFilters filters={filters} exerciseTitle={chosen?.title ?? null} />
-      <FilterLayers filters={filters} exercises={exercises} shownExercise={exercise?.id ?? null} />
+      <FilterLayers filters={filters} exercises={exercises} shownExercise={exerciseId} metrics={metrics} metric={metric} />
       {filters.view === "bodyweight" ? (
         <BodyweightView {...view} />
       ) : filters.view === "exercise" && exercise !== null ? (
         <ExerciseView {...view} id={exercise.id} />
       ) : (
-        <GroupView {...view} />
+        <GroupView key={`${filters.view}-${filters.period}-${filters.muscles.join()}`} {...view} />
       )}
     </>
   );
 }
 
-/** Period switch, one-line summary and chart, then anything extra, then every value as a list. */
+/** Period switch, one-line summary and chart, then anything extra, then (for single days) every value as a list. */
 function ChartCard({
   filters,
   summary,
@@ -98,7 +110,7 @@ function ChartCard({
   /** Null = nothing to draw: `empty` says why. */
   chart: ReactNode | null;
   extra?: ReactNode;
-  values: { key: string; label: string; value: string }[];
+  values?: { key: string; label: string; value: string }[];
 }) {
   return (
     <div className="-mx-4 pt-2">
@@ -121,7 +133,7 @@ function ChartCard({
         </div>
       </InsetGroup>
       {chart === null ? null : extra}
-      {chart === null ? null : (
+      {chart === null || values === undefined ? null : (
         <InsetGroup>
           <details className="group">
             <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between px-4 text-[17px] text-label active:bg-fill [&::-webkit-details-marker]:hidden">
@@ -154,16 +166,11 @@ function Picked({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function ExerciseView({ data, filters, id }: ViewProps & { id: string }) {
+function ExerciseView({ data, filters, metric, id }: ViewProps & { id: string }) {
   const info = data.exercises[id];
   const title = info?.title ?? "Exercise";
   const type = info?.type ?? "weight_reps";
   const { unit } = data;
-  const metrics = useMemo(() => {
-    const sets = data.workouts.flatMap((workout) => workout.exercises.filter((e) => e.id === id).flatMap((e) => e.sets));
-    return metricsFor(type, sets);
-  }, [data, id, type]);
-  const metric: Metric = metrics.includes(filters.metric) ? filters.metric : (metrics[0] ?? "reps");
   const points = useMemo(
     () => exerciseSeries(data.workouts, id, type, metric, periodStart(filters.period, data.today)),
     [data, id, type, metric, filters.period],
@@ -178,13 +185,11 @@ function ExerciseView({ data, filters, id }: ViewProps & { id: string }) {
   };
 
   return (
-    <>
-      <MetricRow metrics={metrics} shown={metric} />
       <ChartCard
         filters={filters}
         summary={summary}
         note={`${about[metric]}${prs === 0 ? "" : prs === 1 ? " The open dot is a PR." : ` The ${prs} open dots are PRs.`}`}
-        empty={metrics.length === 0 ? `${title} has no weight or reps to show.` : `No sets for ${title} ${PERIOD_WORDS[filters.period]}.`}
+        empty={`No sets for ${title} ${PERIOD_WORDS[filters.period]}.`}
         chart={
           points.length === 0 ? null : (
             <Chart
@@ -217,35 +222,39 @@ function ExerciseView({ data, filters, id }: ViewProps & { id: string }) {
           value: `${formatMetric(metric, point.value, unit)}${point.pr ? " · PR" : ""}`,
         }))}
       />
-    </>
   );
 }
 
 /** Overall strength, or volume and reps per week: for everything, or for the chosen muscle groups. */
 function GroupView(props: ViewProps) {
-  const { filters } = props;
-  const overall = filters.view !== "muscle";
-  const metrics: Metric[] = overall ? ["e1rm", "volume", "reps"] : ["volume", "reps"];
-  const metric = metrics.includes(filters.metric) ? filters.metric : overall ? "e1rm" : "volume";
-  return (
-    <>
-      <MetricRow metrics={metrics} shown={metric} />
-      {metric === "e1rm" ? (
-        <StrengthView {...props} />
-      ) : (
-        <WeeklyView {...props} metric={metric === "reps" ? "reps" : "volume"} muscles={overall ? NO_MUSCLES : filters.muscles} />
-      )}
-    </>
+  const { filters, metric } = props;
+  /** The Monday of the week tapped in the chart. Stays when only the metric changes. */
+  const [week, setWeek] = useState<string | null>(null);
+  const muscles = filters.view === "muscle" ? filters.muscles : NO_MUSCLES;
+  return metric === "e1rm" ? (
+    <StrengthView {...props} week={week} setWeek={setWeek} />
+  ) : (
+    <WeeklyView {...props} metric={metric === "reps" ? "reps" : "volume"} muscles={muscles} week={week} setWeek={setWeek} />
   );
 }
 
-function StrengthView({ data, filters, loading }: ViewProps) {
-  const { unit } = data;
-  const { points, lifts } = useMemo(
-    () => overallStrength(data.workouts, data.exercises, periodStart(filters.period, data.today)),
-    [data, filters.period],
-  );
+type WeekPick = { week: string | null; setWeek: (week: string | null) => void };
+
+/** The chosen week as a point of this chart, and the tap that changes it. */
+function pickWeek(points: readonly { date: string }[], { week, setWeek }: WeekPick) {
+  const index = week === null ? -1 : points.findIndex((point) => point.date === week);
+  return {
+    picked: index < 0 ? null : index,
+    onPick: (next: number | null) => setWeek(next === null ? null : (points[next]?.date ?? null)),
+  };
+}
+
+function StrengthView({ data, filters, loading, week, setWeek }: ViewProps & WeekPick) {
+  const from = periodStart(filters.period, data.today);
+  const { points, lifts } = useMemo(() => overallStrength(data.workouts, data.exercises, from), [data, from]);
   const summary = strengthSummary(points, filters.period);
+  const pick = pickWeek(points, { week, setWeek });
+  const point = pick.picked === null ? undefined : points[pick.picked];
   return (
     <ChartCard
       filters={filters}
@@ -254,54 +263,19 @@ function StrengthView({ data, filters, loading }: ViewProps) {
       empty={loading ? "Your workouts are still loading." : `Not enough sets with weights ${PERIOD_WORDS[filters.period]}.`}
       chart={
         points.length < 2 ? null : (
-          <Chart
-            key={filters.period}
-            kind="line"
-            points={points.map(({ date, value }) => ({ date, value }))}
-            label={summary}
-            tick={formatPercent}
-            hint="Touch the chart to see a week."
-            detail={(i) => {
-              const point = points[i];
-              return point ? (
-                <Picked title={`Week of ${formatDay(point.date, true)}: ${formatPercent(point.value)}`}>
-                  {point.lifts
-                    .map(({ title, kg, change }) => {
-                      const changed = Math.abs(change) < 0.05 ? "" : ` (${formatPercent(change)})`;
-                      return `${title} ${formatKg(kg, unit)} ${unit}${changed}`;
-                    })
-                    .join(", ")}
-                </Picked>
-              ) : null;
-            }}
-          />
+          <Chart kind="line" points={points} label={summary} tick={formatPercent} {...pick} />
         )
       }
       extra={
-        <InsetGroup header="Your main lifts" footer="Est. 1RM at the start and the end of this period.">
-          {lifts.map((lift) => (
-            <Row
-              key={lift.id}
-              label={lift.title}
-              value={
-                <span className="tnum whitespace-nowrap">
-                  {formatKg(lift.from, unit)} → {formatKg(lift.to, unit)} {unit}
-                </span>
-              }
-              chevron
-              onClick={() => {
-                updateFilters({ type: "metric", metric: "e1rm" }, { type: "exercise", id: lift.id });
-                window.scrollTo({ top: 0 });
-              }}
-            />
-          ))}
-        </InsetGroup>
+        <MainLifts
+          data={data}
+          ids={lifts}
+          from={from}
+          week={point?.date ?? null}
+          weekValue={point ? formatPercent(point.value) : ""}
+          onWholePeriod={() => setWeek(null)}
+        />
       }
-      values={[...points].reverse().map((point) => ({
-        key: point.date,
-        label: `Week of ${formatDay(point.date, true)}`,
-        value: formatPercent(point.value),
-      }))}
     />
   );
 }
@@ -312,15 +286,21 @@ function WeeklyView({
   loading,
   metric,
   muscles,
-}: ViewProps & { metric: "volume" | "reps"; muscles: readonly Muscle[] }) {
+  week,
+  setWeek,
+}: Omit<ViewProps, "metric"> & WeekPick & { metric: "volume" | "reps"; muscles: readonly Muscle[] }) {
   const { unit } = data;
+  const from = periodStart(filters.period, data.today);
   const points = useMemo(
-    () => weeklySeries(data.workouts, data.exercises, muscles, metric, periodStart(filters.period, data.today), data.today),
-    [data, muscles, metric, filters.period],
+    () => weeklySeries(data.workouts, data.exercises, muscles, metric, from, data.today),
+    [data, muscles, metric, from],
   );
+  const lifts = useMemo(() => mainLifts(data.workouts, data.exercises, muscles, from), [data, muscles, from]);
   const name = muscles.length === 0 ? "Total" : muscles.join(" + ");
   const summary = weeklySummary(name, metric, points, filters.period, unit);
   const shown = (value: number) => (metric === "reps" ? value : toUnit(value, unit));
+  const pick = pickWeek(points, { week, setWeek });
+  const point = pick.picked === null ? undefined : points[pick.picked];
   return (
     <ChartCard
       filters={filters}
@@ -334,35 +314,29 @@ function WeeklyView({
       chart={
         points.length === 0 ? null : (
           <Chart
-            key={`${name}-${metric}-${filters.period}`}
             kind="bar"
-            points={points.map((point) => ({
-              date: point.date,
-              value: shown(point.value),
-              line: point.trend === null ? null : shown(point.trend),
-              faded: point.partial,
+            points={points.map((item) => ({
+              date: item.date,
+              value: shown(item.value),
+              line: item.trend === null ? null : shown(item.trend),
+              faded: item.partial,
             }))}
             label={summary}
             tick={plainTick}
-            hint="Touch a bar to see that week."
-            detail={(i) => {
-              const point = points[i];
-              return point ? (
-                <Picked title={`Week of ${formatDay(point.date, true)}: ${formatMetric(metric, point.value, unit)}`}>
-                  {point.workouts === 0
-                    ? "No training"
-                    : point.top.map((part) => `${part.title} ${formatMetric(metric, part.value, unit)}`).join(", ")}
-                </Picked>
-              ) : null;
-            }}
+            {...pick}
           />
         )
       }
-      values={[...points].reverse().map((point) => ({
-        key: point.date,
-        label: `Week of ${formatDay(point.date, true)}`,
-        value: formatMetric(metric, point.value, unit),
-      }))}
+      extra={
+        <MainLifts
+          data={data}
+          ids={lifts}
+          from={from}
+          week={point?.date ?? null}
+          weekValue={point ? formatMetric(metric, point.value, unit) : ""}
+          onWholePeriod={() => setWeek(null)}
+        />
+      }
     />
   );
 }

@@ -23,7 +23,7 @@ Live: **https://hit-for-hevy.vercel.app** (open it on your iPhone and add it to 
 ## What it does
 
 1. **Sign in with Hevy.** Your HIT account is your Hevy account. No new password.
-2. **Pick your goal, your routine folder and your training days.**
+2. **Pick your goal, your routine folder and your rotation.** A rotation is an order that repeats, like Upper, Lower. It is not tied to weekdays: after each workout you log in Hevy, the next one follows. Miss a day or train an extra one and everything moves along. Rest days are optional.
 3. **Open Today.** Every set of today's routine shows what you did last time and your target for today. Tap the info button to see why. Tap a set to change its weight or reps yourself, for an injury or a day that calls for something else.
 4. **Tap Add to Hevy.** The targets go into the exercise notes of your routine, like this:
 
@@ -35,10 +35,10 @@ Live: **https://hit-for-hevy.vercel.app** (open it on your iPhone and add it to 
    Only HIT's own lines (marked with `| 🎯`) are replaced. Your own notes, such as "seat 4", always stay. **Undo** puts the routine back the same day.
 5. **Your sleep (optional).** On iPhone, a Shortcut sends last night's sleep, heart rate variability and resting heart rate from Apple Health. On Android, the open source app [Life Dashboard](https://github.com/owen282000/life-dashboard-companion-app) sends them from Health Connect. The app walks you through both. Today shows them as three rings under **Last night**: sleep against 8 hours, HRV and resting heart rate against *your own* normal. After a rough night, HIT offers **Match last time**, **Move workout** or **Skip**. You can also just tell it how you feel.
 6. **Look ahead or back.** Swipe, or use the arrows around **Today**, to move a week back or ahead. Past days show what you logged. Later days show that workout's targets as two plans, **Rough night** (match last time) and **Good night** (one step further). They go into Hevy only on the day itself.
-7. **Done for today.** Once today's routine is logged in Hevy, Today marks it done and links to the targets for the next time.
-
-8. **Progress.** Search for an exercise or muscle group, or filter by view, muscle group, exercise, period and metric (est. 1RM, heaviest set, volume, reps). Charts show overall strength, weekly volume with its trend, each exercise with its PRs, and bodyweight with a 7-day average. Touch a chart to see that day's sets.
-9. **Goals.** Set a target est. 1RM for a lift, or a target bodyweight. Each goal shows how far you are from start to target and opens its chart.
+7. **Plan.** A week strip shows what you logged and what comes next. Tap a day for its exercises. Below it you change the rotation.
+8. **Done for today.** Once today's routine is logged in Hevy, Today marks it done and links to the targets for the next time.
+9. **Progress.** Search for an exercise or muscle group, or filter by view, muscle group, exercise, period and metric (est. 1RM, heaviest set, volume, reps). Charts show overall strength, weekly volume with its trend, each exercise with its PRs, and bodyweight with a 7-day average. Tap a week to see your main lifts of that week: best set and change against the week before. Tap a day of one exercise to see its sets.
+10. **Goals.** Set a target est. 1RM for a lift, or a target bodyweight. Each goal shows how far you are from start to target and opens its chart.
 
 HIT never writes to Hevy, moves or skips anything on its own.
 
@@ -55,7 +55,7 @@ No AI and no paid APIs: the same history always gives the same target.
 
 - **Progress:** est. 1RM uses the Epley formula on sets of up to 12 reps. Warm-ups never count. Overall strength is the average change in est. 1RM of your 6 most trained lifts. The running week is shown but left out of trends.
 
-All rules are pure functions in `lib/progression.ts`, `lib/recovery.ts`, `lib/schedule.ts` and `lib/stats.ts`, covered by unit tests.
+All rules are pure functions in `lib/progression.ts`, `lib/recovery.ts`, `lib/rotation.ts` and `lib/stats.ts`, covered by unit tests.
 
 ## Privacy and security
 

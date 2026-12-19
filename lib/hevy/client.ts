@@ -27,7 +27,12 @@ type UserRow = {
 };
 
 export type RoutineFolder = { id: number; title: string };
-export type Routine = { id: string; title: string; folder_id: number | null };
+export type Routine = {
+  id: string;
+  title: string;
+  folder_id: number | null;
+  exercises: { title: string; sets: number }[];
+};
 
 function encryptionKey(): Buffer {
   return Buffer.from(getEnv().TOKEN_ENCRYPTION_KEY, "base64");
@@ -228,10 +233,16 @@ export async function listRoutineFolders(userId: string): Promise<RoutineFolder[
 }
 
 export async function listRoutines(userId: string): Promise<Routine[]> {
-  const routines = await listAllPages<Routine, { page_count: number; routines: Routine[] }>(
+  type Found = { id: string; title: string; folder_id?: number | null; exercises?: { title: string; sets?: unknown[] }[] };
+  const routines = await listAllPages<Found, { page_count: number; routines: Found[] }>(
     userId,
     "/v1/routines",
     (response) => response.routines ?? [],
   );
-  return routines.map((routine) => ({ id: routine.id, title: routine.title, folder_id: routine.folder_id ?? null }));
+  return routines.map((routine) => ({
+    id: routine.id,
+    title: routine.title,
+    folder_id: routine.folder_id ?? null,
+    exercises: (routine.exercises ?? []).map((exercise) => ({ title: exercise.title, sets: (exercise.sets ?? []).length })),
+  }));
 }

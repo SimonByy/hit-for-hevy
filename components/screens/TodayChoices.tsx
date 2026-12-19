@@ -94,19 +94,18 @@ function ChoiceRow({ label, detail, checked, disabled = false, onClick }: Choice
 type RoughNightCardProps = {
   trigger: Trigger;
   stored: DayChoice | null;
-  /** The Move summary, or null when there is no rest day to move into. */
-  moveSummary: string | null;
   routineTitle: string;
 };
 
 /** One calm card for a rough night on a training day. The choice is made in a list, not with buttons. */
-export function RoughNightCard({ trigger, stored, moveSummary, routineTitle }: RoughNightCardProps) {
+export function RoughNightCard({ trigger, stored, routineTitle }: RoughNightCardProps) {
   const router = useRouter();
   const [pending, setPending] = useState<"move" | "skip" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const selected: DayChoice = stored ?? "match";
+  const moveText = `${routineTitle.trim()} goes to tomorrow. The rest of your rotation moves along.`;
 
   async function choose(choice: DayChoice) {
     setBusy(true);
@@ -128,9 +127,8 @@ export function RoughNightCard({ trigger, stored, moveSummary, routineTitle }: R
         <ChoiceRow label="Match last time" checked={selected === "match"} onClick={() => void choose("match")} />
         <ChoiceRow
           label="Move workout"
-          detail={moveSummary ?? "No rest day this week to move into."}
+          detail={moveText}
           checked={selected === "move"}
-          disabled={moveSummary === null}
           onClick={() => setPending("move")}
         />
         <ChoiceRow label="Skip workout" checked={selected === "skip"} onClick={() => setPending("skip")} />
@@ -150,8 +148,8 @@ export function RoughNightCard({ trigger, stored, moveSummary, routineTitle }: R
         <div className="px-4">
           <p className="pb-4 text-center text-[15px] leading-[20px] text-secondary">
             {pending === "skip"
-              ? `${routineTitle} is skipped today. The rest of your week stays the same.`
-              : (moveSummary ?? "")}
+              ? `${routineTitle.trim()} is skipped. The next workout of your rotation follows.`
+              : moveText}
           </p>
           <PrimaryButton onClick={() => pending && void choose(pending)} disabled={busy}>
             {pending === "skip" ? "Skip workout" : "Move workout"}

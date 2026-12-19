@@ -49,7 +49,8 @@ export function changeFilters(filters: Filters, change: FilterChange, muscleOfEx
     case "metric":
       return { ...filters, metric: change.metric };
     case "reset":
-      return DEFAULT_FILTERS;
+      // The metric is a choice of what to show, not a filter: it stays.
+      return { ...DEFAULT_FILTERS, metric: filters.metric };
   }
 }
 

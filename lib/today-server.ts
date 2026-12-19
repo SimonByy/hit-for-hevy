@@ -1,6 +1,5 @@
 import "server-only";
 import { getDb } from "@/lib/db";
-import { hevyFetch } from "@/lib/hevy/client";
 import { formatLastReceived, RETENTION_DAYS } from "@/lib/health";
 import {
   BASELINE_DAYS,
@@ -13,21 +12,26 @@ import {
   type Rating,
 } from "@/lib/recovery";
 import type { RoughChoice } from "@/lib/progression";
-import { addDays, effectiveDay, planMove, type DayPlan, type MovePlan, type Override, type WeeklySchedule } from "@/lib/schedule";
+import { finishedSteps, planOn, type DayPlan } from "@/lib/rotation";
+import { loadRotationState, type RecentWorkout } from "@/lib/rotation-server";
+import { addDays } from "@/lib/schedule";
 import { loadTimezone, readClock, type TargetOptions } from "@/lib/targets-server";
-import { isLoggedToday, nextTrainingDay, resolveChoice, showRoughPanel, type DayChoice } from "@/lib/today";
-import { loadSchedule } from "@/lib/viewer-server";
+import { nextTrainingDay, resolveChoice, showRoughPanel, type DayChoice } from "@/lib/today";
 
 /** Everything Today and the write path need to know about today, computed in one place. */
 export type TodayContext = {
   timezone: string;
   today: string;
-  weekly: WeeklySchedule;
-  overrides: Override[];
-  /** The routine of today after moves and skips. routineId null = rest day. */
+  /** The rotation has at least one workout. */
+  hasRotation: boolean;
+  /** The plan from today on, worked out from the rotation and the last workout. */
+  days: Map<string, DayPlan>;
+  /** Set when Hevy could not be asked: then nobody knows what comes next. */
+  hevyError: unknown;
+  /** What was logged today, or else the next workout of the rotation. routineId null = rest day. */
   plan: DayPlan;
   training: boolean;
-  /** Today's workout is already in Hevy (any workout that started today). */
+  /** A workout of the rotation is already in Hevy today. */
   logged: boolean;
   /** The stored choice for today, if any. */
   stored: DayChoice | null;
@@ -41,8 +45,6 @@ export type TodayContext = {
   /** Local dates of bad nights in the last 60 days, today included. */
   badNightDates: Set<string>;
   badNightsInARow: number;
-  /** What Move would do today. Only set on a training day. */
-  move: MovePlan | null;
   /** Health sample for today's date, if any. */
   health: NightSample | null;
   /** The next training day: on a rest day, or once today's routine is logged. */
@@ -55,27 +57,12 @@ export type TodayContext = {
   healthLastReceived: string | null;
   /** Health samples of every source, far enough back for the baselines. */
   samples: NightSample[];
-  /** The newest workouts in Hevy (up to 10). Empty when Hevy could not be asked. */
+  /** The newest workouts in Hevy. */
   recentWorkouts: RecentWorkout[];
 };
 
-export type RecentWorkout = { title: string; start_time: string; routine_id?: string | null };
-
 function numberOrNull(value: unknown): number | null {
   return value === null || value === undefined ? null : Number(value);
-}
-
-/**
- * The newest workouts in Hevy, for "logged today" and the past days. If Hevy cannot be asked,
- * Today still loads and no day counts as logged.
- */
-async function loadRecentWorkouts(userId: string): Promise<RecentWorkout[]> {
-  try {
-    const page = await hevyFetch<{ workouts?: RecentWorkout[] }>(userId, "/v1/workouts?page=1&pageSize=10");
-    return page.workouts ?? [];
-  } catch {
-    return [];
-  }
 }
 
 /** Loads the day for one user. Reads the clock in the user's time zone. */
@@ -87,33 +74,17 @@ export async function loadTodayContext(userId: string): Promise<TodayContext> {
   // Health samples reach back far enough for the 28-day baseline of the oldest judged night.
   const sampleSince = addDays(today, -(RETENTION_DAYS + BASELINE_DAYS));
 
-  const [schedule, overrideRows, choiceRow, sampleRows, ratingRows, healthToken] = await Promise.all([
-    loadSchedule(userId),
-    db
-      .from("schedule_overrides")
-      .select("date, routine_id, routine_title, choice_id")
-      .eq("user_id", userId)
-      .gte("date", addDays(today, -7))
-      .lte("date", addDays(today, 14))
-      .order("created_at", { ascending: true }),
+  const [rotation, choiceRow, sampleRows, ratingRows, healthToken] = await Promise.all([
+    loadRotationState(userId, timezone, today),
     db.from("day_choices").select("choice").eq("user_id", userId).eq("date", today).maybeSingle(),
     db.from("health_samples").select("date, source, sleep_minutes, hrv_ms, resting_hr").eq("user_id", userId).gte("date", sampleSince),
     db.from("sleep_ratings").select("date, rating").eq("user_id", userId).gte("date", since),
     db.from("health_tokens").select("last_received_at, shortcut_token_hash").eq("user_id", userId).maybeSingle(),
   ]);
-  if (overrideRows.error || choiceRow.error || sampleRows.error || ratingRows.error || healthToken.error) {
+  if (choiceRow.error || sampleRows.error || ratingRows.error || healthToken.error) {
     throw new Error("Could not load today");
   }
 
-  const weekly: WeeklySchedule = new Map<number, { routineId: string; title: string }>(
-    schedule.map((day) => [day.weekday, { routineId: day.routine_id, title: day.routine_title }]),
-  );
-  const overrides: Override[] = (overrideRows.data ?? []).map((row) => ({
-    date: String(row.date),
-    routineId: row.routine_id === null ? null : String(row.routine_id),
-    title: row.routine_title === null ? null : String(row.routine_title),
-    choiceId: String(row.choice_id),
-  }));
   const samples: NightSample[] = (sampleRows.data ?? []).map((row) => ({
     date: String(row.date),
     source: String(row.source),
@@ -130,10 +101,10 @@ export async function loadTodayContext(userId: string): Promise<TodayContext> {
   }
   const stored = choiceRow.data ? (String(choiceRow.data.choice) as DayChoice) : null;
 
-  const plan = effectiveDay(today, weekly, overrides);
+  const { days, workouts: recentWorkouts, slots, hevyError } = rotation;
+  const plan = planOn(days, today);
   const training = plan.routineId !== null;
-  const recentWorkouts = await loadRecentWorkouts(userId);
-  const logged = plan.routineId !== null ? isLoggedToday(recentWorkouts, timezone, today, plan.routineId) : false;
+  const logged = finishedSteps(recentWorkouts, [], slots, timezone, today).some((step) => step.date === today);
   const rough = isRoughNight(today, samples, ratings);
   const panel = showRoughPanel({ training, logged, rough: rough.rough });
 
@@ -146,8 +117,9 @@ export async function loadTodayContext(userId: string): Promise<TodayContext> {
   return {
     timezone,
     today,
-    weekly,
-    overrides,
+    hasRotation: slots.some((slot) => slot.routineId !== null),
+    days,
+    hevyError,
     plan,
     training,
     logged,
@@ -158,9 +130,8 @@ export async function loadTodayContext(userId: string): Promise<TodayContext> {
     choice: resolveChoice(panel, stored),
     badNightDates,
     badNightsInARow: badNightsInARow(today, samples, ratings),
-    move: training ? planMove(today, weekly, overrides) : null,
     health: pickNightSample(today, samples),
-    nextTraining: training && !logged ? null : nextTrainingDay(today, weekly, overrides),
+    nextTraining: training && !logged ? null : nextTrainingDay(today, days),
     healthConnected: healthToken.data !== null,
     shortcutConnected: Boolean(healthToken.data?.shortcut_token_hash),
     healthLastReceived:

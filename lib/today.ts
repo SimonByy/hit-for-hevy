@@ -1,5 +1,4 @@
-import { localDateString } from "@/lib/dates";
-import { addDays, effectiveDay, type DayPlan, type Override, type WeeklySchedule } from "@/lib/schedule";
+import type { DayPlan } from "@/lib/rotation";
 import type { RoughChoice } from "@/lib/progression";
 
 /** A choice stored per day in day_choices. */
@@ -24,35 +23,10 @@ export function isRestChoice(stored: DayChoice | null): boolean {
   return stored === "move" || stored === "skip";
 }
 
-/** True when any workout in the list started on today's local date. */
-/** Whether today's planned routine was already logged in Hevy today (another workout doesn't count). */
-export function isLoggedToday(
-  workouts: readonly { start_time: string; routine_id?: string | null }[],
-  timeZone: string,
-  today: string,
-  routineId: string,
-): boolean {
-  return workouts.some((workout) => {
-    const started = new Date(workout.start_time);
-    return (
-      !Number.isNaN(started.getTime()) &&
-      localDateString(started, timeZone) === today &&
-      workout.routine_id === routineId
-    );
-  });
-}
-
-/** The next day with a routine after today (effective, so moves and skips count). Null within 7 days. */
-export function nextTrainingDay(
-  today: string,
-  weekly: WeeklySchedule,
-  overrides: Override[],
-): { date: string; title: string } | null {
-  for (let ahead = 1; ahead <= 7; ahead++) {
-    const day: DayPlan = effectiveDay(addDays(today, ahead), weekly, overrides);
-    if (day.routineId !== null && day.title !== null) {
-      return { date: day.date, title: day.title };
-    }
+/** The next day with a workout after today, or null. */
+export function nextTrainingDay(today: string, days: ReadonlyMap<string, DayPlan>): { date: string; title: string } | null {
+  for (const day of days.values()) {
+    if (day.date > today && day.routineId !== null && day.title !== null) return { date: day.date, title: day.title };
   }
   return null;
 }

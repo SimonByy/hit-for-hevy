@@ -1,10 +1,12 @@
 "use client";
 
-import { Search, X } from "lucide-react";
-import { useState } from "react";
+import { X } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { Chip, ChipRow } from "@/components/ui/ChipRow";
 import { InsetGroup } from "@/components/ui/InsetGroup";
 import { Row } from "@/components/ui/Row";
+import { SearchField } from "@/components/ui/SearchField";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { METRIC_LABEL } from "@/lib/progress-format";
 import { DEFAULT_FILTERS, search, VIEWS, type FilterChange, type Filters, type View } from "@/lib/progress-filters";
 import { updateFilters } from "@/lib/progress-store";
@@ -31,29 +33,7 @@ export function ProgressSearch({ exercises }: { exercises: readonly ExerciseCoun
 
   return (
     <div className="mb-1">
-      <div className="flex h-11 items-center gap-2 rounded-[10px] bg-group px-3">
-        <Search size={18} strokeWidth={2} className="shrink-0 text-secondary" aria-hidden="true" />
-        <input
-          type="search"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          placeholder="Exercise or muscle group"
-          aria-label="Search exercise or muscle group"
-          autoComplete="off"
-          enterKeyHint="search"
-          className="h-full min-w-0 flex-1 bg-transparent text-[17px] text-label outline-none placeholder:text-secondary [&::-webkit-search-cancel-button]:hidden"
-        />
-        {text !== "" ? (
-          <button
-            type="button"
-            onClick={() => setText("")}
-            aria-label="Clear search"
-            className="-mr-3 flex h-11 w-11 items-center justify-center text-secondary"
-          >
-            <X size={18} strokeWidth={2} aria-hidden="true" />
-          </button>
-        ) : null}
-      </div>
+      <SearchField value={text} onChange={setText} placeholder="Exercise or muscle group" label="Search exercise or muscle group" />
       {text.trim() !== "" ? (
         <div className="-mx-4 pt-2">
           <InsetGroup>
@@ -82,7 +62,7 @@ export function ProgressSearch({ exercises }: { exercises: readonly ExerciseCoun
   );
 }
 
-/** The chosen filters, each removable, with Reset. Only there when something differs from the start. */
+/** The chosen filters (muscle group, exercise, period), each removable, with Reset. */
 export function ActiveFilters({ filters, exerciseTitle }: { filters: Filters; exerciseTitle: string | null }) {
   const active: { key: string; label: string; remove: FilterChange }[] = [];
   if (filters.view === "muscle" || filters.view === "exercise") {
@@ -93,13 +73,6 @@ export function ActiveFilters({ filters, exerciseTitle }: { filters: Filters; ex
   }
   if (filters.period !== DEFAULT_FILTERS.period) {
     active.push({ key: "period", label: filters.period, remove: { type: "period", period: DEFAULT_FILTERS.period } });
-  }
-  if (filters.metric !== DEFAULT_FILTERS.metric && filters.view !== "bodyweight") {
-    active.push({
-      key: "metric",
-      label: METRIC_LABEL[filters.metric],
-      remove: { type: "metric", metric: DEFAULT_FILTERS.metric },
-    });
   }
   if (active.length === 0) return null;
   return (
@@ -112,7 +85,7 @@ export function ActiveFilters({ filters, exerciseTitle }: { filters: Filters; ex
           aria-label={`Remove ${label}`}
           className="flex h-11 shrink-0 items-center active:opacity-60"
         >
-          <span className="flex h-8 max-w-[60vw] items-center gap-1 rounded-full bg-fill pr-2 pl-3 text-[15px] text-label">
+          <span className="flex h-8 max-w-[60vw] items-center gap-1 rounded-full bg-group pr-2.5 pl-3.5 text-[15px] text-label">
             <span className="truncate">{label}</span>
             <X size={14} strokeWidth={2.5} className="shrink-0 text-secondary" aria-hidden="true" />
           </span>
@@ -129,66 +102,86 @@ export function ActiveFilters({ filters, exerciseTitle }: { filters: Filters; ex
   );
 }
 
-/** The layers: view, then muscle group, then the exercises inside it. A row only shows when it applies. */
+/** One layer of the filter card: a small label with its choices below. The card draws the dividers. */
+function Layer({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="pt-2.5 pb-1.5">
+      <p className="px-4 text-[13px] leading-[18px] text-secondary" aria-hidden="true">
+        {label}
+      </p>
+      {children}
+    </div>
+  );
+}
+
+/** Short enough for four segments on a small phone. */
+const METRIC_SEGMENT: Record<Metric, string> = { ...METRIC_LABEL, heaviest: "Heaviest" };
+
+/** The layers: view, then muscle group, then the exercises inside it, then the metric. A layer only shows when it applies. */
 export function FilterLayers({
   filters,
   exercises,
   shownExercise,
+  metrics,
+  metric,
 }: {
   filters: Filters;
   exercises: readonly ExerciseCount[];
   shownExercise: string | null;
+  metrics: readonly Metric[];
+  metric: Metric;
 }) {
   const trained = MUSCLES.filter((muscle) => exercises.some((exercise) => exercise.muscle === muscle));
   const inside = exercises.filter((exercise) => filters.muscles.length === 0 || filters.muscles.includes(exercise.muscle));
   return (
-    <>
-      <ChipRow label="View">
-        {VIEWS.map((view) => (
-          <Chip key={view} selected={filters.view === view} onClick={() => updateFilters({ type: "view", view })}>
-            {VIEW_LABEL[view]}
-          </Chip>
-        ))}
-      </ChipRow>
-      {filters.view === "muscle" || filters.view === "exercise" ? (
-        <ChipRow label="Muscle group">
-          {trained.map((muscle) => (
-            <Chip
-              key={muscle}
-              selected={filters.muscles.includes(muscle)}
-              onClick={() => updateFilters({ type: "muscle", muscle })}
-            >
-              {muscle}
+    <div className="inset-group mt-2 mb-2 overflow-hidden rounded-[10px] bg-group">
+      <Layer label="View">
+        <ChipRow label="View" inset>
+          {VIEWS.map((view) => (
+            <Chip key={view} selected={filters.view === view} onClick={() => updateFilters({ type: "view", view })}>
+              {VIEW_LABEL[view]}
             </Chip>
           ))}
         </ChipRow>
+      </Layer>
+      {filters.view === "muscle" || filters.view === "exercise" ? (
+        <Layer label="Muscle group">
+          <ChipRow label="Muscle group" inset>
+            {trained.map((muscle) => (
+              <Chip key={muscle} selected={filters.muscles.includes(muscle)} onClick={() => updateFilters({ type: "muscle", muscle })}>
+                {muscle}
+              </Chip>
+            ))}
+          </ChipRow>
+        </Layer>
       ) : null}
       {filters.view === "exercise" ? (
-        <ChipRow label="Exercise">
-          {inside.map((exercise) => (
-            <Chip
-              key={exercise.id}
-              selected={shownExercise === exercise.id}
-              onClick={() => updateFilters({ type: "exercise", id: exercise.id })}
-            >
-              {exercise.title}
-            </Chip>
-          ))}
-        </ChipRow>
+        <Layer label="Exercise">
+          <ChipRow label="Exercise" inset>
+            {inside.map((exercise) => (
+              <Chip
+                key={exercise.id}
+                selected={shownExercise === exercise.id}
+                onClick={() => updateFilters({ type: "exercise", id: exercise.id })}
+              >
+                {exercise.title}
+              </Chip>
+            ))}
+          </ChipRow>
+        </Layer>
       ) : null}
-    </>
-  );
-}
-
-export function MetricRow({ metrics, shown }: { metrics: readonly Metric[]; shown: Metric }) {
-  if (metrics.length < 2) return null;
-  return (
-    <ChipRow label="Metric">
-      {metrics.map((metric) => (
-        <Chip key={metric} selected={metric === shown} onClick={() => updateFilters({ type: "metric", metric })}>
-          {METRIC_LABEL[metric]}
-        </Chip>
-      ))}
-    </ChipRow>
+      {metrics.length > 1 ? (
+        <Layer label="Metric">
+          <div className="px-4 pt-1.5 pb-2">
+            <SegmentedControl
+              label="Metric"
+              options={metrics.map((value) => ({ value, label: METRIC_SEGMENT[value] }))}
+              value={metric}
+              onChange={(next) => updateFilters({ type: "metric", metric: next })}
+            />
+          </div>
+        </Layer>
+      ) : null}
+    </div>
   );
 }

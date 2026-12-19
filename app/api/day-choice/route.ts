@@ -7,7 +7,7 @@ const choiceBody = z.object({
   choice: z.enum(["match", "move", "skip", "train"]),
 });
 
-/** Stores today's rough-night choice. Move and Skip also move the week (overrides), computed here. */
+/** Stores today's rough-night choice. Move and Skip also move the rotation. */
 export async function POST(request: Request) {
   const denied = assertSameOrigin(request);
   if (denied) return denied;

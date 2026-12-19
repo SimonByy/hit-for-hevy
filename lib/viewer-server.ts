@@ -1,6 +1,5 @@
 import "server-only";
 import { redirect } from "next/navigation";
-import type { ScheduleDay } from "@/lib/schedule";
 import { getDb } from "@/lib/db";
 import { getSessionUserId } from "@/lib/session-server";
 
@@ -89,21 +88,4 @@ export async function requireOnboardedViewer(): Promise<Viewer> {
     redirect("/onboarding/goal");
   }
   return viewer;
-}
-
-/** The weekly schedule of the user. Rest days have no row. */
-export async function loadSchedule(userId: string): Promise<ScheduleDay[]> {
-  const { data, error } = await getDb()
-    .from("weekly_schedule")
-    .select("weekday, routine_id, routine_title")
-    .eq("user_id", userId)
-    .order("weekday", { ascending: true });
-  if (error) {
-    throw new Error("Could not load schedule");
-  }
-  return (data ?? []).map((row) => ({
-    weekday: Number(row.weekday),
-    routine_id: row.routine_id,
-    routine_title: row.routine_title,
-  }));
 }

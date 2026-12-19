@@ -35,6 +35,8 @@ export function Chart({
   tick,
   detail,
   hint,
+  picked: pickedOutside,
+  onPick,
   smooth = false,
 }: {
   kind: "line" | "bar";
@@ -42,11 +44,17 @@ export function Chart({
   /** The summary in words, for screen readers. */
   label: string;
   tick: (value: number) => string;
-  detail: (index: number) => ReactNode;
-  hint: string;
+  /** What to say below the chart about a picked point. Without it, the screen shows the pick itself. */
+  detail?: (index: number) => ReactNode;
+  hint?: string;
+  /** With onPick the screen keeps the choice: a tap picks a point, the same one again lets it go. */
+  picked?: number | null;
+  onPick?: (index: number | null) => void;
   smooth?: boolean;
 }) {
-  const [picked, setPicked] = useState<number | null>(null);
+  const [pickedHere, setPickedHere] = useState<number | null>(null);
+  const picked = onPick ? (pickedOutside ?? null) : pickedHere;
+  const setPicked = onPick ?? setPickedHere;
   const touch = useRef<{ x: number; y: number } | null>(null);
   const selected = picked !== null && picked < points.length ? picked : null;
 
@@ -85,18 +93,19 @@ export function Chart({
       .join("");
   };
 
-  function pickAt(event: MouseEvent<SVGSVGElement>) {
+  function pickAt(event: MouseEvent<SVGSVGElement>, tap = false) {
     const box = event.currentTarget.getBoundingClientRect();
     const at = ((event.clientX - box.left) / box.width) * W;
     let nearest = 0;
     points.forEach((_, i) => {
       if (Math.abs(x(i) - at) < Math.abs(x(nearest) - at)) nearest = i;
     });
-    setPicked(nearest);
+    setPicked(tap && onPick && nearest === selected ? null : nearest);
   }
 
   /** A tap or a sideways drag picks a point; scrolling the page over the chart does not. */
   function onPointerMove(event: PointerEvent<SVGSVGElement>) {
+    if (onPick) return;
     if (event.pointerType === "mouse") return pickAt(event);
     const from = touch.current;
     if (from === null) return;
@@ -105,10 +114,11 @@ export function Chart({
   }
 
   function onKeyDown(event: KeyboardEvent) {
+    if (event.key === "Escape") return setPicked(null);
     const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
     if (step === 0) return;
     event.preventDefault();
-    setPicked((now) => Math.min(points.length - 1, Math.max(0, (now ?? (step > 0 ? -1 : points.length)) + step)));
+    setPicked(Math.min(points.length - 1, Math.max(0, (selected ?? (step > 0 ? -1 : points.length)) + step)));
   }
 
   const long = days > 400;
@@ -123,7 +133,7 @@ export function Chart({
         aria-label={`${label}. Use the left and right arrow keys to read each point.`}
         tabIndex={0}
         data-no-swipe
-        onClick={pickAt}
+        onClick={(event) => pickAt(event, true)}
         onPointerDown={(event) => {
           touch.current = { x: event.clientX, y: event.clientY };
         }}
@@ -169,7 +179,7 @@ export function Chart({
                   key={point.date}
                   d={`M${left},${y(yMin)}V${top + r}Q${left},${top} ${left + r},${top}H${right - r}Q${right},${top} ${right},${top + r}V${y(yMin)}Z`}
                   fill="var(--accent)"
-                  fillOpacity={selected === i ? 1 : point.faded ? 0.3 : 0.6}
+                  fillOpacity={selected === i ? 1 : selected !== null ? 0.3 : point.faded ? 0.3 : 0.6}
                 />
               );
             })
@@ -231,9 +241,11 @@ export function Chart({
           />
         ) : null}
       </svg>
-      <div aria-live="polite" className="min-h-[62px] pt-2 text-[15px] leading-[20px] text-secondary">
-        {selected === null ? hint : detail(selected)}
-      </div>
+      {detail ? (
+        <div aria-live="polite" className="min-h-[62px] pt-2 text-[15px] leading-[20px] text-secondary">
+          {selected === null ? hint : detail(selected)}
+        </div>
+      ) : null}
     </div>
   );
 }

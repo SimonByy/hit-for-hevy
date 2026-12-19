@@ -83,6 +83,12 @@ async function TodayScreen() {
   }
   const center = <DayNav ctx={ctx} date={ctx.today} />;
 
+  if (ctx.hevyError !== null) {
+    return (
+      <TodayFailure title="Today" error={ctx.hevyError} top={lastNight(ctx)} center={center} shortcutConnected={ctx.shortcutConnected} />
+    );
+  }
+
   if (ctx.training && ctx.plan.routineId !== null && ctx.plan.title !== null) {
     if (ctx.logged) {
       return <TodayDone ctx={ctx} routineId={ctx.plan.routineId} title={ctx.plan.title} center={center} />;
@@ -103,13 +109,14 @@ async function TodayScreen() {
   const next = ctx.nextTraining;
   const moved = isRestChoice(ctx.stored) ? (ctx.stored as "move" | "skip") : null;
   return (
-    <LargeTitlePage title="Rest day" center={center} left={<SyncButton connected={ctx.shortcutConnected} />} right={<SettingsLink />}>
+    <LargeTitlePage title={ctx.hasRotation ? "Rest day" : "Today"} center={center} left={<SyncButton connected={ctx.shortcutConnected} />} right={<SettingsLink />}>
       {lastNight(ctx)}
       <InsetGroup>
-        <Row
-          label="Next training"
-          value={next ? `${weekdayName(isoWeekdayOf(next.date))}: ${next.title}` : "None scheduled"}
-        />
+        {next ? (
+          <Row label="Next training" value={`${weekdayName(isoWeekdayOf(next.date))}: ${next.title}`} />
+        ) : (
+          <Row label="Set up your rotation" href="/plan" chevron />
+        )}
       </InsetGroup>
       {moved !== null ? <UndoChoice stored={moved} /> : null}
     </LargeTitlePage>
@@ -129,7 +136,7 @@ function lastNight(ctx: TodayContext, withRating = true) {
 
 /** Today's routine is already in Hevy: the day is done, and the next time of it can be previewed. */
 function TodayDone({ ctx, routineId, title, center }: { ctx: TodayContext; routineId: string; title: string; center: ReactNode }) {
-  const nextDate = nextDateOfRoutine(ctx.today, routineId, ctx.weekly, ctx.overrides);
+  const nextDate = nextDateOfRoutine(ctx.today, routineId, ctx.days);
   const next = ctx.nextTraining;
   return (
     <LargeTitlePage title={title} center={center} left={<SyncButton connected={ctx.shortcutConnected} />} right={<SettingsLink />}>
@@ -173,7 +180,6 @@ async function TodayRoutine({ userId, ctx, routineId, fallbackTitle, unit, defau
         <RoughNightCard
           trigger={ctx.rough.trigger}
           stored={ctx.stored}
-          moveSummary={ctx.move && ctx.move.ok ? ctx.move.summary : null}
           routineTitle={fallbackTitle}
         />
       ) : null}

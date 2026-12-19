@@ -28,7 +28,8 @@ describe("changeFilters", () => {
     const next = changeFilters(from({ muscles: ["Back"] }), { type: "exercise", id: "bench" }, groupOf);
     expect(next).toMatchObject({ view: "exercise", exerciseId: "bench", muscles: [] });
   });
-  it("resets everything", () => {
+  it("resets every filter and keeps the metric", () => {
+    expect(changeFilters(from({ muscles: ["Legs"], metric: "reps" }), { type: "reset" }, groupOf)).toEqual({ ...DEFAULT_FILTERS, metric: "reps" });
     expect(changeFilters(from({ view: "muscle", period: "All" }), { type: "reset" }, groupOf)).toEqual(DEFAULT_FILTERS);
   });
 });
@@ -65,14 +66,14 @@ describe("summaries", () => {
       "Bench reps: 1,200 → 900 reps (−25%) since Mar 2026",
     );
     expect(exerciseSummary("Bench", "heaviest", [point("2026-12-01", 80)], "4W", "kg")).toBe("Bench heaviest set: 80 kg, one workout so far");
-    expect(strengthSummary([{ date: "2026-09-01", value: 0, lifts: [] }, { date: "2026-12-01", value: 8.04, lifts: [] }], "3M")).toBe(
+    expect(strengthSummary([{ date: "2026-09-01", value: 0 }, { date: "2026-12-01", value: 8.04 }], "3M")).toBe(
       "Overall strength: +8% in 3 months",
     );
     const weight = (date: string, average: number) => ({ date, value: average, average });
     expect(bodyweightSummary([weight("2026-09-01", 82), weight("2026-12-01", 80.5)], "3M", "kg")).toBe("Bodyweight: 82 → 80.5 kg (−1.8%) in 3 months");
   });
   it("compares complete weeks", () => {
-    const week = (value: number, partial = false): WeekPoint => ({ date: "2026-12-07", value, partial, trend: null, workouts: 1, top: [] });
+    const week = (value: number, partial = false): WeekPoint => ({ date: "2026-12-07", value, partial, trend: null });
     expect(weeklySummary("Chest", "volume", [week(5000), week(6000), week(10, true)], "4W", "kg")).toBe("Chest volume: 5,000 → 6,000 kg a week (+20%) in 4 weeks");
     expect(weeklySummary("Chest", "volume", [week(400, true)], "4W", "kg")).toBe("Chest volume: 400 kg this week");
   });

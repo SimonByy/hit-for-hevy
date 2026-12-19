@@ -41,16 +41,20 @@ export function GoalsScreen() {
             <Plus size={22} strokeWidth={2} aria-hidden="true" />
             Add goal
           </button>
-          <button type="button" onClick={() => setWeighing(true)} className={actionClass}>
-            <Scale size={22} strokeWidth={2} aria-hidden="true" />
-            <span className="flex-1">Log bodyweight</span>
-            {latest ? (
-              <span className="tnum text-secondary">
-                {formatKg(latest[1], data.unit)} {data.unit}, {formatDay(latest[0])}
-              </span>
-            ) : null}
-          </button>
         </InsetGroup>
+        <button
+          type="button"
+          onClick={() => setWeighing(true)}
+          className="mx-auto -mt-2 flex min-h-[44px] items-center gap-2 px-4 text-[15px] text-secondary active:opacity-60"
+        >
+          <Scale size={16} strokeWidth={2} aria-hidden="true" />
+          Log bodyweight
+          {latest ? (
+            <span className="tnum">
+              ({formatKg(latest[1], data.unit)} {data.unit}, {formatDay(latest[0])})
+            </span>
+          ) : null}
+        </button>
       </div>
       <GoalSheet
         key={editing === null ? "closed" : editing === "new" ? "new" : editing.id}

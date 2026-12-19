@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 
-/** A row of filter chips that scrolls sideways, edge to edge. The first chosen chip is kept in view. */
-export function ChipRow({ label, children }: { label: string; children: ReactNode }) {
+/** A row of filter chips that scrolls sideways, edge to edge (or inside a card with `inset`). The first chosen chip is kept in view. */
+export function ChipRow({ label, inset = false, children }: { label: string; inset?: boolean; children: ReactNode }) {
   const row = useRef<HTMLDivElement>(null);
   const shown = useRef<Element | null>(null);
 
@@ -20,7 +20,7 @@ export function ChipRow({ label, children }: { label: string; children: ReactNod
   });
 
   return (
-    <div ref={row} role="group" aria-label={label} className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
+    <div ref={row} role="group" aria-label={label} className={`no-scrollbar flex gap-2 overflow-x-auto px-4 ${inset ? "" : "-mx-4"}`}>
       {children}
     </div>
   );
@@ -31,7 +31,7 @@ export function Chip({ selected, onClick, children }: { selected: boolean; onCli
   return (
     <button type="button" aria-pressed={selected} onClick={onClick} className="flex h-11 shrink-0 items-center active:opacity-60">
       <span
-        className={`flex h-8 items-center rounded-full px-3.5 text-[15px] whitespace-nowrap ${selected ? "bg-accent font-semibold text-white" : "bg-group text-label"}`}
+        className={`flex h-8 items-center rounded-full px-3.5 text-[15px] whitespace-nowrap ${selected ? "bg-accent font-semibold text-white" : "bg-fill text-label"}`}
       >
         {children}
       </span>

@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { isLoggedToday, isRestChoice, nextTrainingDay, resolveChoice, showRoughPanel } from "@/lib/today";
-import type { Override, WeeklySchedule } from "@/lib/schedule";
+import { isRestChoice, nextTrainingDay, resolveChoice, showRoughPanel } from "@/lib/today";
 
 const TODAY = "2026-12-17"; // Thursday
-
-const weekly: WeeklySchedule = new Map([
-  [1, { routineId: "r-upper", title: "Upper" }],
-  [4, { routineId: "r-legs", title: "Legs" }],
-  [6, { routineId: "r-full", title: "Full" }],
-]);
 
 describe("showRoughPanel", () => {
   it("shows only on a training day, not logged yet, on a rough night", () => {
@@ -50,47 +43,14 @@ describe("isRestChoice", () => {
   });
 });
 
-describe("isLoggedToday", () => {
-  it("does not count another routine done today", () => {
-    expect(isLoggedToday([{ start_time: "2026-12-17T10:00:00+01:00", routine_id: "LEGS" }], "Europe/Brussels", TODAY, "UPPER")).toBe(false);
-  });
-
-  it("is true when a workout started on today's local date", () => {
-    expect(isLoggedToday([{ start_time: "2026-12-17T07:10:00+01:00", routine_id: "R" }], "Europe/Brussels", TODAY, "R")).toBe(true);
-  });
-
-  it("uses the user's zone for the date", () => {
-    // 23:30 UTC on 16 Dec is 17 Dec in Brussels.
-    expect(isLoggedToday([{ start_time: "2026-12-16T23:30:00Z", routine_id: "R" }], "Europe/Brussels", TODAY, "R")).toBe(true);
-    expect(isLoggedToday([{ start_time: "2026-12-16T23:30:00Z", routine_id: "R" }], "UTC", TODAY, "R")).toBe(false);
-  });
-
-  it("is false for older workouts or none at all", () => {
-    expect(isLoggedToday([{ start_time: "2026-12-16T18:00:00+01:00", routine_id: "R" }], "Europe/Brussels", TODAY, "R")).toBe(false);
-    expect(isLoggedToday([], "Europe/Brussels", TODAY, "R")).toBe(false);
-  });
-
-  it("ignores values that are not dates", () => {
-    expect(isLoggedToday([{ start_time: "not a date", routine_id: "R" }], "Europe/Brussels", TODAY, "R")).toBe(false);
-  });
-});
-
 describe("nextTrainingDay", () => {
-  it("finds the next scheduled day", () => {
-    expect(nextTrainingDay(TODAY, weekly, [])).toEqual({ date: "2026-12-19", title: "Full" });
-  });
-
-  it("skips a day that was moved away", () => {
-    const overrides: Override[] = [{ date: "2026-12-19", routineId: null, title: null, choiceId: "c1" }];
-    expect(nextTrainingDay(TODAY, weekly, overrides)).toEqual({ date: "2026-12-21", title: "Upper" });
-  });
-
-  it("uses a moved routine on its new date", () => {
-    const overrides: Override[] = [{ date: "2026-12-19", routineId: "r-legs", title: "Legs", choiceId: "c1" }];
-    expect(nextTrainingDay(TODAY, weekly, overrides)).toEqual({ date: "2026-12-19", title: "Legs" });
-  });
-
-  it("returns null when nothing is scheduled within 7 days", () => {
-    expect(nextTrainingDay(TODAY, new Map(), [])).toBeNull();
+  it("finds the next day with a workout after today", () => {
+    const days = new Map([
+      [TODAY, { date: TODAY, routineId: "u", title: "Upper" }],
+      ["2026-12-18", { date: "2026-12-18", routineId: null, title: null }],
+      ["2026-12-19", { date: "2026-12-19", routineId: "l", title: "Lower" }],
+    ]);
+    expect(nextTrainingDay(TODAY, days)).toEqual({ date: "2026-12-19", title: "Lower" });
+    expect(nextTrainingDay("2026-12-19", days)).toBeNull();
   });
 });

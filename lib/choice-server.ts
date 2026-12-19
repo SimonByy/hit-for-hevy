@@ -2,7 +2,7 @@ import "server-only";
 import { getDb } from "@/lib/db";
 import { isRealDate, isInDateWindow, RETENTION_DAYS } from "@/lib/health";
 import type { Rating } from "@/lib/recovery";
-import { addDays, planMove, planSkip } from "@/lib/schedule";
+import { addDays } from "@/lib/schedule";
 import { loadTimezone, readClock } from "@/lib/targets-server";
 import { isRestChoice, type DayChoice } from "@/lib/today";
 import { loadTodayContext } from "@/lib/today-server";
@@ -16,13 +16,15 @@ const NOT_AVAILABLE_MESSAGE = "Move and Skip are only offered on a rough night."
 
 /**
  * Stores today's choice. Match and Train only update the row. Move and Skip are only offered on a
- * rough night (the panel) and write the per-date overrides. They never overwrite a choice blindly:
+ * rough night (the panel). Move keeps today free, so the rotation goes on tomorrow. Skip also stores
+ * which workout was skipped, so the rotation goes on with the one after it. They never overwrite a choice blindly:
  * a new row is inserted (a clash is 409 busy), or the existing Match or Train row is changed in
- * place. If the overrides fail, the row is put back the way it was. Only a row this request
+ * place. If storing the skip fails, the row is put back the way it was. Only a row this request
  * created is deleted.
  */
 export async function chooseToday(userId: string, choice: DayChoice): Promise<{ choice: DayChoice; date: string }> {
   const ctx = await loadTodayContext(userId);
+  if (ctx.hevyError !== null) throw ctx.hevyError;
   if (!ctx.training) {
     throw new WriteError(400, "rest_day", "Today is a rest day, so there is nothing to choose.");
   }
@@ -51,14 +53,6 @@ export async function chooseToday(userId: string, choice: DayChoice): Promise<{ 
   if (isRestChoice(ctx.stored)) {
     throw new WriteError(409, "undo_first", UNDO_FIRST_MESSAGE);
   }
-  const plan = choice === "move" ? planMove(ctx.today, ctx.weekly, ctx.overrides) : planSkip(ctx.today, ctx.weekly, ctx.overrides);
-  if (!plan.ok) {
-    if (plan.reason === "no_rest_day") {
-      throw new WriteError(400, "no_rest_day", "No rest day this week to move into.");
-    }
-    throw new WriteError(400, "rest_day", "Today is a rest day, so there is nothing to choose.");
-  }
-
   // Insert a new row, or change the existing Match or Train row in place (same id, checked by its old value).
   let choiceId: string;
   if (ctx.stored === null) {
@@ -88,15 +82,17 @@ export async function chooseToday(userId: string, choice: DayChoice): Promise<{ 
     choiceId = String(row.id);
   }
 
-  const { error: overrideError } = await db.from("schedule_overrides").insert(
-    plan.overrides.map((override) => ({
-      user_id: userId,
-      date: override.date,
-      routine_id: override.routineId,
-      routine_title: override.title,
-      choice_id: choiceId,
-    })),
-  );
+  if (choice === "move") {
+    await pruneOldChoices(userId, ctx.today);
+    return { choice, date: ctx.today };
+  }
+  const { error: overrideError } = await db.from("schedule_overrides").insert({
+    user_id: userId,
+    date: ctx.today,
+    routine_id: ctx.plan.routineId,
+    routine_title: ctx.plan.title,
+    choice_id: choiceId,
+  });
   if (overrideError) {
     // Put the choice back the way it was: remove the row this request made, or restore the Match or Train it replaced.
     if (ctx.stored === null) {

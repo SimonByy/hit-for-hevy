@@ -7,13 +7,19 @@ import { LargeTitlePage } from "@/components/ui/LargeTitlePage";
 import { Row } from "@/components/ui/Row";
 import { Spinner } from "@/components/ui/Spinner";
 import { dayOffset, dayWord, earlierSameRoutine, isDateParam, PREVIEW_DAYS_AHEAD } from "@/lib/days";
-import { effectiveDay } from "@/lib/schedule";
+import { planOn } from "@/lib/rotation";
 import { loadRoutinePreview } from "@/lib/targets-server";
 import { loadTodayContext, type TodayContext } from "@/lib/today-server";
 import { requireOnboardedViewer } from "@/lib/viewer-server";
 
 /** The targets of a later day, as two plans: Rough night and Good night. Nothing is written to Hevy here. */
-export default function DayTargetsPage({ params }: { params: Promise<{ date: string }> }) {
+export default function DayTargetsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ date: string }>;
+  searchParams: Promise<{ from?: string | string[] }>;
+}) {
   return (
     <Suspense
       fallback={
@@ -24,14 +30,14 @@ export default function DayTargetsPage({ params }: { params: Promise<{ date: str
         </LargeTitlePage>
       }
     >
-      {params.then(({ date }) => (
-        <DayTargetsScreen date={date} />
+      {Promise.all([params, searchParams]).then(([{ date }, { from }]) => (
+        <DayTargetsScreen date={date} backHref={from === "plan" ? "/plan" : "/today"} />
       ))}
     </Suspense>
   );
 }
 
-async function DayTargetsScreen({ date }: { date: string }) {
+async function DayTargetsScreen({ date, backHref }: { date: string; backHref: string }) {
   const viewer = await requireOnboardedViewer();
   if (!isDateParam(date)) notFound();
   let ctx: TodayContext;
@@ -48,11 +54,20 @@ async function DayTargetsScreen({ date }: { date: string }) {
   }
   const offset = dayOffset(ctx.today, date);
   if (offset < 1 || offset > PREVIEW_DAYS_AHEAD) notFound();
-  const plan = effectiveDay(date, ctx.weekly, ctx.overrides);
+  const back = <BackLink href={backHref} />;
+  if (ctx.hevyError !== null) {
+    return (
+      <LargeTitlePage title="Could not load this day" left={back}>
+        <InsetGroup>
+          <Row label="Hevy could not be reached. Try again." />
+        </InsetGroup>
+      </LargeTitlePage>
+    );
+  }
+  const plan = planOn(ctx.days, date);
   if (plan.routineId === null || plan.title === null) notFound();
 
-  const back = <BackLink href="/today" />;
-  const earlier = earlierSameRoutine(ctx.today, date, plan.routineId, ctx.weekly, ctx.overrides, ctx.logged);
+  const earlier = earlierSameRoutine(ctx.today, date, plan.routineId, ctx.days, ctx.logged);
   if (earlier !== null) {
     return (
       <LargeTitlePage title={plan.title} left={back}>

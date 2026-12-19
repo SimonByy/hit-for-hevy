@@ -189,3 +189,13 @@ Gecontroleerd (57 acties, uitgepakt uit het ondertekende bestand):
 - **Goal**: huidig = beste est. 1RM ooit (of laatste lichaamsgewicht). Start wordt ingevuld met de huidige waarde en is aanpasbaar.
 - **Lichaamsgewicht** wordt in HIT zelf gelogd; voor Hevy's `body_measurements` heeft de app geen scope.
 - "Geen grafieken" uit de oorspronkelijke opdracht vervalt op vraag van Simon.
+
+## D23. Rotatie in plaats van weekdagen (2026-12-19)
+
+- **Plan = een volgorde die zich herhaalt** (`settings.rotation`, max. 14 stappen, rustdag = null). Vervangt het weekschema uit D14; `weekly_schedule` blijft als reserve staan maar wordt niet meer gelezen.
+- **Wat volgt, komt uit Hevy en wordt nergens bijgehouden**: zoek de laatst gelogde training in de rotatie en neem de volgende. Herkend op routine, anders op naam. Trainingen buiten de rotatie (lopen) tellen niet mee. Staat een training er twee keer in, dan beslist wat ervoor kwam.
+- **Gemiste dag of extra training**: alles schuift mee. Rustdagen tellen vanaf de laatste training, alleen als ze in de rotatie staan.
+- **Move** houdt vandaag vrij, de rest schuift een dag. **Skip** bewaart in `schedule_overrides` welke training werd overgeslagen en gaat door met de volgende.
+- **Kan Hevy niet gevraagd worden**, dan toont HIT geen voorspelling: zonder de laatste training is dat een gok.
+- **Omzetting**: elke dag training = de routines in volgorde; een week met rustdagen blijft als zevendaagse rotatie.
+- **Progress**: metric is een keuze en geen filter (geen chip, blijft bij Reset). Weekdetail staat alleen in "Your main lifts": beste set en verschil in est. 1RM met de week ervoor.

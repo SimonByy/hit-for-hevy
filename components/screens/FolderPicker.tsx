@@ -2,9 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { weekdayName } from "@/lib/dates";
 import { apiRequest } from "@/lib/client-api";
-import { daysWithoutRoutine, joinWeekdayNames, type ScheduleDay } from "@/lib/schedule";
+import type { Slot } from "@/lib/rotation";
 import { BottomBar } from "@/components/ui/BottomBar";
 import { InsetGroup } from "@/components/ui/InsetGroup";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
@@ -14,20 +13,19 @@ import { Spinner } from "@/components/ui/Spinner";
 type Folder = { id: number; title: string };
 
 type FolderPickerProps = {
-  /** onboarding: saves the folder and continues to the week. plan: saves, and rest days follow if needed. */
+  /** onboarding: saves the folder and continues to the rotation. plan: saves; workouts outside the folder leave the rotation. */
   mode: "onboarding" | "plan";
   currentFolderId: number | null;
-  currentFolderTitle: string | null;
 };
 
 /** Lists the Hevy routine folders and saves the one the user picks. */
-export function FolderPicker({ mode, currentFolderId, currentFolderTitle }: FolderPickerProps) {
+export function FolderPicker({ mode, currentFolderId }: FolderPickerProps) {
   const router = useRouter();
   const [folders, setFolders] = useState<Folder[] | null>(null);
   const [loadError, setLoadError] = useState<{ code: string; message: string } | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [selectedId, setSelectedId] = useState<number | null>(currentFolderId);
-  const [schedule, setSchedule] = useState<ScheduleDay[] | null>(null);
+  const [slots, setSlots] = useState<Slot[] | null>(null);
   const [preview, setPreview] = useState<{ folderId: number; routineIds: Set<string> } | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -54,9 +52,9 @@ export function FolderPicker({ mode, currentFolderId, currentFolderTitle }: Fold
       return;
     }
     let cancelled = false;
-    apiRequest<{ days: ScheduleDay[] }>("/api/schedule").then((result) => {
+    apiRequest<{ slots: Slot[] }>("/api/rotation").then((result) => {
       if (!cancelled && result.ok) {
-        setSchedule(result.data.days);
+        setSlots(result.data.slots);
       }
     });
     return () => {
@@ -85,11 +83,13 @@ export function FolderPicker({ mode, currentFolderId, currentFolderTitle }: Fold
   const changingFolder = mode === "plan" && selectedId !== null && selectedId !== currentFolderId;
   const previewReady = changingFolder && preview?.folderId === selectedId;
   const affected =
-    previewReady && schedule !== null && preview ? daysWithoutRoutine(schedule, preview.routineIds) : [];
+    previewReady && slots !== null && preview
+      ? [...new Set(slots.flatMap((slot) => (slot.routineId === null || preview.routineIds.has(slot.routineId) ? [] : [slot.title.trim()])))]
+      : [];
   const canSave =
     selected !== null &&
     !saving &&
-    (!changingFolder || (previewReady && schedule !== null));
+    (!changingFolder || (previewReady && slots !== null));
 
   function retry() {
     setLoadError(null);
@@ -136,28 +136,10 @@ export function FolderPicker({ mode, currentFolderId, currentFolderTitle }: Fold
       return;
     }
 
-    if (affected.length > 0 && schedule !== null) {
-      const keep = schedule.filter((day) => !affected.some((gone) => gone.weekday === day.weekday));
-      const scheduleResult = await apiRequest("/api/schedule", { method: "PUT", body: { days: keep } });
-      if (!scheduleResult.ok) {
-        // Put the old folder back so the plan and the folder stay consistent.
-        await apiRequest("/api/settings", {
-          method: "PUT",
-          body: { folder_id: currentFolderId, folder_title: currentFolderTitle },
-        });
-        setSaveError(scheduleResult.message);
-        setSaving(false);
-        return;
-      }
-    }
-
     setSaving(false);
     router.push("/plan");
     router.refresh();
   }
-
-  const affectedNames = joinWeekdayNames(affected.map((day) => weekdayName(day.weekday)));
-  const plural = affected.length > 1;
 
   return (
     <>
@@ -200,7 +182,7 @@ export function FolderPicker({ mode, currentFolderId, currentFolderTitle }: Fold
           header="Choose the Hevy folder with your current routines"
           footer={
             affected.length > 0
-              ? `${affectedNames} will become rest ${plural ? "days" : "day"}, because ${plural ? "their routines are" : "its routine is"} not in this folder.`
+              ? `${affected.join(" and ")} will leave your rotation, because ${affected.length > 1 ? "they are" : "it is"} not in this folder.`
               : undefined
           }
         >

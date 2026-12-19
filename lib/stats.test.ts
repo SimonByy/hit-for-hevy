@@ -9,6 +9,10 @@ import {
   goalProgress,
   metricsFor,
   muscleOf,
+  lastUsed,
+  liftPeriods,
+  liftWeeks,
+  mainLifts,
   overallStrength,
   periodStart,
   weeklySeries,
@@ -98,7 +102,6 @@ describe("weeklySeries", () => {
   it("combines muscle groups, and takes everything without a choice", () => {
     const both = weeklySeries(workouts, infos, ["Chest", "Legs"], "volume", null, today);
     expect(both[2]?.value).toBe(5500);
-    expect(both[2]?.top[0]).toEqual({ title: "Squat (Barbell)", value: 5000 });
     expect(weeklySeries(workouts, infos, [], "volume", null, today)[2]?.value).toBe(5500);
   });
   it("is empty when the group was never trained", () => {
@@ -141,6 +144,38 @@ describe("overallStrength", () => {
   it("leaves out bodyweight and assisted exercises", () => {
     const workouts = [day("2026-11-02", "assisted", ["n", 40, 5]), day("2026-11-09", "assisted", ["n", 20, 5])];
     expect(overallStrength(workouts, infos, null).points).toEqual([]);
+  });
+});
+
+describe("main lifts", () => {
+  const workouts = [
+    day("2026-11-03", "bench", ["w", 150, 1], ["n", 80, 5]),
+    day("2026-11-10", "bench", ["n", 85, 5], ["n", 60, 12]),
+    day("2026-11-11", "pullup", ["n", null, 8], ["n", null, 10]),
+    day("2026-11-24", "bench", ["n", 90, 5]),
+  ];
+  it("shows the best set of a week and the change against the week before", () => {
+    const [bench, pullup] = liftWeeks(workouts, infos, ["bench", "pullup", "squat"], "2026-11-09");
+    expect(bench?.best).toEqual(["n", 85, 5]);
+    expect(bench?.change).toBeCloseTo(5 * (1 + 5 / 30), 6);
+    expect(pullup).toMatchObject({ measure: "reps", best: ["n", null, 10], change: null });
+  });
+  it("has no change when the week before was skipped", () => {
+    expect(liftWeeks(workouts, infos, ["bench"], "2026-11-23")[0]?.change).toBeNull();
+    expect(liftWeeks(workouts, infos, ["bench"], "2026-11-16")).toEqual([]);
+  });
+  it("compares the first and last day of the period", () => {
+    const [bench] = liftPeriods(workouts, infos, ["bench"], "2026-11-05");
+    expect(bench?.first).toBeCloseTo(85 * (1 + 5 / 30), 6);
+    expect(bench?.last).toBeCloseTo(105, 6);
+  });
+  it("picks the most trained lifts of the chosen muscle groups", () => {
+    expect(mainLifts(workouts, infos, [], null)).toEqual(["bench", "pullup"]);
+    expect(mainLifts(workouts, infos, ["Back"], null)).toEqual(["pullup"]);
+  });
+  it("finds the last used weight", () => {
+    expect(lastUsed(workouts, "bench")).toEqual({ date: "2026-11-24", set: ["n", 90, 5] });
+    expect(lastUsed(workouts, "squat")).toBeNull();
   });
 });
 

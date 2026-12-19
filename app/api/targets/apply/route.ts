@@ -31,10 +31,11 @@ export async function POST(request: Request) {
   const { routineId, edits } = parsed.data;
 
   try {
-    // The effective routine of today (after moves and skips) and the same options Today uses.
+    // The workout of today in the rotation and the same options Today uses.
     const ctx = await loadTodayContext(userId);
+    if (ctx.hevyError !== null) throw ctx.hevyError;
     if (ctx.plan.routineId !== routineId) {
-      return jsonError(400, "not_today", "That routine isn't scheduled for today.");
+      return jsonError(400, "not_today", "That routine isn't the workout of today.");
     }
 
     const result = await applyTargets(userId, routineId, targetOptionsOf(ctx), edits);

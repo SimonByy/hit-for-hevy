@@ -2,6 +2,8 @@ import { z } from "zod";
 import { assertSameOrigin, jsonError, mapHevyError, readJson, requireUser } from "@/lib/api";
 import { isValidTimeZone } from "@/lib/dates";
 import { getDb } from "@/lib/db";
+import { keepRoutines, type Slot } from "@/lib/rotation";
+import { loadSlots } from "@/lib/rotation-server";
 import { listRoutines } from "@/lib/hevy/client";
 
 const SETTINGS_COLUMNS =
@@ -95,7 +97,8 @@ export async function PUT(request: Request) {
     }
   }
 
-  // A new folder: days that point to a routine outside it become rest days, in the same request.
+  // A new folder: workouts outside it leave the rotation, in the same request.
+  let rotation: Slot[] | undefined;
   if (patch.folder_id !== undefined && patch.folder_id !== null && patch.folder_id !== current.folder_id) {
     let routines;
     try {
@@ -103,20 +106,17 @@ export async function PUT(request: Request) {
     } catch (error) {
       return mapHevyError(error);
     }
-    const keep = routines.filter((routine) => routine.folder_id === patch.folder_id).map((routine) => routine.id);
-    let prune = db.from("weekly_schedule").delete().eq("user_id", userId);
-    if (keep.length > 0) {
-      prune = prune.not("routine_id", "in", `(${keep.map((id) => `"${id}"`).join(",")})`);
-    }
-    const { error: pruneError } = await prune;
-    if (pruneError) {
+    const inFolder = new Set(routines.filter((routine) => routine.folder_id === patch.folder_id).map((routine) => routine.id));
+    try {
+      rotation = keepRoutines(await loadSlots(userId), inFolder);
+    } catch {
       return jsonError(500, "server_error", "Could not save settings. Try again.");
     }
   }
 
   const { data, error } = await db
     .from("settings")
-    .update({ ...patch, updated_at: new Date().toISOString() })
+    .update({ ...patch, ...(rotation === undefined ? {} : { rotation }), updated_at: new Date().toISOString() })
     .eq("user_id", userId)
     .select(SETTINGS_COLUMNS)
     .single();

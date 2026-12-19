@@ -95,6 +95,19 @@ export function metricValue(metric: Metric, type: string, sets: readonly LoggedS
   return values.length === 0 ? null : Math.max(...values);
 }
 
+/** The set that says most: the highest est. 1RM, else the heaviest, else the most reps. Warm-ups never count. */
+export function bestSet(sets: readonly LoggedSet[]): LoggedSet | null {
+  const work = sets.filter((set) => isWork(set) && (set[2] ?? 0) > 0);
+  const rank = (set: LoggedSet) => [estimate1RM(set[1], set[2]) ?? 0, set[1] ?? 0, set[2] ?? 0];
+  return work.reduce<LoggedSet | null>((best, set) => {
+    if (best === null) return set;
+    const a = rank(set);
+    const b = rank(best);
+    const at = a.findIndex((value, i) => value !== b[i]);
+    return at >= 0 && (a[at] as number) > (b[at] as number) ? set : best;
+  }, null);
+}
+
 export type ExercisePoint = { date: string; value: number; pr: boolean; sets: LoggedSet[] };
 
 /**
@@ -158,8 +171,6 @@ export type WeekPoint = {
   trend: number | null;
   /** The running week: shown, but left out of trend and comparison. */
   partial: boolean;
-  workouts: number;
-  top: { title: string; value: number }[];
 };
 
 const TREND_WEEKS = 4;
@@ -173,7 +184,7 @@ export function weeklySeries(
   from: string | null,
   today: string,
 ): WeekPoint[] {
-  const weeks = new Map<string, { value: number; days: Set<string>; parts: Map<string, number> }>();
+  const weeks = new Map<string, { value: number }>();
   for (const workout of workouts) {
     if (workout.date > today) continue;
     for (const exercise of workout.exercises) {
@@ -182,11 +193,8 @@ export function weeklySeries(
       const value = metricValue(metric, info?.type ?? "weight_reps", exercise.sets);
       if (value === null) continue;
       const key = weekStart(workout.date);
-      const week = weeks.get(key) ?? { value: 0, days: new Set<string>(), parts: new Map<string, number>() };
+      const week = weeks.get(key) ?? { value: 0 };
       week.value += value;
-      week.days.add(workout.date);
-      const title = info?.title ?? exercise.title;
-      week.parts.set(title, (week.parts.get(title) ?? 0) + value);
       weeks.set(key, week);
     }
   }
@@ -208,11 +216,6 @@ export function weeklySeries(
       value,
       trend: partial || last.length < TREND_WEEKS ? null : last.reduce((a, b) => a + b, 0) / TREND_WEEKS,
       partial,
-      workouts: week?.days.size ?? 0,
-      top: [...(week?.parts.entries() ?? [])]
-        .map(([title, part]) => ({ title, value: part }))
-        .sort((a, b) => b.value - a.value)
-        .slice(0, 4),
     });
   }
   return points.some((point) => point.value > 0) ? points : [];
@@ -227,10 +230,9 @@ export function compareWeeks(points: readonly WeekPoint[]): { from: number; to: 
   return { from: mean(full.slice(0, size)), to: mean(full.slice(-size)) };
 }
 
-export type LiftChange = { id: string; title: string; from: number; to: number };
-export type StrengthPoint = { date: string; value: number; lifts: { title: string; kg: number; change: number }[] };
+export type StrengthPoint = { date: string; value: number };
 
-const MAIN_LIFTS = 6;
+export const MAIN_LIFTS = 6;
 /** A lift not trained for longer than this stops counting, and starts fresh when it returns. */
 const LIFT_STALE_DAYS = 42;
 
@@ -243,7 +245,7 @@ export function overallStrength(
   workouts: readonly LoggedWorkout[],
   infos: ExerciseInfos,
   from: string | null,
-): { points: StrengthPoint[]; lifts: LiftChange[] } {
+): { points: StrengthPoint[]; lifts: string[] } {
   const series = exerciseCounts(
     workouts.filter((workout) => from === null || workout.date >= from),
     infos,
@@ -272,30 +274,105 @@ export function overallStrength(
   for (const week of weeks) {
     let sum = 0;
     let active = 0;
-    const lifts: StrengthPoint["lifts"] = [];
-    series.forEach((exercise, i) => {
+    series.forEach((_, i) => {
       const previous = last[i] ?? null;
       const counts = previous !== null && addDays(previous.week, LIFT_STALE_DAYS) >= week;
       if (counts) active += 1;
       const kg = best[i]?.get(week);
       if (kg === undefined) return;
-      const change = counts && previous !== null ? kg / previous.kg : 1;
-      sum += Math.log(change);
-      lifts.push({ title: exercise.title, kg, change: (change - 1) * 100 });
+      if (counts && previous !== null) sum += Math.log(kg / previous.kg);
       last[i] = { week, kg };
     });
     if (active > 0) log += sum / active;
-    points.push({ date: week, value: (Math.exp(log) - 1) * 100, lifts });
+    points.push({ date: week, value: (Math.exp(log) - 1) * 100 });
   }
   return {
     points,
-    lifts: series.map((exercise) => ({
-      id: exercise.id,
-      title: exercise.title,
-      from: exercise.points[0]?.value ?? 0,
-      to: exercise.points[exercise.points.length - 1]?.value ?? 0,
-    })),
+    lifts: series.map((exercise) => exercise.id),
   };
+}
+
+/** What a lift is compared by: est. 1RM, else the heaviest set, else the most reps in a set. */
+export type LiftMeasure = "e1rm" | "weight" | "reps";
+
+/** The most trained exercises of the period, for some muscle groups or for everything. */
+export function mainLifts(workouts: readonly LoggedWorkout[], infos: ExerciseInfos, muscles: readonly Muscle[], from: string | null): string[] {
+  return exerciseCounts(
+    workouts.filter((workout) => from === null || workout.date >= from),
+    infos,
+  )
+    .filter((exercise) => muscles.length === 0 || muscles.includes(exercise.muscle))
+    .slice(0, MAIN_LIFTS)
+    .map((exercise) => exercise.id);
+}
+
+type LiftSets = { date: string; sets: LoggedSet[] }[];
+
+function setsOf(workouts: readonly LoggedWorkout[], id: string): LiftSets {
+  return workouts
+    .map((workout) => ({ date: workout.date, sets: workout.exercises.filter((e) => e.id === id).flatMap((e) => e.sets).filter(isWork) }))
+    .filter((day) => day.sets.some((set) => (set[2] ?? 0) > 0))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function measureOf(type: string, days: LiftSets): LiftMeasure {
+  const metrics = metricsFor(type, days.flatMap((day) => day.sets));
+  return metrics.includes("e1rm") ? "e1rm" : metrics.includes("heaviest") ? "weight" : "reps";
+}
+
+function scoreOf(measure: LiftMeasure, type: string, sets: readonly LoggedSet[]): number | null {
+  if (measure !== "reps") return metricValue(measure === "e1rm" ? "e1rm" : "heaviest", type, sets);
+  const most = Math.max(0, ...sets.map((set) => set[2] ?? 0));
+  return most > 0 ? most : null;
+}
+
+/** The heaviest work set of the last day an exercise was trained with weight. */
+export function lastUsed(workouts: readonly LoggedWorkout[], id: string): { date: string; set: LoggedSet } | null {
+  const day = setsOf(workouts, id).findLast(({ sets }) => sets.some((set) => (set[1] ?? 0) > 0));
+  if (!day) return null;
+  const set = day.sets.reduce((best, next) => ((next[1] ?? 0) > (best[1] ?? 0) ? next : best));
+  return { date: day.date, set };
+}
+
+/** Each lift on its first and its last day in the period. */
+export function liftPeriods(
+  workouts: readonly LoggedWorkout[],
+  infos: ExerciseInfos,
+  ids: readonly string[],
+  from: string | null,
+): { id: string; title: string; measure: LiftMeasure; first: number; last: number }[] {
+  return ids.flatMap((id) => {
+    const type = infos[id]?.type ?? "weight_reps";
+    const all = setsOf(workouts, id);
+    const measure = measureOf(type, all);
+    const scores = all
+      .filter((day) => from === null || day.date >= from)
+      .flatMap((day) => scoreOf(measure, type, day.sets) ?? []);
+    const first = scores[0];
+    const last = scores[scores.length - 1];
+    return first === undefined || last === undefined ? [] : [{ id, title: infos[id]?.title ?? "Exercise", measure, first, last }];
+  });
+}
+
+/** Each lift trained in the week of `monday`: its best set, and the change against the week before. */
+export function liftWeeks(
+  workouts: readonly LoggedWorkout[],
+  infos: ExerciseInfos,
+  ids: readonly string[],
+  monday: string,
+): { id: string; title: string; measure: LiftMeasure; best: LoggedSet; change: number | null }[] {
+  return ids.flatMap((id) => {
+    const type = infos[id]?.type ?? "weight_reps";
+    const all = setsOf(workouts, id);
+    const measure = measureOf(type, all);
+    const inWeek = (start: string) => all.filter((day) => weekStart(day.date) === start).flatMap((day) => day.sets);
+    const sets = inWeek(monday);
+    const best = measure === "reps" ? [...sets].sort((a, b) => (b[2] ?? 0) - (a[2] ?? 0))[0] : bestSet(sets);
+    if (!best) return [];
+    const now = scoreOf(measure, type, sets);
+    const before = scoreOf(measure, type, inWeek(addDays(monday, -7)));
+    return [{ id, title: infos[id]?.title ?? "Exercise", measure, best, change: now === null || before === null ? null : now - before }];
+  });
 }
 
 export type Weighing = readonly [date: string, kg: number];

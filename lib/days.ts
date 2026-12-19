@@ -1,5 +1,6 @@
 import { localDateString, weekdayName } from "@/lib/dates";
-import { addDays, effectiveDay, isoWeekdayOf, type Override, type WeeklySchedule } from "@/lib/schedule";
+import { planOn, type DayPlan } from "@/lib/rotation";
+import { addDays, isoWeekdayOf } from "@/lib/schedule";
 
 /** How far the day switcher on Today goes back and ahead. */
 export const DAYS_BACK = 7;
@@ -53,13 +54,12 @@ export function earlierSameRoutine(
   today: string,
   date: string,
   routineId: string,
-  weekly: WeeklySchedule,
-  overrides: Override[],
+  days: ReadonlyMap<string, DayPlan>,
   loggedToday: boolean,
 ): { date: string; title: string } | null {
   for (let d = today; d < date; d = addDays(d, 1)) {
     if (d === today && loggedToday) continue;
-    const plan = effectiveDay(d, weekly, overrides);
+    const plan = planOn(days, d);
     if (plan.routineId === routineId) return { date: d, title: plan.title ?? "" };
   }
   return null;
@@ -69,12 +69,11 @@ export function earlierSameRoutine(
 export function nextDateOfRoutine(
   today: string,
   routineId: string,
-  weekly: WeeklySchedule,
-  overrides: Override[],
+  days: ReadonlyMap<string, DayPlan>,
 ): string | null {
   for (let ahead = 1; ahead <= PREVIEW_DAYS_AHEAD; ahead++) {
     const date = addDays(today, ahead);
-    if (effectiveDay(date, weekly, overrides).routineId === routineId) return date;
+    if (planOn(days, date).routineId === routineId) return date;
   }
   return null;
 }

@@ -21,6 +21,8 @@ export type Viewer = {
     weight_step_kg: number;
     folder_id: number | null;
     folder_title: string | null;
+    /** "07:30", or null when the morning reminder is off. */
+    reminder_time: string | null;
   };
 };
 
@@ -45,7 +47,7 @@ export async function loadViewer(): Promise<Viewer | null> {
 
   const { data: settings, error: settingsError } = await db
     .from("settings")
-    .select("goal, unit, rep_min, rep_max, weight_step_kg, folder_id, folder_title, onboarded_at")
+    .select("goal, unit, rep_min, rep_max, weight_step_kg, folder_id, folder_title, reminder_time, onboarded_at")
     .eq("user_id", userId)
     .maybeSingle();
   if (settingsError) {
@@ -68,6 +70,7 @@ export async function loadViewer(): Promise<Viewer | null> {
       weight_step_kg: Number(settings.weight_step_kg),
       folder_id: settings.folder_id === null ? null : Number(settings.folder_id),
       folder_title: settings.folder_title,
+      reminder_time: settings.reminder_time === null ? null : String(settings.reminder_time).slice(0, 5),
     },
   };
 }

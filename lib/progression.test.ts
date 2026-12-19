@@ -81,18 +81,12 @@ describe("computeTargets: rule table (D13)", () => {
     expect(t.reason).toBe("two_bad_nights");
   });
 
-  it("86 kg: 8, 8, 8, Cut -> basis 86 x 8, target 86 x 8 (stalled)", () => {
-    const [t] = computeTargets(normalPlan, singles(86, [8, 8, 8]), ctx({ goal: "cut" }));
-    expect(t.basis).toEqual({ weightKg: 86, reps: 8 });
-    expect(t.target).toEqual({ weightKg: 86, reps: 8 });
-    expect(t.reason).toBe("stalled");
-  });
-
-  it("80 kg: 8, 8, 8, Bulk -> basis 80 x 8, target 80 x 9 (no stall rule for bulk)", () => {
-    const [t] = computeTargets(normalPlan, singles(80, [8, 8, 8]), ctx({ goal: "bulk" }));
-    expect(t.basis).toEqual({ weightKg: 80, reps: 8 });
-    expect(t.target).toEqual({ weightKg: 80, reps: 9 });
-    expect(t.reason).toBe("plus_one");
+  it("the same reps three times in a row -> still one more rep, for every goal", () => {
+    for (const goal of ["cut", "maintain", "bulk"] as const) {
+      const [t] = computeTargets(normalPlan, singles(86, [8, 8, 8]), ctx({ goal }));
+      expect(t.target).toEqual({ weightKg: 86, reps: 9 });
+      expect(t.reason).toBe("plus_one");
+    }
   });
 
   it("first work target 86 kg, one warm-up -> warm-up target 42.5 x 5", () => {
@@ -295,22 +289,6 @@ describe("computeTargets: failure and drop sets", () => {
   });
 });
 
-describe("computeTargets: stall detection with bad nights", () => {
-  it("bad-night session is ignored: 8 (ok), 7 (bad), 8 (ok), 8 (ok) -> stalled, 86 x 8", () => {
-    const history = singles(86, [8, 7, 8, 8], [false, true, false, false]);
-    const [t] = computeTargets(normalPlan, history, ctx({ goal: "cut" }));
-    expect(t.target).toEqual({ weightKg: 86, reps: 8 });
-    expect(t.reason).toBe("stalled");
-  });
-
-  it("fewer than 3 good sessions at this weight -> not stalled, 8 (ok), 8 (bad), 8 (bad), 8 (ok) -> 86 x 9", () => {
-    const history = singles(86, [8, 8, 8, 8], [false, true, true, false]);
-    const [t] = computeTargets(normalPlan, history, ctx({ goal: "cut" }));
-    expect(t.target).toEqual({ weightKg: 86, reps: 9 });
-    expect(t.reason).toBe("plus_one");
-  });
-});
-
 describe("computeTargets: edge cases", () => {
   it("no history -> target null, basis null, no_history", () => {
     const [t] = computeTargets(normalPlan, [], ctx());
@@ -396,13 +374,6 @@ describe("explain", () => {
     const [t] = computeTargets(normalPlan, singles(86, [8, 9, 10]), ctx());
     expect(explain(t, ctx())).toBe(
       "You reached the top of your 6-10 range, so add 2.5 kg and start again at 6 reps.",
-    );
-  });
-
-  it("stalled: explains the match", () => {
-    const [t] = computeTargets(normalPlan, singles(86, [8, 8, 8]), ctx({ goal: "cut" }));
-    expect(explain(t, ctx({ goal: "cut" }))).toBe(
-      "No progress at this weight in your last 3 sessions, so match last time.",
     );
   });
 

@@ -181,7 +181,23 @@ body {
   }
 }
 
+@keyframes target-pop {
+  0% {
+    transform: scale(0);
+  }
+  70% {
+    transform: scale(1.25);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .target-pop {
+    animation: target-pop 420ms ease-out both;
+  }
+
   .sheet-enter {
     animation: sheet-up 300ms ease-out;
   }

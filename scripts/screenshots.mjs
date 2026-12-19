@@ -124,8 +124,7 @@ for (const scheme of ["light", "dark"]) {
     // Run against the server on the real date, after the day's workout is logged in Hevy.
     await page.goto(`${base}/today`, { waitUntil: "networkidle" });
     await page.waitForTimeout(1500);
-    await sampleNight(page);
-    await page.screenshot({ path: `docs/screenshots/6-done-${scheme}.png` });
+    // Not saved: this page lists someone's real sets. 6-done is made with a made-up workout.
     // The preview of the next time of today's routine ("Next Upper targets").
     const href = await page.getByRole("link", { name: /targets$/ }).first().getAttribute("href");
     await page.goto(`${base}${href}`, { waitUntil: "networkidle" });

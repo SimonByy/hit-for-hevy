@@ -18,7 +18,7 @@ export type Ctx = {
 };
 export type Reason =
   | "match_choice" | "two_bad_nights" | "bad_night_failure"
-  | "top_of_range" | "stalled" | "plus_one"
+  | "top_of_range" | "plus_one"
   | "warmup" | "drop" | "no_history" | "skipped_kind" | "extra_warmup";
 export type SetTarget = {
   type: SetType;
@@ -33,8 +33,8 @@ export type SetTarget = {
 type Target = NonNullable<SetTarget["target"]>;
 type Basis = NonNullable<SetTarget["basis"]>;
 
-/** A matched set from one session, with the session flags needed for the rules. */
-type Hit = { weightKg: number | null; reps: number; badNight: boolean };
+/** A matched set from one session. */
+type Hit = { weightKg: number | null; reps: number };
 
 const round3 = (value: number): number => Math.round(value * 1000) / 1000;
 
@@ -54,7 +54,7 @@ function hitsFor(oldestFirst: Session[], type: SetType, occurrence: number): Hit
     const set = session.sets.filter((s) => s.type === type)[occurrence];
     // 0 reps is a failed try: nothing to repeat or to build on.
     if (set && set.reps !== null && set.reps > 0) {
-      hits.push({ weightKg: set.weightKg, reps: set.reps, badNight: session.badNight });
+      hits.push({ weightKg: set.weightKg, reps: set.reps });
     }
   }
   return hits;
@@ -80,24 +80,15 @@ function basisOf(hits: Hit[]): BasisInfo | null {
   return { basis: { weightKg: prev.weightKg, reps: prev.reps } };
 }
 
-/** Stalled: the last 3 good sessions at this weight, and neither of the two newer ones beat the oldest. */
-function isStalled(hits: Hit[], weightKg: number | null): boolean {
-  const good = hits.filter((h) => !h.badNight && h.weightKg === weightKg);
-  if (good.length < 3) return false;
-  const [oldest, middle, newest] = good.slice(-3);
-  return middle.reps <= oldest.reps && newest.reps <= oldest.reps;
-}
-
 function rangeOf(p: PlanSet, ctx: Ctx): { min: number; max: number } {
   const r = p.repRange;
   if (r && r.start !== null && r.end !== null) return { min: r.start, max: r.end };
   return ctx.defaultRepRange;
 }
 
-/** Rules 1 to 4 for normal and failure sets. */
+/** Rules 1 to 3 for normal and failure sets. */
 function workDecision(
   type: "normal" | "failure",
-  hits: Hit[],
   info: BasisInfo,
   range: { min: number; max: number },
   ctx: Ctx,
@@ -118,9 +109,7 @@ function workDecision(
       reason: "top_of_range",
     };
   }
-  // Rule 3: stalled (cut and maintain only)
-  if (ctx.goal !== "bulk" && isStalled(hits, b.weightKg)) return keepBasis("stalled");
-  // Rule 4: one more rep
+  // Rule 3: one more rep
   return { target: { weightKg: b.weightKg, reps: b.reps + 1 }, reason: "plus_one" };
 }
 
@@ -200,7 +189,7 @@ export function computeTargets(plan: PlanSet[], sessions: Session[], ctx: Ctx, e
 
     if (p.type === "normal" || p.type === "failure") {
       const range = rangeOf(p, ctx);
-      const d = workDecision(p.type, hits, info, range, ctx);
+      const d = workDecision(p.type, info, range, ctx);
       return { ...head, basis: info.basis, target: d.target, reason: d.reason, detail: { ...info.detail, range } };
     }
 
@@ -252,8 +241,6 @@ export function explain(t: SetTarget, ctx: Ctx): string {
       const range = t.detail?.range ?? ctx.defaultRepRange;
       return `You reached the top of your ${range.min}-${range.max} range, so add ${stepText} and start again at ${t.target?.reps ?? range.min} reps.`;
     }
-    case "stalled":
-      return "No progress at this weight in your last 3 sessions, so match last time.";
     case "plus_one": {
       if (t.basis && t.target && t.detail?.average !== undefined && t.detail.lastReps !== undefined) {
         return `Your last session (${t.detail.lastReps}) was well below your recent average (${t.detail.average.toFixed(1)}), so the base is ${t.basis.reps}, and you try ${t.target.reps}.`;

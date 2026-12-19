@@ -14,7 +14,7 @@
 ## Ideeën voor later (niet bouwen)
 
 - Hevy app-webhook `workout.created` (bestaat, geen Pro nodig) om targets na elke workout automatisch klaar te zetten.
-- Native app, Garmin/Oura/WHOOP/Polar, pushmeldingen, AI-chat, betalingen.
+- Native app, Garmin/Oura/WHOOP/Polar, AI-chat, betalingen.
 
 ## Gevonden tijdens de proef
 

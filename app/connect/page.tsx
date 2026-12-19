@@ -40,6 +40,7 @@ export default function ConnectPage({ searchParams }: { searchParams: SearchPara
         <Row label="Your settings, plan and goals" />
         <Row label="Sets, weights and reps of your workouts" />
         <Row label="A backup of notes we change, for Undo" />
+        <Row label="Your phone's push address, if you want reminders" />
       </InsetGroup>
 
       <p className="pt-2 text-center text-[13px] leading-[18px] text-secondary">

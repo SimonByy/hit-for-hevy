@@ -218,3 +218,15 @@ Gecontroleerd (57 acties, uitgepakt uit het ondertekende bestand):
 - De pop-up heeft een eigen periode, zodat de pagina erachter niet verandert.
 - **Databasevragen altijd vers** (`lib/db.ts`): React onthoudt gelijke GET-vragen binnen een pagina. Wie op een nieuwe Hevy-sleutel wachtte, zag daardoor steeds de oude, en Plan of Today gaf elk uur kans op "Could not load". Nagespeeld met een verlopen sleutel: eerst 32 s en mislukt, nu onder 2 s.
 - **Periodes** (keuze van Simon uit vijf mock-ups): een balk onder de tabs die blijft staan bij het scrollen, want ze geldt voor alles op de pagina.
+
+## D26. Targets hit, Goals op tempo, ochtendmelding (2026-12-20)
+
+- **Targets hit** (mock-up B, keuze van Simon): na de training een kaart met "5 of 7 targets hit" en meteen alle werksets, het teken van de app naast elke gehaalde set, een lege ring als het net niet lukte. Volgende training en volgende targets staan onderaan.
+- **De targets van vanochtend worden opnieuw berekend** uit de geschiedenis van voor de training, met dezelfde keuze. Alleen eigen aanpassingen worden bewaard (`note_backups.edits`). Zo werkt het ook zonder "Add to Hevy".
+- **Gehaald** = minstens het gewicht en minstens de reps. Zwaarder met minder reps telt als de est. 1RM minstens even hoog is. Sets worden op volgorde vergeleken; warm-ups en niet gedane sets tellen niet.
+- **Plateau-regel weg** (vraag van Simon): het doel is altijd de volgende stap. Het trainingsdoel (Cut, Maintain, Bulk) verandert daardoor niets meer aan de targets.
+- **Tempo bij Goals**: rechte lijn door de laatste 12 weken. Kracht minstens 4 weken met gegevens over 21 dagen, lichaamsgewicht minstens 3 over 14 dagen, laatste punt hoogstens 28 dagen oud, hoogstens 2 jaar vooruit. Anders tonen we niets.
+- **Ochtendmelding** met web push (gratis, geen app store nodig). Op iPhone alleen vanaf het beginscherm (iOS 16.4+).
+- **Wekker = pg_cron in Supabase**, elke 5 minuten: Vercel Hobby kan maar een keer per dag. Het adres `/api/reminders/send` heeft geen geheim: het neemt niets aan, zegt niets terug en verstuurt alleen wat op dat moment toch moest, elk hoogstens een keer per dag. Geheimen horen alleen in omgevingsvariabelen, dus niet in de database.
+- Rustdag of al getraind: geen melding. Hevy niet bereikbaar: om de 5 minuten opnieuw, tot 2 uur na het tijdstip. Toestel weg (404/410): adres wordt gewist.
+- Het push-adres komt van de browser. De server post alleen naar de diensten van Apple, Google, Mozilla en Microsoft.

@@ -8,6 +8,7 @@ import { ProgressNotice } from "@/components/screens/ProgressNotice";
 import { WeightSheet } from "@/components/screens/WeightSheet";
 import { InsetGroup } from "@/components/ui/InsetGroup";
 import { goalNow } from "@/lib/goal-now";
+import { goalPace } from "@/lib/goal-pace";
 import { formatDay, formatKg } from "@/lib/progress-format";
 import { updateFilters, useProgress } from "@/lib/progress-store";
 import { goalProgress, MUSCLE_COLOR, muscleOf } from "@/lib/stats";
@@ -75,6 +76,7 @@ function GoalCard({ goal, data, onEdit }: { goal: GoalRow; data: ProgressData; o
   const progress = current === null ? 0 : goalProgress(goal.startKg, goal.targetKg, current);
   const percent = Math.floor(progress * 100);
   const left = current === null ? null : Math.abs(goal.targetKg - current);
+  const pace = useMemo(() => (progress >= 1 ? null : goalPace(goal, current, data)), [goal, current, data, progress]);
   const metric = goal.kind === "strength" ? "Est. 1RM" : "Now";
   const muscle = goal.templateId === null ? null : muscleOf(data.exercises[goal.templateId]?.muscle ?? "other");
 
@@ -114,6 +116,7 @@ function GoalCard({ goal, data, onEdit }: { goal: GoalRow; data: ProgressData; o
             </span>
             <span>{progress >= 1 ? "Reached" : left === null ? "" : `${formatKg(left, unit)} ${unit} to go`}</span>
           </span>
+          {pace !== null ? <span className="mt-1.5 block text-[15px] leading-[20px] text-label">At this pace {pace}</span> : null}
         </button>
         <button
           type="button"

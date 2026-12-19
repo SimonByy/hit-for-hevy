@@ -1,0 +1,48 @@
+import { CircleCheck } from "lucide-react";
+import { TargetMark, TargetMissed } from "@/components/ui/TargetMark";
+import type { Hits } from "@/lib/hits";
+import { formatSet } from "@/lib/progress-format";
+import type { WeightUnit } from "@/lib/units";
+
+/** The finished workout: how many targets were hit, then every work set with the mark of the app when it was. */
+export function TodayHits({ title, hits, unit, checking = false }: { title: string; hits: Hits; unit: WeightUnit; checking?: boolean }) {
+  let order = 0;
+  return (
+    <section aria-label={`${title} done`} className="mx-4 mb-6">
+      <div className="inset-group overflow-hidden rounded-[14px] bg-group">
+        <div className="flex min-h-[72px] items-center gap-3.5 px-4 py-3">
+          {hits.total > 0 ? (
+            <TargetMark size={44} order={0} />
+          ) : (
+            <CircleCheck size={30} strokeWidth={2} className="shrink-0 text-success" aria-hidden="true" />
+          )}
+          <div className="min-w-0 flex-1" aria-live="polite">
+            {hits.total > 0 ? (
+              <p className="tnum text-[24px] leading-[29px] font-bold text-label">
+                {hits.hit} of {hits.total} <span className="text-[17px] font-semibold">targets hit</span>
+              </p>
+            ) : null}
+            <p className={hits.total > 0 ? "text-[15px] leading-[20px] text-secondary" : "text-[20px] leading-[25px] font-semibold text-label"}>
+              {title} done
+            </p>
+            {checking ? <p className="text-[13px] leading-[18px] text-secondary">Checking your targets…</p> : null}
+          </div>
+        </div>
+        {hits.exercises.map((exercise, i) => (
+          <div key={i} className="px-4 py-2.5">
+            <h2 className="text-[15px] leading-[20px] font-semibold text-label">{exercise.title}</h2>
+            <ul>
+              {exercise.sets.map(({ set, hit }, n) => (
+                <li key={n} className="tnum flex min-h-[32px] items-center gap-3 text-[15px] leading-[20px]">
+                  <span className="w-11 shrink-0 text-secondary">Set {n + 1}</span>
+                  <span className="min-w-0 flex-1 text-label">{formatSet(set, unit)}</span>
+                  {hit === null ? null : hit ? <TargetMark size={24} order={++order} label="Target hit" /> : <TargetMissed />}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}

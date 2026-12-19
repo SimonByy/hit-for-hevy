@@ -1,8 +1,8 @@
-import { CircleCheck } from "lucide-react";
 import { Suspense, type ReactNode } from "react";
 import { AutoSync } from "@/components/screens/AutoSync";
 import { DayNav, DayRings } from "@/components/screens/DayParts";
 import { RoughNightCard, SleepCard, UndoChoice } from "@/components/screens/TodayChoices";
+import { TodayHits } from "@/components/screens/TodayHits";
 import { TodayTargets } from "@/components/screens/TodayTargets";
 import { InsetGroup } from "@/components/ui/InsetGroup";
 import { SyncButton } from "@/components/screens/SyncButton";
@@ -12,6 +12,7 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Row } from "@/components/ui/Row";
 import { Spinner } from "@/components/ui/Spinner";
 import { HevyApiError, HevyDisconnectedError } from "@/lib/hevy/errors";
+import { loadHits, withoutTargets, workoutOfToday } from "@/lib/hits-server";
 import { weekdayName } from "@/lib/dates";
 import { nextDateOfRoutine } from "@/lib/days";
 import { isoWeekdayOf } from "@/lib/schedule";
@@ -19,7 +20,9 @@ import { loadRoutineTargets } from "@/lib/targets-server";
 import { isRestChoice } from "@/lib/today";
 import { loadTodayContext, targetOptionsOf, type TodayContext } from "@/lib/today-server";
 import { lastBackupToday } from "@/lib/write-server";
+import type { WeightUnit } from "@/lib/units";
 import { requireOnboardedViewer } from "@/lib/viewer-server";
+import type { HevyWorkout } from "@/lib/workout-data";
 
 /**
  * Shown when the targets cannot be loaded: a Hevy problem, or a Hevy connection that has ended.
@@ -100,7 +103,16 @@ async function TodayScreen() {
 
   if (ctx.training && ctx.plan.routineId !== null && ctx.plan.title !== null) {
     if (ctx.logged) {
-      return <TodayDone ctx={ctx} routineId={ctx.plan.routineId} title={ctx.plan.title} center={center} />;
+      return (
+        <TodayDone
+          userId={viewer.userId}
+          ctx={ctx}
+          routineId={ctx.plan.routineId}
+          title={ctx.plan.title.trim()}
+          unit={viewer.settings.unit}
+          center={center}
+        />
+      );
     }
     return (
       <TodayRoutine
@@ -143,32 +155,64 @@ function lastNight(ctx: TodayContext, withRating = true) {
   );
 }
 
-/** Today's routine is already in Hevy: the day is done, and the next time of it can be previewed. */
-function TodayDone({ ctx, routineId, title, center }: { ctx: TodayContext; routineId: string; title: string; center: ReactNode }) {
+/** Today's routine is already in Hevy: which targets were hit and what was done, then what comes next. */
+function TodayDone({
+  userId,
+  ctx,
+  routineId,
+  title,
+  unit,
+  center,
+}: {
+  userId: string;
+  ctx: TodayContext;
+  routineId: string;
+  title: string;
+  unit: WeightUnit;
+  center: ReactNode;
+}) {
   const nextDate = nextDateOfRoutine(ctx.today, routineId, ctx.days);
   const next = ctx.nextTraining;
+  const workout = workoutOfToday(ctx, routineId, title);
   return (
     <LargeTitlePage title={title} center={center} left={<SyncButton connected={ctx.shortcutConnected} />} right={<SettingsLink />}>
       {lastNight(ctx, false)}
-      <InsetGroup>
-        <Row
-          label={
-            <span className="flex items-center gap-3">
-              <CircleCheck size={22} strokeWidth={2} className="shrink-0 text-success" aria-hidden="true" />
-              {title} done
-            </span>
-          }
-          value="In Hevy"
-        />
-        {nextDate !== null ? <Row label={`Next ${title} targets`} href={`/today/${nextDate}/targets`} chevron /> : null}
-      </InsetGroup>
-      {next ? (
+      {workout !== null ? (
+        <Suspense fallback={<TodayHits title={title} hits={withoutTargets(workout)} unit={unit} checking />}>
+          <CheckedHits userId={userId} ctx={ctx} routineId={routineId} title={title} unit={unit} workout={workout} />
+        </Suspense>
+      ) : (
+        <TodayHits title={title} hits={{ exercises: [], hit: 0, total: 0 }} unit={unit} />
+      )}
+      {next !== null || nextDate !== null ? (
         <InsetGroup>
-          <Row label="Next training" value={`${weekdayName(isoWeekdayOf(next.date))}: ${next.title}`} />
+          {next ? <Row label="Next training" value={`${weekdayName(isoWeekdayOf(next.date))}: ${next.title}`} /> : null}
+          {nextDate !== null ? <Row label={`Next ${title} targets`} href={`/today/${nextDate}/targets`} chevron /> : null}
         </InsetGroup>
       ) : null}
     </LargeTitlePage>
   );
+}
+
+/** Needs the history of every exercise from Hevy, so it comes in after the rest of the page. */
+async function CheckedHits({
+  userId,
+  ctx,
+  routineId,
+  title,
+  unit,
+  workout,
+}: {
+  userId: string;
+  ctx: TodayContext;
+  routineId: string;
+  title: string;
+  unit: WeightUnit;
+  workout: HevyWorkout;
+}) {
+  // Without targets the sets themselves still show.
+  const hits = await loadHits(userId, ctx, routineId, workout).catch(() => withoutTargets(workout));
+  return <TodayHits title={title} hits={hits} unit={unit} />;
 }
 
 type TodayRoutineProps = {

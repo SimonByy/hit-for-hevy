@@ -37,6 +37,8 @@ export type TargetOptions = {
   /** Consecutive bad nights ending last night. Phase 3 fills this in. */
   badNightsInARow?: number;
   choice?: RoughChoice;
+  /** Only the history before this moment (ISO), to see what the targets were then. */
+  before?: string;
 };
 
 export type ExerciseTargets = {
@@ -185,7 +187,11 @@ function targetsFromInputs(
   routine: HevyRoutine,
 ): ExerciseTargets {
   const templateId = ex.exercise_template_id;
-  const { kind, entries } = readHistory(type, logged);
+  const until = options.before === undefined ? Infinity : Date.parse(options.before);
+  const { kind, entries } = readHistory(
+    type,
+    logged.filter((entry) => !(Date.parse(entry.workout_start_time) >= until)),
+  );
 
   const sessions = sessionsFromHistory(entries, options.badNightDates ?? new Set<string>(), settings.timezone);
   const stepKg = settings.stepOverrides.get(templateId) ?? settings.defaultStepKg;

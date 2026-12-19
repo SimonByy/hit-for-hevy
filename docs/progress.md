@@ -186,3 +186,9 @@ Status: fase 3 klaar. Wacht op akkoord voor fase 4.
 - Aanname: Hevy geeft de sets van een training in volgorde terug, ook als een oefening er twee keer in staat.
 - Bekende grens: staat een oefening twee keer in een routine en deed je de eerste keer minder sets dan gepland, dan kan de tweede een set te ver kijken. Hevy zegt niet bij welke van de twee een set hoort.
 - Review verwerkt: na een time-out blijft Undo mogelijk, stappen worden nooit dubbel omgerekend, tijdzone vergelijkt met de server.
+
+## 2026-12-20: Targets hit, tempo bij Goals, ochtendmelding
+
+- Gebouwd zoals goedgekeurd in de mock-ups; zie D26. Plateau-regel verwijderd.
+- Nagespeeld met een nagebootste Hevy en een nagebootste pushdienst: gehaalde en gemiste sets met eigen aanpassing, extra set, lichaamsgewicht met en zonder gewicht, kg en lb; melding op een trainingsdag, rustdag, te vroeg, te laat, uit, Hevy weg en terug, toestel weg, vier aanroepen tegelijk; de schakelaar in Settings van aan tot uit.
+- Niet te testen zonder toestel: of de melding echt op een iPhone verschijnt. Daarvoor staat "Send a test" in Settings.

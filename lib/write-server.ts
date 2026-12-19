@@ -127,6 +127,7 @@ export async function applyTargets(
       notes_before: backupEntries(before, notesBefore),
       notes_after: backupEntries(before, notesAfter),
       status: "written",
+      edits,
     })
     .select("id")
     .single();

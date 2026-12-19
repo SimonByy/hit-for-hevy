@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ReminderSettings } from "@/components/screens/ReminderSettings";
 import { SettingsForm } from "@/components/screens/SettingsForm";
 import { LastTabLink } from "@/components/ui/LastTabLink";
 import { InsetGroup } from "@/components/ui/InsetGroup";
@@ -25,23 +26,26 @@ async function SettingsScreen() {
     <LargeTitlePage title="Settings" left={<LastTabLink />}>
       <SettingsForm
         healthSection={
-          <InsetGroup header="Sleep data">
-            <Row
-              label="Sleep and heart rate"
-              value={
-                healthLabel === "Connected" ? (
-                  <span className="inline-flex items-center gap-2 text-success">
-                    <StatusDot />
-                    Connected
-                  </span>
-                ) : (
-                  healthLabel
-                )
-              }
-              chevron
-              href="/settings/health"
-            />
-          </InsetGroup>
+          <>
+            <ReminderSettings initialTime={viewer.settings.reminder_time} />
+            <InsetGroup header="Sleep data">
+              <Row
+                label="Sleep and heart rate"
+                value={
+                  healthLabel === "Connected" ? (
+                    <span className="inline-flex items-center gap-2 text-success">
+                      <StatusDot />
+                      Connected
+                    </span>
+                  ) : (
+                    healthLabel
+                  )
+                }
+                chevron
+                href="/settings/health"
+              />
+            </InsetGroup>
+          </>
         }
         initial={{
           goal: viewer.settings.goal,

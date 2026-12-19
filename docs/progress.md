@@ -152,3 +152,9 @@ Status: fase 3 klaar. Wacht op akkoord voor fase 4.
 - Progress: filterlagen in een kaart met scheidingslijnen, metric altijd precies een keuze, week aantikken filtert "Your main lifts".
 - Goals: zoekveld met rand en icoon, laatst gebruikte gewicht met datum, "Log bodyweight" als rustige knop.
 - Getest in de browser op 390 en 320 px, licht en donker, met een echte geschiedenis: de volgende week wisselt elke dag af, zonder rustdagen.
+
+## 2026-12-19: Nieuwe look voor Progress, donkere modus en Plan
+
+- Keuzes van Simon uitgewerkt (D24). Kaarten zijn op elk scherm nu even breed.
+- Gevonden bij het bekijken: Core toonde bovenaan een ander percentage dan de enige lift eronder (beste week tegenover laatste dag). Beide rekenen nu per week; test toegevoegd.
+- Bekeken op 390 px donker en licht, en 320 px donker.

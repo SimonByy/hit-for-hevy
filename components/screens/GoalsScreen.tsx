@@ -10,7 +10,7 @@ import { InsetGroup } from "@/components/ui/InsetGroup";
 import { goalNow } from "@/lib/goal-now";
 import { formatDay, formatKg } from "@/lib/progress-format";
 import { updateFilters, useProgress } from "@/lib/progress-store";
-import { goalProgress } from "@/lib/stats";
+import { goalProgress, MUSCLE_COLOR, muscleOf } from "@/lib/stats";
 import type { GoalRow, ProgressData } from "@/lib/workouts-server";
 
 const actionClass = "flex min-h-[44px] w-full items-center gap-3 px-4 py-[11px] text-left text-[17px] text-accent active:bg-fill";
@@ -76,6 +76,7 @@ function GoalCard({ goal, data, onEdit }: { goal: GoalRow; data: ProgressData; o
   const percent = Math.floor(progress * 100);
   const left = current === null ? null : Math.abs(goal.targetKg - current);
   const metric = goal.kind === "strength" ? "Est. 1RM" : "Now";
+  const muscle = goal.templateId === null ? null : muscleOf(data.exercises[goal.templateId]?.muscle ?? "other");
 
   function openChart() {
     if (goal.kind === "strength" && goal.templateId !== null) {
@@ -92,16 +93,19 @@ function GoalCard({ goal, data, onEdit }: { goal: GoalRow; data: ProgressData; o
         <button type="button" onClick={openChart} className="min-w-0 flex-1 py-3 pl-4 text-left active:opacity-60">
           <span className="flex items-baseline justify-between gap-3">
             <span className="min-w-0 truncate text-[17px] leading-[22px] font-semibold text-label">{title}</span>
-            <span className="tnum shrink-0 text-[17px] leading-[22px] text-label">{percent}%</span>
+            <span className="tnum shrink-0 text-[20px] leading-[24px] font-bold text-label">{percent}%</span>
           </span>
           <span
             // The percentage is already in the button's text.
             aria-hidden="true"
-            className="mt-2 block h-2 overflow-hidden rounded-full bg-fill"
+            className="mt-2 block h-2.5 overflow-hidden rounded-full bg-fill"
           >
             <span
-              className={`block h-full rounded-full ${progress >= 1 ? "bg-success" : "bg-accent"}`}
-              style={{ width: `${progress * 100}%` }}
+              className="block h-full rounded-full"
+              style={{
+                width: `${progress * 100}%`,
+                background: progress >= 1 ? "var(--success)" : muscle === null ? "var(--accent)" : MUSCLE_COLOR[muscle],
+              }}
             />
           </span>
           <span className="tnum mt-2 flex justify-between gap-3 text-[13px] leading-[18px] text-secondary">

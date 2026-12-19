@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayNumber, niceTicks, spread } from "@/lib/chart-scale";
+import { curve, dayNumber, niceTicks, spread, spreadDates } from "@/lib/chart-scale";
 
 describe("chart scales", () => {
   it("picks round steps around the data", () => {
@@ -13,6 +13,15 @@ describe("chart scales", () => {
     expect(one[one.length - 1]).toBeGreaterThanOrEqual(80);
     expect(one.length).toBeGreaterThan(1);
     expect(niceTicks(0, 0).length).toBeGreaterThan(1);
+  });
+  it("draws a line through every point", () => {
+    expect(curve([[0, 10], [10, 0]])).toBe("M0.0,10.0C5.0,10.0 5.0,0.0 10.0,0.0");
+    expect(curve([])).toBe("");
+  });
+  it("spreads dates by time and drops labels that would crowd", () => {
+    expect(spreadDates(["2026-01-01", "2026-01-11", "2026-01-20", "2026-01-31"], 4)).toEqual([0, 1, 2, 3]);
+    expect(spreadDates(["2026-01-01", "2026-01-28", "2026-01-30", "2026-01-31"], 4)).toEqual([0, 3]);
+    expect(spreadDates(["2026-01-01"], 4)).toEqual([0]);
   });
   it("spreads labels with both ends", () => {
     expect(spread(3, 4)).toEqual([0, 1, 2]);

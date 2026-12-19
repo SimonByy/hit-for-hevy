@@ -60,12 +60,12 @@ async function PlanScreen() {
             <RetryRow />
           </InsetGroup>
         ) : (
-          <>
-            <PlanCalendar days={plan.days} today={plan.today} />
+          <PlanCalendar days={plan.days} today={plan.today}>
+            {folder}
             <RotationEditor mode="plan" routines={plan.routines.map(({ id, title }) => ({ id, title }))} slots={plan.slots} />
-          </>
+          </PlanCalendar>
         )}
-        {folder}
+        {"error" in plan ? folder : null}
       </div>
     </LargeTitlePage>
   );

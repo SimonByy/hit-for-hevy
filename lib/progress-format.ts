@@ -34,6 +34,12 @@ export function formatKg(kg: number, unit: WeightUnit): string {
   return grouped(value, Math.abs(value) >= 1000 ? 0 : 1);
 }
 
+/** Short enough for a tile: "850", "7.9k", "31k". */
+export function compact(value: number): string {
+  if (value < 1000) return String(Math.round(value));
+  return `${grouped(value / 1000, value < 10_000 ? 1 : 0)}k`;
+}
+
 /** A metric value with its unit: "80 kg", "240 reps". */
 export function formatMetric(metric: Metric, value: number, unit: WeightUnit): string {
   return metric === "reps" ? `${grouped(value, 0)} reps` : `${formatKg(value, unit)} ${unit}`;
@@ -65,7 +71,8 @@ const PERIOD_TEXT: Record<Exclude<Period, "All">, string> = {
   "1Y": "in 1 year",
 };
 
-const during = (period: Period, first: string) => (period === "All" ? `since ${formatMonth(first)}` : PERIOD_TEXT[period]);
+/** "in 3 months", or "since Apr 2025" for everything. */
+export const periodText = (period: Period, first: string) => (period === "All" ? `since ${formatMonth(first)}` : PERIOD_TEXT[period]);
 
 /** "Bench Press est. 1RM: 70 → 80 kg (+14%) in 3 months" */
 export function exerciseSummary(title: string, metric: Metric, points: readonly ExercisePoint[], period: Period, unit: WeightUnit): string {
@@ -75,7 +82,7 @@ export function exerciseSummary(title: string, metric: Metric, points: readonly 
   const name = `${title} ${metric === "e1rm" ? "est. 1RM" : METRIC_LABEL[metric].toLowerCase()}`;
   if (points.length === 1) return `${name}: ${formatMetric(metric, last.value, unit)}, one workout so far`;
   const from = formatMetric(metric, first.value, unit).split(" ")[0];
-  return `${name}: ${from} → ${formatMetric(metric, last.value, unit)}${change(first.value, last.value)} ${during(period, first.date)}`;
+  return `${name}: ${from} → ${formatMetric(metric, last.value, unit)}${change(first.value, last.value)} ${periodText(period, first.date)}`;
 }
 
 /** "Chest volume: 5,200 → 6,100 kg a week (+17%) in 3 months" */
@@ -86,14 +93,14 @@ export function weeklySummary(name: string, metric: "volume" | "reps", points: r
   const label = `${name} ${metric}`;
   if (compared === null) return `${label}: ${formatMetric(metric, points[points.length - 1]?.value ?? 0, unit)} this week`;
   const from = formatMetric(metric, compared.from, unit).split(" ")[0];
-  return `${label}: ${from} → ${formatMetric(metric, compared.to, unit)} a week${change(compared.from, compared.to)} ${during(period, first.date)}`;
+  return `${label}: ${from} → ${formatMetric(metric, compared.to, unit)} a week${change(compared.from, compared.to)} ${periodText(period, first.date)}`;
 }
 
 /** "Overall strength: +8% in 3 months" */
-export function strengthSummary(points: readonly StrengthPoint[], period: Period): string {
+export function strengthSummary(points: readonly StrengthPoint[], period: Period, name = "Overall"): string {
   const first = points[0];
   const last = points[points.length - 1];
-  return first && last ? `Overall strength: ${formatPercent(last.value)} ${during(period, first.date)}` : "";
+  return first && last ? `${name} strength: ${formatPercent(last.value)} ${periodText(period, first.date)}` : "";
 }
 
 /** "Bodyweight: 82 → 80.5 kg (−1.8%) in 3 months", from the 7-day averages. */
@@ -102,7 +109,7 @@ export function bodyweightSummary(points: readonly BodyweightPoint[], period: Pe
   const last = points[points.length - 1];
   if (!first || !last) return "";
   if (points.length === 1) return `Bodyweight: ${formatKg(last.value, unit)} ${unit}, logged once so far`;
-  return `Bodyweight: ${formatKg(first.average, unit)} → ${formatKg(last.average, unit)} ${unit}${change(first.average, last.average)} ${during(period, first.date)}`;
+  return `Bodyweight: ${formatKg(first.average, unit)} → ${formatKg(last.average, unit)} ${unit}${change(first.average, last.average)} ${periodText(period, first.date)}`;
 }
 
 /** Reads a weight the user typed ("82,5" or "82.5") in their unit. Null when it is not a number. */

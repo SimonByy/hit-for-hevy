@@ -199,3 +199,13 @@ Gecontroleerd (57 acties, uitgepakt uit het ondertekende bestand):
 - **Kan Hevy niet gevraagd worden**, dan toont HIT geen voorspelling: zonder de laatste training is dat een gok.
 - **Omzetting**: elke dag training = de routines in volgorde; een week met rustdagen blijft als zevendaagse rotatie.
 - **Progress**: metric is een keuze en geen filter (geen chip, blijft bij Reset). Weekdetail staat alleen in "Your main lifts": beste set en verschil in est. 1RM met de week ervoor.
+
+## D24. Nieuwe look, gekozen door Simon (2026-12-19)
+
+- Keuze uit uitgetekende opties: antraciet als donkere achtergrond, blauw als hoofdkleur, Progress met een groot getal, gevulde lijn en drie tegels, vier tabs met gekleurde chips, main lifts met mini-grafiek, kracht per spiergroep als tegels, Plan met folder, rotatie en vandaag onderaan.
+- **Geen rij met actieve filters en geen Reset meer**: een filter verander je waar je hem kiest.
+- **Het grote getal volgt het aangetikte punt** (week of dag); een tweede tik gaat terug.
+- **Kracht per spiergroep** = dezelfde berekening als Overall, met de 6 meest getrainde lifts van die groep. Main lifts tonen de beste score per week, zodat lijst en groot getal hetzelfde zeggen.
+- **Kleur per spiergroep** staat altijd naast de naam: de zes kleuren zijn voor kleurenblinden niet allemaal te onderscheiden en staan daarom nooit samen zonder naam.
+- Tekst op de hoofdkleur is donker in donkere modus (`--on-accent`); wit op dit blauw leest te slecht.
+- Boven 20 punten is de lijn recht in plaats van gebogen.

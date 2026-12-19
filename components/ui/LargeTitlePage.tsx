@@ -65,7 +65,7 @@ export function LargeTitlePage({ title, left, right, center, children }: LargeTi
         <h1 ref={titleRef} className="mt-1 text-[34px] leading-[41px] font-bold tracking-[0.37px] text-label">
           {title}
         </h1>
-        <div className="mt-4">{children}</div>
+        <div className="page-body mt-4">{children}</div>
       </main>
     </div>
   );

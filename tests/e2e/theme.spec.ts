@@ -11,7 +11,7 @@ test.describe("appearance", () => {
     await page.goto("/connect");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    expect(background).toBe("rgb(0, 0, 0)");
+    expect(background).toBe("rgb(20, 22, 27)");
   });
 
   test("a light cookie wins over a dark device setting", async ({ page, context }) => {

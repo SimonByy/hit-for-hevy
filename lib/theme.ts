@@ -7,7 +7,7 @@ export const THEME_COOKIE = "hit_theme";
 export const THEME_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
 
 /** Same values as the viewport themeColor in app/layout.tsx. */
-export const THEME_COLORS = { light: "#F2F2F7", dark: "#000000" } as const;
+export const THEME_COLORS = { light: "#F2F2F7", dark: "#14161B" } as const;
 
 /** Anything that is not "light" or "dark" means "system". */
 export function parseTheme(value: unknown): Theme {

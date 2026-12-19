@@ -15,6 +15,7 @@ import {
   mainLifts,
   overallStrength,
   periodStart,
+  periodTotals,
   weeklySeries,
   type ExerciseInfos,
   type LoggedSet,
@@ -141,6 +142,18 @@ describe("overallStrength", () => {
     const { points } = overallStrength(workouts, infos, null);
     expect(points[points.length - 1]?.value).toBeCloseTo(10, 6);
   });
+  it("shows the strength of one muscle group", () => {
+    const workouts = [
+      day("2026-11-02", "bench", ["n", 100, 1]),
+      day("2026-11-03", "squat", ["n", 200, 1]),
+      day("2026-11-09", "bench", ["n", 120, 1]),
+      day("2026-11-10", "squat", ["n", 200, 1]),
+    ];
+    const chest = overallStrength(workouts, infos, null, ["Chest"]);
+    expect(chest.lifts).toEqual(["bench"]);
+    expect(chest.points.at(-1)?.value).toBeCloseTo(20, 6);
+    expect(overallStrength(workouts, infos, null, ["Core"]).points).toEqual([]);
+  });
   it("leaves out bodyweight and assisted exercises", () => {
     const workouts = [day("2026-11-02", "assisted", ["n", 40, 5]), day("2026-11-09", "assisted", ["n", 20, 5])];
     expect(overallStrength(workouts, infos, null).points).toEqual([]);
@@ -166,8 +179,21 @@ describe("main lifts", () => {
   });
   it("compares the first and last day of the period", () => {
     const [bench] = liftPeriods(workouts, infos, ["bench"], "2026-11-05");
-    expect(bench?.first).toBeCloseTo(85 * (1 + 5 / 30), 6);
-    expect(bench?.last).toBeCloseTo(105, 6);
+    expect(bench?.scores).toHaveLength(2);
+    expect(bench?.scores[0]).toBeCloseTo(85 * (1 + 5 / 30), 6);
+    expect(bench?.scores[1]).toBeCloseTo(105, 6);
+  });
+  it("uses the best of each week, like the strength chart", () => {
+    const two = [day("2026-11-02", "bench", ["n", 100, 1]), day("2026-11-09", "bench", ["n", 120, 1]), day("2026-11-11", "bench", ["n", 105, 1])];
+    expect(liftPeriods(two, infos, ["bench"], null)[0]?.scores).toEqual([100, 120]);
+    expect(overallStrength(two, infos, null).points.at(-1)?.value).toBeCloseTo(20, 6);
+  });
+  it("counts workouts, PRs and the volume of an average week", () => {
+    // Weeks of 2, 9, 16 and 23 November; today falls in the last one, so that one is left out.
+    const all = periodTotals(workouts, infos, [], null, "2026-11-25");
+    expect(all).toMatchObject({ workouts: 4, prs: 2 });
+    expect(all.weeklyVolume).toBeCloseTo((400 + 425 + 720 + 0) / 3, 6);
+    expect(periodTotals(workouts, infos, ["Back"], null, "2026-11-25")).toEqual({ workouts: 1, prs: 0, weeklyVolume: 0 });
   });
   it("picks the most trained lifts of the chosen muscle groups", () => {
     expect(mainLifts(workouts, infos, [], null)).toEqual(["bench", "pullup"]);

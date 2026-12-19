@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { changeFilters, DEFAULT_FILTERS, parseFilters, search, type Filters } from "@/lib/progress-filters";
-import { bodyweightSummary, exerciseSummary, formatPercent, formatSet, parseWeight, strengthSummary, weeklySummary } from "@/lib/progress-format";
+import { bodyweightSummary, compact, exerciseSummary, formatPercent, formatSet, parseWeight, strengthSummary, weeklySummary } from "@/lib/progress-format";
 import type { ExerciseCount, Muscle, WeekPoint } from "@/lib/stats";
 
 const groups: Record<string, Muscle> = { bench: "Chest", row: "Back" };
@@ -27,10 +27,6 @@ describe("changeFilters", () => {
   it("opens the exercise view on choosing an exercise, and drops groups that hide it", () => {
     const next = changeFilters(from({ muscles: ["Back"] }), { type: "exercise", id: "bench" }, groupOf);
     expect(next).toMatchObject({ view: "exercise", exerciseId: "bench", muscles: [] });
-  });
-  it("resets every filter and keeps the metric", () => {
-    expect(changeFilters(from({ muscles: ["Legs"], metric: "reps" }), { type: "reset" }, groupOf)).toEqual({ ...DEFAULT_FILTERS, metric: "reps" });
-    expect(changeFilters(from({ view: "muscle", period: "All" }), { type: "reset" }, groupOf)).toEqual(DEFAULT_FILTERS);
   });
 });
 
@@ -81,6 +77,7 @@ describe("summaries", () => {
     expect(formatSet(["n", 14.75, 6], "kg")).toBe("14.75 × 6");
     expect(formatSet(["d", null, 12], "kg")).toBe("12 reps drop");
     expect(formatPercent(0)).toBe("0%");
+    expect([949.6, 7881, 9999, 31092].map(compact)).toEqual(["950", "7.9k", "10k", "31k"]);
     expect(parseWeight("82,5", "kg")).toBe(82.5);
     expect(parseWeight("180", "lb")).toBeCloseTo(81.65, 2);
     expect(parseWeight("abc", "kg")).toBeNull();

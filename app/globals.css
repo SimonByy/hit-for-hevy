@@ -12,6 +12,7 @@
   --secondary: rgba(60, 60, 67, 0.6);
   --separator: rgba(60, 60, 67, 0.29);
   --accent: #007aff;
+  --on-accent: #ffffff;
   --destructive: #ff3b30;
   --fill: rgba(118, 118, 128, 0.12);
   --thumb: #ffffff;
@@ -22,51 +23,81 @@
   --ring-sleep: #30b0c7;
   --ring-hrv: #34c759;
   --ring-rhr: #ff9500;
+  --positive: #1e7a3c;
+  --positive-fill: #def5e5;
+  /* One color per muscle group. Always next to its name, never the only sign. */
+  --m-chest: #b85c00;
+  --m-back: #0a63c9;
+  --m-shoulders: #007a6b;
+  --m-arms: #b8327a;
+  --m-legs: #2c7a33;
+  --m-core: #8a6500;
+  --m-other: #6b6b72;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #000000;
-  --group: #1c1c1e;
-  --sheet: #1c1c1e;
-  --group-on-sheet: #2c2c2e;
+  --bg: #14161b;
+  --group: #1f2229;
+  --sheet: #1f2229;
+  --group-on-sheet: #2b2f38;
   --label: #ffffff;
   --secondary: rgba(235, 235, 245, 0.6);
-  --separator: rgba(84, 84, 88, 0.65);
-  --accent: #0a84ff;
+  --separator: rgba(120, 126, 140, 0.38);
+  --accent: #3b9dff;
+  --on-accent: #0b0d11;
   --destructive: #ff453a;
   --fill: rgba(118, 118, 128, 0.24);
-  --thumb: #636366;
+  --thumb: #4a505d;
   --switch-off: rgba(120, 120, 128, 0.32);
   --switch-on: #30d158;
   --success: #30d158;
-  --tab-bar: #161616;
+  --tab-bar: #191c22;
   --ring-sleep: #40c8e0;
   --ring-hrv: #30d158;
   --ring-rhr: #ff9f0a;
+  --positive: #5fe08a;
+  --positive-fill: #1d3b2a;
+  --m-chest: #ff9f45;
+  --m-back: #4aa8ff;
+  --m-shoulders: #35d0ba;
+  --m-arms: #ff7ab0;
+  --m-legs: #6ddb74;
+  --m-core: #ffd257;
+  --m-other: #a3a8b4;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #000000;
-    --group: #1c1c1e;
-    --sheet: #1c1c1e;
-    --group-on-sheet: #2c2c2e;
+    --bg: #14161b;
+    --group: #1f2229;
+    --sheet: #1f2229;
+    --group-on-sheet: #2b2f38;
     --label: #ffffff;
     --secondary: rgba(235, 235, 245, 0.6);
-    --separator: rgba(84, 84, 88, 0.65);
-    --accent: #0a84ff;
+    --separator: rgba(120, 126, 140, 0.38);
+    --accent: #3b9dff;
+    --on-accent: #0b0d11;
     --destructive: #ff453a;
     --fill: rgba(118, 118, 128, 0.24);
-    --thumb: #636366;
+    --thumb: #4a505d;
     --switch-off: rgba(120, 120, 128, 0.32);
     --switch-on: #30d158;
     --success: #30d158;
-    --tab-bar: #161616;
+    --tab-bar: #191c22;
     --ring-sleep: #40c8e0;
     --ring-hrv: #30d158;
     --ring-rhr: #ff9f0a;
+    --positive: #5fe08a;
+    --positive-fill: #1d3b2a;
+    --m-chest: #ff9f45;
+    --m-back: #4aa8ff;
+    --m-shoulders: #35d0ba;
+    --m-arms: #ff7ab0;
+    --m-legs: #6ddb74;
+    --m-core: #ffd257;
+    --m-other: #a3a8b4;
   }
 }
 
@@ -77,6 +108,9 @@
   --color-secondary: var(--secondary);
   --color-separator: var(--separator);
   --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-positive: var(--positive);
+  --color-positive-fill: var(--positive-fill);
   --color-destructive: var(--destructive);
   --color-fill: var(--fill);
   --color-thumb: var(--thumb);
@@ -174,6 +208,11 @@ body {
 .sheet-surface {
   background: var(--sheet);
   --color-group: var(--group-on-sheet);
+}
+
+/* The page already has a side margin, so groups directly on it use the full width, like on every tab. */
+.page-body > .mx-4 {
+  margin-inline: 0;
 }
 
 .no-scrollbar {

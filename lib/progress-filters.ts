@@ -20,8 +20,7 @@ export type FilterChange =
   | { type: "onlyMuscle"; muscle: Muscle }
   | { type: "exercise"; id: string | null }
   | { type: "period"; period: Period }
-  | { type: "metric"; metric: Metric }
-  | { type: "reset" };
+  | { type: "metric"; metric: Metric };
 
 /** Applies one tap. Keeps the layers consistent: an exercise outside the chosen groups is let go. */
 export function changeFilters(filters: Filters, change: FilterChange, muscleOfExercise: (id: string) => Muscle | null): Filters {
@@ -48,9 +47,6 @@ export function changeFilters(filters: Filters, change: FilterChange, muscleOfEx
       return { ...filters, period: change.period };
     case "metric":
       return { ...filters, metric: change.metric };
-    case "reset":
-      // The metric is a choice of what to show, not a filter: it stays.
-      return { ...DEFAULT_FILTERS, metric: filters.metric };
   }
 }
 

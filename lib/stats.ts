@@ -36,6 +36,17 @@ export function muscleOf(hevyMuscle: string): Muscle {
   return MUSCLE_OF[hevyMuscle] ?? "Other";
 }
 
+/** The color of each group, set in globals.css for light and dark. */
+export const MUSCLE_COLOR: Record<Muscle, string> = {
+  Chest: "var(--m-chest)",
+  Back: "var(--m-back)",
+  Shoulders: "var(--m-shoulders)",
+  Arms: "var(--m-arms)",
+  Legs: "var(--m-legs)",
+  Core: "var(--m-core)",
+  Other: "var(--m-other)",
+};
+
 export const METRICS = ["e1rm", "heaviest", "volume", "reps"] as const;
 export type Metric = (typeof METRICS)[number];
 
@@ -237,7 +248,7 @@ export const MAIN_LIFTS = 6;
 const LIFT_STALE_DAYS = 42;
 
 /**
- * Overall strength in % since the start of the period. Per week, the average change in est. 1RM of the
+ * Strength in % since the start of the period, for everything or for some muscle groups. Per week, the average change in est. 1RM of the
  * main lifts (the 6 most trained ones in the period). Adding up kilos would jump whenever a lift starts or
  * stops; averaging each lift's own change does not.
  */
@@ -245,11 +256,13 @@ export function overallStrength(
   workouts: readonly LoggedWorkout[],
   infos: ExerciseInfos,
   from: string | null,
+  muscles: readonly Muscle[] = [],
 ): { points: StrengthPoint[]; lifts: string[] } {
   const series = exerciseCounts(
     workouts.filter((workout) => from === null || workout.date >= from),
     infos,
   )
+    .filter((exercise) => muscles.length === 0 || muscles.includes(exercise.muscle))
     .filter((exercise) => hasOneRepMax(infos[exercise.id]?.type ?? ""))
     .map((exercise) => ({
       ...exercise,
@@ -334,24 +347,48 @@ export function lastUsed(workouts: readonly LoggedWorkout[], id: string): { date
   return { date: day.date, set };
 }
 
-/** Each lift on its first and its last day in the period. */
+/** Each lift with its best score of every week it was trained in the period, oldest first: what strength is based on too. */
 export function liftPeriods(
   workouts: readonly LoggedWorkout[],
   infos: ExerciseInfos,
   ids: readonly string[],
   from: string | null,
-): { id: string; title: string; measure: LiftMeasure; first: number; last: number }[] {
+): { id: string; title: string; measure: LiftMeasure; scores: number[] }[] {
   return ids.flatMap((id) => {
     const type = infos[id]?.type ?? "weight_reps";
     const all = setsOf(workouts, id);
     const measure = measureOf(type, all);
-    const scores = all
-      .filter((day) => from === null || day.date >= from)
-      .flatMap((day) => scoreOf(measure, type, day.sets) ?? []);
-    const first = scores[0];
-    const last = scores[scores.length - 1];
-    return first === undefined || last === undefined ? [] : [{ id, title: infos[id]?.title ?? "Exercise", measure, first, last }];
+    const weeks = new Map<string, number>();
+    for (const day of all) {
+      const score = from === null || day.date >= from ? scoreOf(measure, type, day.sets) : null;
+      const week = weekStart(day.date);
+      if (score !== null) weeks.set(week, Math.max(weeks.get(week) ?? 0, score));
+    }
+    const scores = [...weeks.values()];
+    return scores.length === 0 ? [] : [{ id, title: infos[id]?.title ?? "Exercise", measure, scores }];
   });
+}
+
+/** Workouts, PRs in est. 1RM and the average volume of a complete week, for everything or some muscle groups. */
+export function periodTotals(
+  workouts: readonly LoggedWorkout[],
+  infos: ExerciseInfos,
+  muscles: readonly Muscle[],
+  from: string | null,
+  today: string,
+): { workouts: number; prs: number; weeklyVolume: number } {
+  const counts = (id: string) => muscles.length === 0 || muscles.includes(muscleOf(infos[id]?.muscle ?? "other"));
+  const period = workouts.filter((workout) => (from === null || workout.date >= from) && workout.date <= today);
+  const done = period.filter((workout) => workout.exercises.some((e) => counts(e.id) && e.sets.some(isWork)));
+  const trained = new Set(period.flatMap((workout) => workout.exercises.map((e) => e.id)).filter(counts));
+  let prs = 0;
+  for (const id of trained) {
+    prs += exerciseSeries(workouts, id, infos[id]?.type ?? "weight_reps", "e1rm", from).filter((point) => point.pr).length;
+  }
+  const weeks = weeklySeries(workouts, infos, muscles, "volume", from, today);
+  const full = weeks.filter((week) => !week.partial);
+  const used = full.length > 0 ? full : weeks;
+  return { workouts: done.length, prs, weeklyVolume: used.reduce((sum, week) => sum + week.value, 0) / Math.max(1, used.length) };
 }
 
 /** Each lift trained in the week of `monday`: its best set, and the change against the week before. */

@@ -86,7 +86,7 @@ for (const scheme of ["light", "dark"]) {
   const base = `http://localhost:${process.env.PORT ?? 3000}`;
   if (SET === "progress") {
     await page.goto(`${base}/progress`, { waitUntil: "networkidle" });
-    await page.getByText(/^Overall strength:/).first().waitFor({ timeout: 60_000 });
+    await page.getByText("Overall strength", { exact: true }).waitFor({ timeout: 60_000 });
     await page.screenshot({ path: `docs/screenshots/8-progress-${scheme}.png` });
     await page.getByRole("searchbox").fill("bench");
     await page.getByRole("button", { name: /^Bench Press/ }).first().click();

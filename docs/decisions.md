@@ -230,3 +230,8 @@ Gecontroleerd (57 acties, uitgepakt uit het ondertekende bestand):
 - **Wekker = pg_cron in Supabase**, elke 5 minuten: Vercel Hobby kan maar een keer per dag. Het adres `/api/reminders/send` heeft geen geheim: het neemt niets aan, zegt niets terug en verstuurt alleen wat op dat moment toch moest, elk hoogstens een keer per dag. Geheimen horen alleen in omgevingsvariabelen, dus niet in de database.
 - Rustdag of al getraind: geen melding. Hevy niet bereikbaar: om de 5 minuten opnieuw, tot 2 uur na het tijdstip. Toestel weg (404/410): adres wordt gewist.
 - Het push-adres komt van de browser. De server post alleen naar de diensten van Apple, Google, Mozilla en Microsoft.
+
+## D27. Nieuw logo (2026-12-20)
+
+- Ontwerp van Simon: een halter met een roos in het midden. Gekozen versie (B): grotere roos met een stip, een dikke schijf per kant, en blauw. Rood betekent in de app verwijderen en zou naast een gehaalde set als een fout lezen.
+- Een tekening voor alles (`lib/logo.tsx`): app-icoon, welkomstscherm en favicon. Naast een gehaalde set staat alleen de roos.

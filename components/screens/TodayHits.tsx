@@ -36,7 +36,7 @@ export function TodayHits({ title, hits, unit, checking = false }: { title: stri
                 <li key={n} className="tnum flex min-h-[32px] items-center gap-3 text-[15px] leading-[20px]">
                   <span className="w-11 shrink-0 text-secondary">Set {n + 1}</span>
                   <span className="min-w-0 flex-1 text-label">{formatSet(set, unit)}</span>
-                  {hit === null ? null : hit ? <TargetMark size={24} order={++order} label="Target hit" /> : <TargetMissed />}
+                  {hit === null ? null : hit ? <TargetMark size={22} order={++order} label="Target hit" /> : <TargetMissed />}
                 </li>
               ))}
             </ul>

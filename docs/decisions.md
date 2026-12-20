@@ -243,3 +243,10 @@ Gecontroleerd (57 acties, uitgepakt uit het ondertekende bestand):
 - Plan toont de sets meteen en vraagt de hits pas op als je een dag opent (`/api/hits`), want dat kost een Hevy-verzoek per oefening.
 - Onderaan Plan staat vandaag alleen zolang de training nog moet gebeuren en er geen andere dag gekozen is: Plan is om te plannen.
 - Oefeningen zonder reps (plank, lopen) staan er met alleen hun naam.
+
+## D29. Kortere notities in Hevy, warm-ups zelf kiezen (2026-12-20)
+
+- Stijl van Simon: `Set 1: 🎯 82 x 6`. Zonder de vorige keer, want die toont Hevy zelf tijdens de training. Wijzigt het formaat uit D10.
+- **Warm-ups kiest de gebruiker zelf.** HIT toont en schrijft er geen, tenzij "Advise warm-ups" aanstaat in Settings (standaard uit). Dan: `Warm-up: 🔥 42.5 x 5`.
+- HIT herkent zijn eigen regels aan het volledige formaat, zodat eigen tekst met een emoji blijft staan, en ook nog de oude regels met `| 🎯`. Die worden bij de volgende Add to Hevy vervangen.
+- Eigen aanpassingen blijven nu 14 dagen bewaard. Eerst verdwenen ze bij de volgende Add to Hevy, waardoor de hits van gisteren achteraf konden veranderen. De notities zelf worden gewist bij de eerste Add to Hevy op een latere dag.

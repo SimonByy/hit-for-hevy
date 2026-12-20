@@ -127,7 +127,7 @@ describe("fuzz: targets", () => {
       const note = buildTargetNote(targets, unit);
       if (note !== null) {
         expect(bad(note), where).toBe(false);
-        const mine = [pick(["seat 4", "line 1\nline 2", "", "🎯 my own target", "  "]), ...(chance(0.3) ? ["second"] : [])];
+        const mine = [pick(["seat 4", "line 1\nline 2", "", "🎯 my own target", "Set 1: slow", "Warm-up: 66 x 3", "  "]), ...(chance(0.3) ? ["second"] : [])];
         const merged = mergePinnedNotes(mine, note);
         expect(mergePinnedNotes(merged, note)).toEqual(merged);
         expect(stripTargets(merged)).toEqual(mine);

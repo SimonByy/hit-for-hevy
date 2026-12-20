@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { SetTarget } from "@/lib/progression";
 import {
-  TARGET_MARK,
   buildTargetNote,
   formatLine,
   formatWeight,
+  isTargetLine,
   mergePinnedNotes,
   stripTargets,
 } from "@/lib/notes";
@@ -40,11 +40,11 @@ const drop: SetTarget = {
 };
 
 const EXAMPLE_NOTE = [
-  "Warm-up: 40 x 5 | 🎯 42.5 x 5",
-  "Set 1: 86 x 6 | 🎯 86 x 7",
-  "Set 2: 86 x 6 | 🎯 86 x 7",
-  "Failure: 80 x 8 | 🎯 80 x 9",
-  "Drop: 60 x 10 | 🎯 60 x 11",
+  "Warm-up: 🔥 42.5 x 5",
+  "Set 1: 🎯 86 x 7",
+  "Set 2: 🎯 86 x 7",
+  "Failure: 🎯 80 x 9",
+  "Drop: 🎯 60 x 11",
 ].join("\n");
 
 describe("buildTargetNote", () => {
@@ -71,11 +71,11 @@ describe("formatLine", () => {
       target: { weightKg: null, reps: 13 },
       reason: "plus_one",
     };
-    expect(formatLine(t, "kg")).toBe("Set 1: 12 reps | 🎯 13 reps");
+    expect(formatLine(t, "kg")).toBe("Set 1: 🎯 13 reps");
   });
 
-  it("uses an en dash when there is no basis", () => {
-    expect(formatLine({ ...set1, basis: null, reason: "no_history" }, "kg")).toBe("Set 1: – | 🎯 86 x 7");
+  it("shows only the goal, not what was done last time", () => {
+    expect(formatLine({ ...set1, basis: null, reason: "no_history" }, "kg")).toBe("Set 1: 🎯 86 x 7");
   });
 });
 
@@ -118,8 +118,17 @@ describe("stripTargets", () => {
     expect(stripTargets([EXAMPLE_NOTE])).toEqual([]);
   });
 
-  it("keeps the marker constant as the spec defines it", () => {
-    expect(TARGET_MARK).toBe("| 🎯");
+  it("knows its own lines, old and new, and leaves the user's lines alone", () => {
+    for (const line of ["Set 1: 86 x 6 | 🎯 86 x 7", "Warm-up: – | 🎯 40 x 5", "Set 12: 🎯 13 reps", "Warm-up 2: 🔥 60 x 3", " Drop: 🎯 60 x 11"]) {
+      expect(isTargetLine(line), line).toBe(true);
+    }
+    for (const line of ["🎯 my own target", "Set 1: slow", "Warm-up: 66 x 3", "Goal 🎯 100", "Set 1: 🎯 pause at the bottom", "Set 1: 🎯 86 x 7 slow", "My Set 1: 🎯 5", "🔥", ""]) {
+      expect(isTargetLine(line), line).toBe(false);
+    }
+  });
+
+  it("replaces lines in the old style by the new one", () => {
+    expect(mergePinnedNotes(["seat 4\nSet 1: 86 x 6 | 🎯 86 x 7"], "Set 1: 🎯 86 x 8")).toEqual(["seat 4", "Set 1: 🎯 86 x 8"]);
   });
 });
 

@@ -28,11 +28,11 @@ Live: **https://hit-for-hevy.vercel.app** (open it on your iPhone and add it to 
 4. **Tap Add to Hevy.** The targets go into the exercise notes of your routine, like this:
 
    ```
-   Set 1: 86 x 6 | 🎯 86 x 7
-   Set 2: 86 x 6 | 🎯 86 x 7
+   Set 1: 🎯 86 x 7
+   Set 2: 🎯 86 x 7
    ```
 
-   Only HIT's own lines (marked with `| 🎯`) are replaced. Your own notes, such as "seat 4", always stay. **Undo** puts the routine back the same day.
+   Only HIT's own lines are replaced. Your own notes, such as "seat 4", always stay. **Undo** puts the routine back the same day.
 5. **Your sleep (optional).** On iPhone, a Shortcut sends last night's sleep, heart rate variability and resting heart rate from Apple Health. On Android, the open source app [Life Dashboard](https://github.com/owen282000/life-dashboard-companion-app) sends them from Health Connect. The app walks you through both. Today shows them as three rings under **Last night**: sleep against 8 hours, HRV and resting heart rate against *your own* normal. After a rough night, HIT offers **Match last time**, **Move workout** or **Skip**. You can also just tell it how you feel.
 6. **Look ahead or back.** Swipe, or use the arrows around **Today**, to move a week back or ahead. Past days show what you logged and which targets you hit. Later days show that workout's targets as two plans, **Rough night** (match last time) and **Good night** (one step further). They go into Hevy only on the day itself.
 7. **Plan.** A week strip shows what you logged and what comes next. Tap a day for its exercises, with the targets you hit on past days. Below it you change the folder and the rotation.
@@ -50,7 +50,7 @@ No AI and no paid APIs: the same history always gives the same target.
 - **Basis:** what you did last session. If that was 2 or more reps below the average of your last 3 sessions at that weight, the average is used instead, so one off day doesn't set you back.
 - **In range:** one more rep than the basis.
 - **Top of the range:** add one weight step and go back to the bottom of the range.
-- **Warm-ups:** 50% × 5 (one set), 50% × 5 and 70% × 3 (two sets), or 40% × 6, 60% × 4 and 80% × 2 (three sets) of the first work set. **Drop sets:** 75% of the set before, one more rep.
+- **Warm-ups:** yours to pick. Turn on **Advise warm-ups** in Settings to get them too (`Warm-up: 🔥 42.5 x 5`): 50% × 5 (one set), 50% × 5 and 70% × 3 (two sets), or 40% × 6, 60% × 4 and 80% × 2 (three sets) of the first work set. **Drop sets:** 75% of the set before, one more rep.
 - **Recovery:** a bad night is under 6 hours of sleep, or HRV low and resting heart rate high compared with *your own* last 28 days (at least 14 values from the same source). Two bad nights in a row means match last time. Values are never compared between people or devices, and nothing here is medical advice.
 
 - **Progress:** strength is the growth of your best set per week, so more weight and more reps both count. Under the hood it compares est. 1RM, from the Epley formula on sets of up to 12 reps. For one week it compares with the week before. Warm-ups never count. Overall strength is the average change in est. 1RM of your 6 most trained lifts. The running week is shown but left out of trends.

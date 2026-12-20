@@ -30,6 +30,12 @@ describe("applySetEdits", () => {
     expect(applySetEdits(before, [], "kg")).toBe(before);
   });
 
+  it("skips a warm-up the user now picks alone, and keeps the other changes", () => {
+    const before = [exercise("weight", [{ ...set("Warm-up", 40, 5), type: "warmup", target: null, reason: "own_warmup" }, set("Set 1", 86, 9)])];
+    const after = applySetEdits(before, [{ exercise: 0, set: 0, weightKg: 50, reps: 5 }, { exercise: 0, set: 1, weightKg: 90, reps: 6 }], "kg");
+    expect(after[0]?.note).toBe("Set 1: 🎯 90 x 6");
+  });
+
   it("puts the user's numbers in and rebuilds only that note", () => {
     const before = routine();
     const after = applySetEdits(before, [{ exercise: 0, set: 1, weightKg: 80, reps: 10 }], "kg");

@@ -209,7 +209,7 @@ describe("a bodyweight exercise last done without extra weight", () => {
     expect(warmup?.target).toBeNull();
     expect(work?.target).toEqual({ weightKg: 0, reps: 9 });
     expect(explain(work!, ctx())).toBe("You did 8 reps last time, so try one more rep.");
-    expect(buildTargetNote([warmup!, work!], "kg")).toBe("Set 1: 8 reps | 🎯 9 reps");
+    expect(buildTargetNote([warmup!, work!], "kg")).toBe("Set 1: 🎯 9 reps");
   });
   it("adds weight again at the top of the range", () => {
     const [warmup, work] = computeTargets(plan, last(10), ctx());

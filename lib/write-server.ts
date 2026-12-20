@@ -4,7 +4,8 @@ import { mapHevyError, jsonError } from "@/lib/api";
 import { hevyFetch } from "@/lib/hevy/client";
 import { HevyApiError } from "@/lib/hevy/errors";
 import { applySetEdits, type SetEdit } from "@/lib/edits";
-import { mergePinnedNotes, TARGET_MARK } from "@/lib/notes";
+import { isTargetLine, mergePinnedNotes } from "@/lib/notes";
+import { addDays } from "@/lib/schedule";
 import {
   buildPutBody,
   notesOf,
@@ -39,6 +40,8 @@ export class WriteError extends Error {
     this.code = code;
   }
 }
+
+const KEEP_EDITS_DAYS = 14;
 
 export type ApplyResult = { status: "unchanged"; backupId: string | null } | { status: "written"; backupId: string };
 export type UndoResult = { status: "undone" };
@@ -116,8 +119,10 @@ export async function applyTargets(
 
   const { localDate } = await readClock(settings.timezone);
   const db = getDb();
-  // Undo only works on the same day: older backups are no longer needed (D10: keep data short).
-  await db.from("note_backups").delete().eq("user_id", userId).lt("local_date", localDate);
+  // Undo only works on the same day, so older notes go (D10: keep data short). The user's own changes stay as
+  // long as Plan shows those days, to know which targets were hit.
+  await db.from("note_backups").delete().eq("user_id", userId).lt("local_date", addDays(localDate, -KEEP_EDITS_DAYS));
+  await db.from("note_backups").update({ notes_before: [], notes_after: [] }).eq("user_id", userId).lt("local_date", localDate);
   const { data: backup, error: insertError } = await db
     .from("note_backups")
     .insert({
@@ -161,9 +166,9 @@ export async function applyTargets(
   return { status: "written", backupId };
 }
 
-/** Our target note inside a list of notes: the lines with the marker, or null. */
+/** Our target note inside a list of notes: the lines HIT wrote, or null. */
 function targetNoteOf(notes: string[]): string | null {
-  const lines = notes.flatMap((note) => note.split("\n")).filter((line) => line.includes(TARGET_MARK));
+  const lines = notes.flatMap((note) => note.split("\n")).filter(isTargetLine);
   return lines.length > 0 ? lines.join("\n") : null;
 }
 

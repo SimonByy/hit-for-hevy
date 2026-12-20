@@ -50,7 +50,7 @@ export function PlanPreview({
               No targets for timed, distance or assisted exercises
             </div>
           ) : (
-            exercise.targets.map((target, j) => <TargetRow key={j} target={target} unit={unit} />)
+            exercise.targets.map((target, j) => (target.reason === "own_warmup" ? null : <TargetRow key={j} target={target} unit={unit} />))
           )}
         </InsetGroup>
       ))}

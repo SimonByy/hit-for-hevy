@@ -14,6 +14,7 @@ import { Row } from "@/components/ui/Row";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Stepper } from "@/components/ui/Stepper";
 import { StatusDot } from "@/components/ui/StatusDot";
+import { Switch } from "@/components/ui/Switch";
 
 type SettingsInitial = {
   goal: Goal | null;
@@ -21,6 +22,7 @@ type SettingsInitial = {
   rep_min: number;
   rep_max: number;
   weight_step_kg: number;
+  advise_warmups: boolean;
 };
 
 type Patch = {
@@ -29,6 +31,7 @@ type Patch = {
   rep_min?: number;
   rep_max?: number;
   weight_step_kg?: number;
+  advise_warmups?: boolean;
 };
 
 const GOALS = [
@@ -67,6 +70,7 @@ export function SettingsForm({
   const [repMin, setRepMin] = useState(initial.rep_min);
   const [repMax, setRepMax] = useState(initial.rep_max);
   const [stepKg, setStepKg] = useState(initial.weight_step_kg);
+  const [adviseWarmups, setAdviseWarmups] = useState(initial.advise_warmups);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
@@ -142,6 +146,11 @@ export function SettingsForm({
     const kg = weightStepKgFromDisplay(displayValue, unit);
     setStepKg(kg);
     queueSave({ weight_step_kg: kg }, DEBOUNCE_MS);
+  }
+
+  function changeAdviseWarmups(next: boolean) {
+    setAdviseWarmups(next);
+    queueSave({ advise_warmups: next }, 0);
   }
 
   async function onDisconnect() {
@@ -227,6 +236,13 @@ export function SettingsForm({
               onChange={changeWeightStep}
             />
           }
+        />
+      </InsetGroup>
+
+      <InsetGroup footer="Adds a weight and reps for your warm-up sets, on Today and in your Hevy notes. Off means you pick them yourself.">
+        <Row
+          label="Advise warm-ups"
+          trailing={<Switch label="Advise warm-ups" checked={adviseWarmups} onChange={changeAdviseWarmups} />}
         />
       </InsetGroup>
 

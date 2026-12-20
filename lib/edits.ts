@@ -31,6 +31,8 @@ export function applySetEdits(
     const target = ex?.targets[edit.set];
     if (!ex || !target || ex.kind === "skip") throw new SetEditError();
     if ((ex.kind === "weight") !== (edit.weightKg !== null)) throw new SetEditError();
+    // Advice on warm-ups was turned off after this change was made.
+    if (target.reason === "own_warmup") continue;
     target.target = { weightKg: edit.weightKg, reps: edit.reps };
     target.edited = true;
     touched.add(edit.exercise);

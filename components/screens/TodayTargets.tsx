@@ -339,15 +339,17 @@ export function TodayTargets({
               No targets for timed, distance or assisted exercises
             </div>
           ) : (
-            exercise.targets.map((target, j) => (
-              <TargetRow
-                key={j}
-                target={target}
-                unit={unit}
-                own={own[`${i}:${j}`]}
-                onEdit={() => setEditing({ exercise: i, set: j })}
-              />
-            ))
+            exercise.targets.map((target, j) =>
+              target.reason === "own_warmup" ? null : (
+                <TargetRow
+                  key={j}
+                  target={target}
+                  unit={unit}
+                  own={own[`${i}:${j}`]}
+                  onEdit={() => setEditing({ exercise: i, set: j })}
+                />
+              ),
+            )
           )}
         </InsetGroup>
       ))}

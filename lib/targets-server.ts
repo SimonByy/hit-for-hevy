@@ -64,6 +64,8 @@ export type TargetSettings = {
   unit: WeightUnit;
   defaultRepRange: { min: number; max: number };
   defaultStepKg: number;
+  /** Off: the user picks their own warm-ups, and HIT shows and writes none. */
+  adviseWarmups: boolean;
   /** Per-exercise step overrides, keyed by exercise template id. */
   stepOverrides: ReadonlyMap<string, number>;
 };
@@ -87,7 +89,7 @@ export async function loadTargetSettings(userId: string): Promise<TargetSettings
     db.from("users").select("timezone").eq("id", userId).maybeSingle(),
     db
       .from("settings")
-      .select("goal, unit, rep_min, rep_max, weight_step_kg")
+      .select("goal, unit, rep_min, rep_max, weight_step_kg, advise_warmups")
       .eq("user_id", userId)
       .maybeSingle(),
     db.from("exercise_steps").select("exercise_template_id, step_kg").eq("user_id", userId),
@@ -108,6 +110,7 @@ export async function loadTargetSettings(userId: string): Promise<TargetSettings
     unit: settings.data.unit as WeightUnit,
     defaultRepRange: { min: Number(settings.data.rep_min), max: Number(settings.data.rep_max) },
     defaultStepKg: Number(settings.data.weight_step_kg),
+    adviseWarmups: settings.data.advise_warmups === true,
     stepOverrides: overrides,
   };
 }
@@ -204,7 +207,10 @@ function targetsFromInputs(
     badNightsInARow: options.badNightsInARow ?? 0,
     unit: settings.unit,
   };
-  const targets = computeTargets(planFromExercise(ex), sessions, ctx, setsBefore(routine, ex));
+  // Every set keeps its place in the list: changes point at it.
+  const targets = computeTargets(planFromExercise(ex), sessions, ctx, setsBefore(routine, ex)).map(
+    (t): SetTarget => (t.type === "warmup" && !settings.adviseWarmups ? { ...t, target: null, reason: "own_warmup" } : t),
+  );
 
   let explanation: string;
   if (kind === "skip") {

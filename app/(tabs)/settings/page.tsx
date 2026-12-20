@@ -53,6 +53,7 @@ async function SettingsScreen() {
           rep_min: viewer.settings.rep_min,
           rep_max: viewer.settings.rep_max,
           weight_step_kg: viewer.settings.weight_step_kg,
+          advise_warmups: viewer.settings.advise_warmups,
         }}
         hevyUsername={viewer.hevyUsername}
       />

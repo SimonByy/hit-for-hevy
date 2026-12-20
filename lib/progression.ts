@@ -19,7 +19,7 @@ export type Ctx = {
 export type Reason =
   | "match_choice" | "two_bad_nights" | "bad_night_failure"
   | "top_of_range" | "plus_one"
-  | "warmup" | "drop" | "no_history" | "skipped_kind" | "extra_warmup";
+  | "warmup" | "drop" | "no_history" | "skipped_kind" | "extra_warmup" | "own_warmup";
 export type SetTarget = {
   type: SetType;
   label: string; // "Warm-up", "Warm-up 1", "Set 1", "Failure", "Drop 2"...

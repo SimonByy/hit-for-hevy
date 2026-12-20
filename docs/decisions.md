@@ -223,7 +223,7 @@ Gecontroleerd (57 acties, uitgepakt uit het ondertekende bestand):
 
 - **Targets hit** (mock-up B, keuze van Simon): na de training een kaart met "5 of 7 targets hit" en meteen alle werksets, het teken van de app naast elke gehaalde set, een lege ring als het net niet lukte. Volgende training en volgende targets staan onderaan.
 - **De targets van vanochtend worden opnieuw berekend** uit de geschiedenis van voor de training, met dezelfde keuze. Alleen eigen aanpassingen worden bewaard (`note_backups.edits`). Zo werkt het ook zonder "Add to Hevy".
-- **Gehaald** = minstens het gewicht en minstens de reps. Zwaarder met minder reps telt als de est. 1RM minstens even hoog is. Sets worden op volgorde vergeleken; warm-ups en niet gedane sets tellen niet.
+- **Gehaald** = minstens het gewicht en minstens de reps. Meer gewicht dan het doel telt altijd, ook met minder reps (vraag van Simon na zijn eerste training ermee). Sets worden op volgorde vergeleken; warm-ups en niet gedane sets tellen niet.
 - **Plateau-regel weg** (vraag van Simon): het doel is altijd de volgende stap. Het trainingsdoel (Cut, Maintain, Bulk) verandert daardoor niets meer aan de targets.
 - **Tempo bij Goals**: rechte lijn door de laatste 12 weken. Kracht minstens 4 weken met gegevens over 21 dagen, lichaamsgewicht minstens 3 over 14 dagen, laatste punt hoogstens 28 dagen oud, hoogstens 2 jaar vooruit. Anders tonen we niets.
 - **Ochtendmelding** met web push (gratis, geen app store nodig). Op iPhone alleen vanaf het beginscherm (iOS 16.4+).
@@ -241,5 +241,5 @@ Gecontroleerd (57 acties, uitgepakt uit het ondertekende bestand):
 - Vraag van Simon: gisteren toonde nog "Legs done" zonder hits. Today en Plan gebruiken nu voor elke voorbije dag dezelfde kaart.
 - De targets van die dag worden opnieuw berekend met de geschiedenis, nacht, keuze en eigen aanpassingen van toen, maar met de routine en instellingen van nu. Een routine die sindsdien veranderd is, kan dus een ander doel geven. Eigen aanpassingen van voor 20 december zijn niet bewaard.
 - Plan toont de sets meteen en vraagt de hits pas op als je een dag opent (`/api/hits`), want dat kost een Hevy-verzoek per oefening.
-- Is in Plan een andere dag gekozen, dan staat vandaag niet meer onderaan.
+- Onderaan Plan staat vandaag alleen zolang de training nog moet gebeuren en er geen andere dag gekozen is: Plan is om te plannen.
 - Oefeningen zonder reps (plank, lopen) staan er met alleen hun naam.

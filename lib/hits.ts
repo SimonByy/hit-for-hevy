@@ -1,4 +1,4 @@
-import { estimate1RM, type LoggedExercise, type LoggedSet } from "@/lib/stats";
+import type { LoggedExercise, LoggedSet } from "@/lib/stats";
 import type { ExerciseTargets } from "@/lib/targets-server";
 
 /** One logged work set. hit null = there was no target for it. */
@@ -8,18 +8,12 @@ export type Hits = { exercises: { title: string; sets: HitSet[] }[]; hit: number
 /** Pounds are shown with one decimal, so a weight can differ this much from its target and still be the same. */
 const SAME_KG = 0.06;
 
-/**
- * A target is hit with at least its weight and its reps. Heavier with fewer reps counts too, when the set was at
- * least as strong (est. 1RM).
- */
+/** A target is hit with at least its weight and its reps, or with more weight: going up always counts, also with fewer reps. */
 export function isHit([, kg, reps]: LoggedSet, target: { weightKg: number | null; reps: number }): boolean {
   const weight = kg ?? 0;
   const wanted = target.weightKg ?? 0;
   if (!reps || weight < wanted - SAME_KG) return false;
-  if (reps >= target.reps) return true;
-  const done = weight > wanted + SAME_KG ? estimate1RM(weight, reps) : null;
-  const asked = estimate1RM(wanted, target.reps);
-  return done !== null && asked !== null && done >= asked;
+  return reps >= target.reps || weight > wanted + SAME_KG;
 }
 
 /**

@@ -14,7 +14,7 @@ import type { WeightUnit } from "@/lib/units";
 
 /**
  * A week strip with the plan per day. Tap a day to see its workout right below, again to close it. Then the
- * rest of the page (`children`). Without a picked day, today's workout is at the bottom. `days` starts on a Monday.
+ * rest of the page (`children`). Without a picked day, today's workout is at the bottom while it is still to do. `days` starts on a Monday.
  */
 export function PlanCalendar({
   days,
@@ -42,6 +42,7 @@ export function PlanCalendar({
   const shown = days.slice(week * 7, week * 7 + 7);
   const day = days.find((candidate) => candidate.date === picked) ?? null;
   const now = days.find((candidate) => candidate.date === today) ?? null;
+  const toDo = now?.workouts.filter((workout) => !workout.done) ?? [];
   const first = shown[0]?.date ?? today;
   const last = shown[6]?.date ?? today;
 
@@ -102,7 +103,7 @@ export function PlanCalendar({
       </section>
       <div aria-live="polite">{day !== null ? <DayDetail key={day.date} day={day} unit={unit} /> : null}</div>
       {children}
-      {now !== null && day === null ? <DayDetail day={now} unit={unit} /> : null}
+      {now !== null && day === null && toDo.length > 0 ? <DayDetail day={{ ...now, workouts: toDo }} unit={unit} /> : null}
     </>
   );
 }

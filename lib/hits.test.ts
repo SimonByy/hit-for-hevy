@@ -21,15 +21,17 @@ describe("isHit", () => {
     expect(isHit(n(84, 12), { weightKg: 86, reps: 7 })).toBe(false);
     expect(isHit(n(86, 0), { weightKg: 86, reps: 7 })).toBe(false);
   });
-  it("counts heavier with fewer reps only when it was at least as strong", () => {
-    expect(isHit(n(90, 6), { weightKg: 86, reps: 7 })).toBe(true);
-    expect(isHit(n(87, 5), { weightKg: 86, reps: 7 })).toBe(false);
+  it("counts more weight, also with fewer reps", () => {
+    expect(isHit(n(93, 4), { weightKg: 86, reps: 10 })).toBe(true);
+    expect(isHit(n(93, 0), { weightKg: 86, reps: 10 })).toBe(false);
+    expect(isHit(n(5, 6), { weightKg: null, reps: 9 })).toBe(true);
   });
   it("works for reps only and for rounded pounds", () => {
     expect(isHit(n(null, 12), { weightKg: null, reps: 12 })).toBe(true);
     expect(isHit(n(null, 12), { weightKg: 0, reps: 12 })).toBe(true);
     expect(isHit(n(null, 11), { weightKg: null, reps: 12 })).toBe(false);
     expect(isHit(n(63.49, 5), { weightKg: 63.503, reps: 5 })).toBe(true);
+    expect(isHit(n(63.52, 4), { weightKg: 63.503, reps: 5 })).toBe(false);
   });
 });
 

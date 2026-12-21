@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { handledOn, isDue, isPushService, localTime, reminderText } from "@/lib/reminder";
+import { handledOn, isDue, isPushService, localTime, reminderText, isNews, workoutText } from "@/lib/reminder";
 
 const day = "2026-12-21";
 
@@ -35,5 +35,25 @@ describe("reminderText", () => {
   it("names the workout", () => {
     expect(reminderText("Upper ").title).toBe("Upper is ready");
     expect(reminderText("").title).toBe("Your workout is ready");
+  });
+});
+
+describe("after a workout", () => {
+  const now = new Date("2026-12-21T20:00:00Z");
+  const at = (start_time: string, created_at?: string, end_time?: string) => isNews({ start_time, created_at, end_time }, now);
+  it("is news shortly after it was saved, not much later", () => {
+    expect(at("2026-12-21T18:30:00Z", "2026-12-21T19:58:00Z")).toBe(true);
+    expect(at("2026-12-21T15:00:00Z", "2026-12-21T16:30:00Z")).toBe(false);
+    expect(at("2026-12-21T18:30:00Z", undefined, "2026-12-21T19:58:00Z")).toBe(true);
+  });
+  it("is no news when an old workout is added now, or a date makes no sense", () => {
+    expect(at("2026-12-01T18:30:00Z", "2026-12-21T19:58:00Z")).toBe(false);
+    expect(at("2026-12-21T21:30:00Z", undefined, "2026-12-21T22:58:00Z")).toBe(false);
+    expect(at("x")).toBe(false);
+  });
+  it("says the best news first", () => {
+    expect(workoutText("Legs ", { prs: 3, hit: 5, held: 5 }, true)).toEqual({ title: "3 PRs today", body: "5 targets hit, 5 matched last time." });
+    expect(workoutText("Legs", { prs: 0, hit: 5, held: 0 }, true)).toEqual({ title: "5 targets hit", body: "Legs done. Well done!" });
+    expect(workoutText("", { prs: 0, hit: 0, held: 0 }, true)).toEqual({ title: "Workout done", body: "Well done!" });
   });
 });

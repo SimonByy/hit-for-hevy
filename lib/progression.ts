@@ -18,7 +18,7 @@ export type Ctx = {
 };
 export type Reason =
   | "match_choice" | "two_bad_nights" | "bad_night_failure"
-  | "top_of_range" | "plus_one"
+  | "top_of_range" | "plus_one" | "one_off"
   | "warmup" | "drop" | "no_history" | "skipped_kind" | "extra_warmup" | "own_warmup";
 export type SetTarget = {
   type: SetType;
@@ -33,8 +33,8 @@ export type SetTarget = {
 type Target = NonNullable<SetTarget["target"]>;
 type Basis = NonNullable<SetTarget["basis"]>;
 
-/** A matched set from one session. */
-type Hit = { weightKg: number | null; reps: number };
+/** A matched set from one session, and when that was. */
+type Hit = { weightKg: number | null; reps: number; at: number };
 
 const round3 = (value: number): number => Math.round(value * 1000) / 1000;
 
@@ -54,7 +54,7 @@ function hitsFor(oldestFirst: Session[], type: SetType, occurrence: number): Hit
     const set = session.sets.filter((s) => s.type === type)[occurrence];
     // 0 reps is a failed try: nothing to repeat or to build on.
     if (set && set.reps !== null && set.reps > 0) {
-      hits.push({ weightKg: set.weightKg, reps: set.reps });
+      hits.push({ weightKg: set.weightKg, reps: set.reps, at: Date.parse(session.startTime) });
     }
   }
   return hits;
@@ -80,16 +80,38 @@ function basisOf(hits: Hit[]): BasisInfo | null {
   return { basis: { weightKg: prev.weightKg, reps: prev.reps } };
 }
 
+/** A lighter session this long after the one before is a fresh start, not a bad day. */
+const ONE_OFF_DAYS = 21;
+/** How many sessions back still say something about the usual weight. */
+const RECENT_SESSIONS = 6;
+
+/**
+ * One lighter session doesn't change the level: the target goes back to the weight before it, with the average
+ * reps of the last times at that weight. Only when that weight was the usual one (2 of the 3 sessions before were
+ * heavier too). Lighter twice in a row is the new level.
+ */
+function backToUsual(hits: Hit[], maxReps: number): Target | null {
+  const last = hits[hits.length - 1];
+  const before = hits[hits.length - 2];
+  if (!last?.weightKg || !before?.weightKg || last.weightKg >= before.weightKg) return null;
+  if (last.at - before.at > ONE_OFF_DAYS * 86_400_000) return null;
+  const heavier = hits.slice(-4, -1).filter((h) => (h.weightKg ?? 0) > (last.weightKg ?? 0));
+  if (heavier.length < 2) return null;
+  const reps = hits.slice(-RECENT_SESSIONS).filter((h) => h.weightKg === before.weightKg).slice(-3).map((h) => h.reps);
+  return { weightKg: before.weightKg, reps: Math.min(maxReps, Math.round(reps.reduce((a, b) => a + b, 0) / reps.length)) };
+}
+
 function rangeOf(p: PlanSet, ctx: Ctx): { min: number; max: number } {
   const r = p.repRange;
   if (r && r.start !== null && r.end !== null) return { min: r.start, max: r.end };
   return ctx.defaultRepRange;
 }
 
-/** Rules 1 to 3 for normal and failure sets. */
+/** Rules 1 to 4 for normal and failure sets. */
 function workDecision(
   type: "normal" | "failure",
   info: BasisInfo,
+  hits: Hit[],
   range: { min: number; max: number },
   ctx: Ctx,
 ): { target: Target; reason: Reason } {
@@ -102,14 +124,17 @@ function workDecision(
     if (type === "failure" && ctx.badNightsInARow >= 1) return keepBasis("bad_night_failure");
     if (type === "normal" && ctx.badNightsInARow >= 2) return keepBasis("two_bad_nights");
   }
-  // Rule 2: top of the range, weight exercises only
+  // Rule 2: one lighter session, weight exercises only
+  const usual = ctx.kind === "weight" ? backToUsual(hits, range.max) : null;
+  if (usual !== null) return { target: usual, reason: "one_off" };
+  // Rule 3: top of the range, weight exercises only
   if (ctx.kind === "weight" && b.weightKg !== null && b.reps >= range.max) {
     return {
       target: { weightKg: round3(b.weightKg + ctx.stepKg), reps: range.min },
       reason: "top_of_range",
     };
   }
-  // Rule 3: one more rep
+  // Rule 4: one more rep
   return { target: { weightKg: b.weightKg, reps: b.reps + 1 }, reason: "plus_one" };
 }
 
@@ -189,7 +214,7 @@ export function computeTargets(plan: PlanSet[], sessions: Session[], ctx: Ctx, e
 
     if (p.type === "normal" || p.type === "failure") {
       const range = rangeOf(p, ctx);
-      const d = workDecision(p.type, info, range, ctx);
+      const d = workDecision(p.type, info, hits, range, ctx);
       return { ...head, basis: info.basis, target: d.target, reason: d.reason, detail: { ...info.detail, range } };
     }
 
@@ -241,6 +266,10 @@ export function explain(t: SetTarget, ctx: Ctx): string {
       const range = t.detail?.range ?? ctx.defaultRepRange;
       return `You reached the top of your ${range.min}-${range.max} range, so add ${stepText} and start again at ${t.target?.reps ?? range.min} reps.`;
     }
+    case "one_off":
+      return t.basis && t.target
+        ? `Last time (${basisText(t.basis)}) was lighter than usual. One session doesn't change your level, so go back to ${basisText(t.target)}.`
+        : "Last time was lighter than usual, so go back to your usual weight.";
     case "plus_one": {
       if (t.basis && t.target && t.detail?.average !== undefined && t.detail.lastReps !== undefined) {
         return `Your last session (${t.detail.lastReps}) was well below your recent average (${t.detail.average.toFixed(1)}), so the base is ${t.basis.reps}, and you try ${t.target.reps}.`;

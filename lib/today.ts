@@ -1,8 +1,8 @@
 import type { DayPlan } from "@/lib/rotation";
 import type { RoughChoice } from "@/lib/progression";
 
-/** A choice stored per day in day_choices. */
-export type DayChoice = "match" | "move" | "skip" | "train";
+/** A choice stored per day in day_choices. own = a workout picked for a rest day. */
+export type DayChoice = "match" | "move" | "skip" | "train" | "own";
 
 /** The rough-night panel: only on a training day that is not logged in Hevy yet, on a rough night. */
 export function showRoughPanel(input: { training: boolean; logged: boolean; rough: boolean }): boolean {

@@ -1,4 +1,4 @@
-// Only for the morning reminder. Nothing is cached, so the app is always the newest version.
+// Only for notifications. Nothing is cached, so the app is always the newest version.
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
@@ -14,19 +14,21 @@ self.addEventListener("push", (event) => {
       body: message.body || "Check out today's workout!",
       icon: "/icon-192",
       badge: "/icon-192",
-      tag: "morning-reminder",
+      tag: message.url ? "workout" : "morning-reminder",
+      data: { url: typeof message.url === "string" && /^\/(?![\/\\])/.test(message.url) ? message.url : "/today" },
     }),
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  const url = event.notification.data?.url ?? "/today";
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (windows) => {
       const open = windows[0];
-      if (!open) return self.clients.openWindow("/today");
+      if (!open) return self.clients.openWindow(url);
       await open.focus();
-      return open.navigate ? open.navigate("/today").catch(() => undefined) : undefined;
+      return open.navigate ? open.navigate(url).catch(() => undefined) : undefined;
     }),
   );
 });

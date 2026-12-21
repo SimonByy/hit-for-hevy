@@ -110,17 +110,21 @@ type RoughNightCardProps = {
   trigger: Trigger;
   stored: DayChoice | null;
   routineTitle: string;
+  /** Added to a rest day by the user: then there is nothing to move or skip, only Undo. */
+  own: boolean;
+  fixedDays: boolean;
+  canMove: boolean;
 };
 
 /** One calm card for a rough night on a training day. The choice is made in a list, not with buttons. */
-export function RoughNightCard({ trigger, stored, routineTitle }: RoughNightCardProps) {
+export function RoughNightCard({ trigger, stored, routineTitle, own, fixedDays, canMove }: RoughNightCardProps) {
   const router = useRouter();
   const [pending, setPending] = useState<"move" | "skip" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const selected: DayChoice = stored ?? "match";
-  const moveText = `${routineTitle.trim()} goes to tomorrow. The rest of your rotation moves along.`;
+  const selected: DayChoice = stored === null || stored === "own" ? "match" : stored;
+  const moveText = `${routineTitle.trim()} goes to tomorrow. ${fixedDays ? "Your other days stay the same." : "The rest of your rotation moves along."}`;
 
   async function choose(choice: DayChoice) {
     setBusy(true);
@@ -140,13 +144,15 @@ export function RoughNightCard({ trigger, stored, routineTitle }: RoughNightCard
     <>
       <InsetGroup header="Rough night" footer={TRIGGER_TEXT[trigger]}>
         <ChoiceRow label="Match last time" checked={selected === "match"} onClick={() => void choose("match")} />
-        <ChoiceRow
-          label="Move workout"
-          detail={moveText}
-          checked={selected === "move"}
-          onClick={() => setPending("move")}
-        />
-        <ChoiceRow label="Skip workout" checked={selected === "skip"} onClick={() => setPending("skip")} />
+        {canMove ? (
+          <ChoiceRow
+            label="Move workout"
+            detail={moveText}
+            checked={selected === "move"}
+            onClick={() => setPending("move")}
+          />
+        ) : null}
+        {own ? null : <ChoiceRow label="Skip workout" checked={selected === "skip"} onClick={() => setPending("skip")} />}
         <ChoiceRow label="Train as planned" checked={selected === "train"} onClick={() => void choose("train")} />
         {error !== null ? (
           <p role="alert" className="px-4 py-3 text-[15px] leading-[20px] text-label">
@@ -163,7 +169,7 @@ export function RoughNightCard({ trigger, stored, routineTitle }: RoughNightCard
         <div className="px-4">
           <p className="pb-4 text-center text-[15px] leading-[20px] text-secondary">
             {pending === "skip"
-              ? `${routineTitle.trim()} is skipped. The next workout of your rotation follows.`
+              ? `${routineTitle.trim()} is skipped. ${fixedDays ? "Your other days stay the same." : "The next workout of your rotation follows."}`
               : moveText}
           </p>
           <PrimaryButton onClick={() => pending && void choose(pending)} disabled={busy}>
@@ -183,8 +189,14 @@ export function RoughNightCard({ trigger, stored, routineTitle }: RoughNightCard
   );
 }
 
-/** Undo for a Move or Skip made today. Removes today's choice and its overrides. */
-export function UndoChoice({ stored }: { stored: "move" | "skip" }) {
+const UNDO_TEXT = {
+  move: { label: "Moved", footer: "Today's workout was moved." },
+  skip: { label: "Skipped", footer: "Today's workout was skipped." },
+  own: { label: "Added to your rest day", footer: undefined },
+} as const;
+
+/** Undo for a Move or Skip made today, or for a workout added to a rest day. Removes today's choice and its overrides. */
+export function UndoChoice({ stored }: { stored: keyof typeof UNDO_TEXT }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -202,9 +214,9 @@ export function UndoChoice({ stored }: { stored: "move" | "skip" }) {
   }
 
   return (
-    <InsetGroup footer={stored === "move" ? "Today's workout was moved." : "Today's workout was skipped."}>
+    <InsetGroup footer={UNDO_TEXT[stored].footer}>
       <div className="flex min-h-[44px] items-center justify-between gap-3 px-4 py-[11px]">
-        <span className="text-[17px] text-label">{stored === "move" ? "Moved" : "Skipped"}</span>
+        <span className="text-[17px] text-label">{UNDO_TEXT[stored].label}</span>
         <button
           type="button"
           onClick={undo}

@@ -2,6 +2,7 @@ import "server-only";
 import { getDb } from "@/lib/db";
 import { isRealDate, isInDateWindow, RETENTION_DAYS } from "@/lib/health";
 import type { Rating } from "@/lib/recovery";
+import { workoutsOf } from "@/lib/rotation";
 import { addDays } from "@/lib/schedule";
 import { loadTimezone, readClock } from "@/lib/targets-server";
 import { isRestChoice, type DayChoice } from "@/lib/today";
@@ -22,7 +23,7 @@ const NOT_AVAILABLE_MESSAGE = "Move and Skip are only offered on a rough night."
  * place. If storing the skip fails, the row is put back the way it was. Only a row this request
  * created is deleted.
  */
-export async function chooseToday(userId: string, choice: DayChoice): Promise<{ choice: DayChoice; date: string }> {
+export async function chooseToday(userId: string, choice: Exclude<DayChoice, "own">): Promise<{ choice: DayChoice; date: string }> {
   const ctx = await loadTodayContext(userId);
   if (ctx.hevyError !== null) throw ctx.hevyError;
   if (!ctx.training) {
@@ -47,7 +48,8 @@ export async function chooseToday(userId: string, choice: DayChoice): Promise<{ 
     return { choice, date: ctx.today };
   }
 
-  if (!ctx.panel) {
+  // A workout someone added to a rest day goes away with Undo, and with fixed days tomorrow has to be free.
+  if (!ctx.panel || ctx.own || (choice === "move" && !ctx.canMove)) {
     throw new WriteError(409, "not_available", NOT_AVAILABLE_MESSAGE);
   }
   if (isRestChoice(ctx.stored)) {
@@ -104,6 +106,43 @@ export async function chooseToday(userId: string, choice: DayChoice): Promise<{ 
   }
   await pruneOldChoices(userId, ctx.today);
   return { choice, date: ctx.today };
+}
+
+/** Train on a rest day after all: today gets a workout of the plan, only for today. */
+export async function trainAnyway(userId: string, routineId: string): Promise<{ choice: DayChoice; date: string }> {
+  const ctx = await loadTodayContext(userId);
+  if (ctx.hevyError !== null) throw ctx.hevyError;
+  if (ctx.logged) throw new WriteError(409, "already_logged", "Today's workout is already in Hevy.");
+  if (isRestChoice(ctx.stored)) throw new WriteError(409, "undo_first", UNDO_FIRST_MESSAGE);
+  if (ctx.training) throw new WriteError(409, "not_rest_day", "Today already has a workout.");
+  const workout = workoutsOf(ctx.slots).find((candidate) => candidate.routineId === routineId);
+  if (workout === undefined) throw new WriteError(400, "unknown_routine", "That workout is not in your plan.");
+
+  const db = getDb();
+  // A choice left from before the plan changed is replaced, together with what hung on it.
+  await db.from("day_choices").delete().eq("user_id", userId).eq("date", ctx.today);
+  const { data: row, error } = await db
+    .from("day_choices")
+    .insert({ user_id: userId, date: ctx.today, choice: "own" })
+    .select("id")
+    .single();
+  if (error) {
+    if (error.code === "23505") throw new WriteError(409, "busy", BUSY_MESSAGE);
+    throw new WriteError(500, "server_error", SAVE_MESSAGE);
+  }
+  const { error: overrideError } = await db.from("schedule_overrides").insert({
+    user_id: userId,
+    date: ctx.today,
+    routine_id: workout.routineId,
+    routine_title: workout.title,
+    choice_id: String(row.id),
+  });
+  if (overrideError) {
+    await db.from("day_choices").delete().eq("id", String(row.id)).eq("user_id", userId);
+    throw new WriteError(500, "server_error", SAVE_MESSAGE);
+  }
+  await pruneOldChoices(userId, ctx.today);
+  return { choice: "own", date: ctx.today };
 }
 
 /** Deletes choices older than the retention window; their overrides go with them (cascade). Best effort. */

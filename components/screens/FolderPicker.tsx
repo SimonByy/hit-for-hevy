@@ -52,9 +52,9 @@ export function FolderPicker({ mode, currentFolderId }: FolderPickerProps) {
       return;
     }
     let cancelled = false;
-    apiRequest<{ slots: Slot[] }>("/api/rotation").then((result) => {
+    apiRequest<{ slots: Slot[]; week: Slot[] }>("/api/rotation").then((result) => {
       if (!cancelled && result.ok) {
-        setSlots(result.data.slots);
+        setSlots([...result.data.slots, ...result.data.week]);
       }
     });
     return () => {
@@ -184,7 +184,7 @@ export function FolderPicker({ mode, currentFolderId }: FolderPickerProps) {
           header="Choose the Hevy folder with your current routines"
           footer={
             affected.length > 0
-              ? `${affected.join(" and ")} will leave your rotation, because ${affected.length > 1 ? "they are" : "it is"} not in this folder.`
+              ? `${affected.join(" and ")} will leave your plan, because ${affected.length > 1 ? "they are" : "it is"} not in this folder.`
               : undefined
           }
         >

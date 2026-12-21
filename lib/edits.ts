@@ -22,6 +22,7 @@ export function applySetEdits(
   exercises: ExerciseTargets[],
   edits: readonly SetEdit[],
   unit: "kg" | "lb",
+  style?: string,
 ): ExerciseTargets[] {
   if (edits.length === 0) return exercises;
   const result = exercises.map((ex) => ({ ...ex, targets: ex.targets.map((t) => ({ ...t })) }));
@@ -39,7 +40,7 @@ export function applySetEdits(
   }
   for (const i of touched) {
     const ex = result[i] as ExerciseTargets;
-    ex.note = buildTargetNote(ex.targets, unit);
+    ex.note = buildTargetNote(ex.targets, unit, style);
   }
   return result;
 }

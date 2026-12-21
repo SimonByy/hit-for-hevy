@@ -1,10 +1,13 @@
 import { localDateString } from "@/lib/dates";
-import { addDays } from "@/lib/schedule";
+import { addDays, isoWeekdayOf } from "@/lib/schedule";
 
 /**
  * The plan is a rotation: an ordered list of workouts (and optional rest days) that repeats. It is not
  * tied to weekdays. What comes next follows from the last workout that was really logged.
+ * Or it is a week with fixed days: seven steps, Monday first. A missed day then moves nothing.
  */
+export type PlanMode = "rotation" | "week";
+export const WEEK_DAYS = 7;
 
 /** One step of the rotation. routineId null = a rest day. */
 export type Slot = { routineId: string | null; title: string };
@@ -99,7 +102,17 @@ export function lastPosition(slots: readonly Slot[], done: readonly Done[]): num
  * The plan from today on. Today is what was logged today, or else the next workout of the rotation. A
  * missed day moves everything along; rest days in the rotation count from the last workout.
  */
-export function forecast(slots: readonly Slot[], done: readonly Done[], today: string, movedToday: boolean): Map<string, DayPlan> {
+export function forecast(
+  slots: readonly Slot[],
+  done: readonly Done[],
+  today: string,
+  movedToday: boolean,
+  own: { routineId: string; title: string } | null = null,
+): Map<string, DayPlan> {
+  // A workout picked for a rest day counts as today's: the rotation goes on from there.
+  if (own !== null && !done.some((step) => step.date === today)) {
+    return forecast(slots, [...done, { ...own, date: today, skipped: false }], today, false);
+  }
   const days = new Map<string, DayPlan>();
   const put = (date: string, plan: { routineId: string | null; title: string | null }) => days.set(date, { date, ...plan });
   const end = addDays(today, FORECAST_DAYS);
@@ -129,6 +142,40 @@ export function forecast(slots: readonly Slot[], done: readonly Done[], today: s
   return days;
 }
 
+/**
+ * The plan with fixed days. A moved workout goes to the next day when that one is free, a skipped one is gone,
+ * and the other days stay where they are.
+ */
+export function forecastWeek(
+  week: readonly Slot[],
+  done: readonly Done[],
+  today: string,
+  changes: { moved: ReadonlySet<string>; own: { routineId: string; title: string } | null },
+): Map<string, DayPlan> {
+  const days = new Map<string, DayPlan>();
+  const end = addDays(today, FORECAST_DAYS);
+  let carried: Slot | null = null;
+  for (let date = addDays(today, -WEEK_DAYS); date <= end; date = addDays(date, 1)) {
+    const fixed = week[isoWeekdayOf(date) - 1] ?? null;
+    let slot: Slot | null = fixed !== null && fixed.routineId !== null ? fixed : carried;
+    carried = null;
+    if (done.some((step) => step.date === date && step.skipped)) {
+      slot = null;
+    } else if (changes.moved.has(date)) {
+      carried = slot;
+      slot = null;
+    }
+    if (date < today) continue;
+    if (date === today) {
+      const last = done.findLast((step) => step.date === today && !step.skipped);
+      if (last !== undefined) slot = last;
+      else if (changes.own !== null) slot = changes.own;
+    }
+    days.set(date, slot === null ? { date, ...REST } : { date, routineId: slot.routineId, title: slot.title });
+  }
+  return days;
+}
+
 /** The plan of a date in the forecast. Dates outside it have none. */
 export function planOn(days: ReadonlyMap<string, DayPlan>, date: string): DayPlan {
   return days.get(date) ?? { date, ...REST };
@@ -138,6 +185,28 @@ export function planOn(days: ReadonlyMap<string, DayPlan>, date: string): DayPla
 export function keepRoutines(slots: readonly Slot[], allowed: ReadonlySet<string>): Slot[] {
   const kept = slots.filter((slot) => slot.routineId === null || allowed.has(slot.routineId));
   return kept.some((slot) => slot.routineId !== null) ? kept : [];
+}
+
+/** The fixed days, with a rest day where the workout is not in the allowed set. */
+export function keepWeek(week: readonly Slot[], allowed: ReadonlySet<string>): Slot[] {
+  return week.map((slot) => (slot.routineId === null || allowed.has(slot.routineId) ? slot : { routineId: null, title: "" }));
+}
+
+/** The fixed days to start with: what the plan has for the next seven days, each on its own weekday. */
+export function weekFrom(days: ReadonlyMap<string, DayPlan>, today: string): Slot[] {
+  const week: Slot[] = Array.from({ length: WEEK_DAYS }, () => ({ routineId: null, title: "" }));
+  for (let ahead = 0; ahead < WEEK_DAYS; ahead++) {
+    const plan = planOn(days, addDays(today, ahead));
+    if (plan.routineId !== null) week[isoWeekdayOf(plan.date) - 1] = { routineId: plan.routineId, title: plan.title ?? "" };
+  }
+  return week;
+}
+
+/** Each workout of the plan once, to pick from. */
+export function workoutsOf(slots: readonly Slot[]): { routineId: string; title: string }[] {
+  const found = new Map<string, string>();
+  for (const slot of slots) if (slot.routineId !== null && !found.has(slot.routineId)) found.set(slot.routineId, slot.title);
+  return [...found].map(([routineId, title]) => ({ routineId, title }));
 }
 
 /** The slots with the names the routines have in Hevy now, or null when no name changed. */

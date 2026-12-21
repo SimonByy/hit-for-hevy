@@ -4,7 +4,7 @@ import { mapHevyError, jsonError } from "@/lib/api";
 import { hevyFetch } from "@/lib/hevy/client";
 import { HevyApiError } from "@/lib/hevy/errors";
 import { applySetEdits, type SetEdit } from "@/lib/edits";
-import { isTargetLine, mergePinnedNotes } from "@/lib/notes";
+import { DEFAULT_STYLE, isTargetLine, mergePinnedNotes } from "@/lib/notes";
 import { addDays } from "@/lib/schedule";
 import {
   buildPutBody,
@@ -42,6 +42,7 @@ export class WriteError extends Error {
 }
 
 const KEEP_EDITS_DAYS = 14;
+const MAX_STYLES_USED = 200;
 
 export type ApplyResult = { status: "unchanged"; backupId: string | null } | { status: "written"; backupId: string };
 export type UndoResult = { status: "undone" };
@@ -107,10 +108,10 @@ export async function applyTargets(
   const before = await fetchRoutine(userId, routineId);
   const settings: TargetSettings = await loadTargetSettings(userId);
   // The user's own changes on Today replace those targets before the notes are built.
-  const computed = applySetEdits(await computeRoutineTargets(userId, before, settings, options), edits, settings.unit);
+  const computed = applySetEdits(await computeRoutineTargets(userId, before, settings, options), edits, settings.unit, settings.noteStyle);
 
   const notesBefore = notesOf(before);
-  const notesAfter = computed.map((ex, i) => mergePinnedNotes(notesBefore[i] ?? [], ex.note));
+  const notesAfter = computed.map((ex, i) => mergePinnedNotes(notesBefore[i] ?? [], ex.note, settings.noteStylesUsed));
   if (sameNotes(notesBefore, notesAfter)) {
     // Already in Hevy (also after a write whose verify step failed): keep Undo available.
     const latest = await lastBackupToday(userId, routineId);
@@ -119,6 +120,15 @@ export async function applyTargets(
 
   const { localDate } = await readClock(settings.timezone);
   const db = getDb();
+  // Before the write, so HIT always knows its own lines again. Only styles that were really used count: someone's
+  // own "Set 1: 82 x 6" from before stays.
+  if (settings.noteStyle !== DEFAULT_STYLE && !settings.noteStylesUsed.includes(settings.noteStyle)) {
+    const { error } = await db
+      .from("settings")
+      .update({ note_styles_used: [...settings.noteStylesUsed, settings.noteStyle].slice(-MAX_STYLES_USED) })
+      .eq("user_id", userId);
+    if (error) throw new Error("Could not save the note style");
+  }
   // Undo only works on the same day, so older notes go (D10: keep data short). The user's own changes stay as
   // long as Plan shows those days, to know which targets were hit.
   await db.from("note_backups").delete().eq("user_id", userId).lt("local_date", addDays(localDate, -KEEP_EDITS_DAYS));
@@ -167,8 +177,8 @@ export async function applyTargets(
 }
 
 /** Our target note inside a list of notes: the lines HIT wrote, or null. */
-function targetNoteOf(notes: string[]): string | null {
-  const lines = notes.flatMap((note) => note.split("\n")).filter(isTargetLine);
+function targetNoteOf(notes: string[], used: readonly string[]): string | null {
+  const lines = notes.flatMap((note) => note.split("\n")).filter((line) => isTargetLine(line, used));
   return lines.length > 0 ? lines.join("\n") : null;
 }
 
@@ -183,17 +193,18 @@ export function undoNotes(
   currentNotes: string[][],
   savedBefore: BackupNote[],
   savedAfter: BackupNote[],
+  styles: readonly string[] = [],
 ): string[][] {
   const used = new Set<number>();
   return current.exercises.map((ex, i) => {
     const k = savedBefore.findIndex((e, j) => !used.has(j) && e.exercise_template_id === ex.exercise_template_id);
     const mine = currentNotes[i] ?? [];
-    if (k < 0) return mergePinnedNotes(mine, null);
+    if (k < 0) return mergePinnedNotes(mine, null, styles);
     used.add(k);
     const before = savedBefore[k].pinned_notes;
     const after = savedAfter[k]?.pinned_notes;
     if (after && sameNotes([mine], [after])) return before;
-    return mergePinnedNotes(mine, targetNoteOf(before));
+    return mergePinnedNotes(mine, targetNoteOf(before, styles), styles);
   });
 }
 
@@ -232,7 +243,7 @@ export async function undoBackup(userId: string, backupId: string): Promise<Undo
   const savedAfter = (backup.notes_after ?? []) as BackupNote[];
   const current = await fetchRoutine(userId, routineId);
   const currentNotes = notesOf(current);
-  const intended = undoNotes(current, currentNotes, savedBefore, savedAfter);
+  const intended = undoNotes(current, currentNotes, savedBefore, savedAfter, (await loadTargetSettings(userId)).noteStylesUsed);
 
   if (!sameNotes(currentNotes, intended)) {
     await putRoutine(userId, routineId, current, intended);

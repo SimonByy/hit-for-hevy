@@ -250,3 +250,16 @@ Gecontroleerd (57 acties, uitgepakt uit het ondertekende bestand):
 - **Warm-ups kiest de gebruiker zelf.** HIT toont en schrijft er geen, tenzij "Advise warm-ups" aanstaat in Settings (standaard uit). Dan: `Warm-up: 🔥 42.5 x 5`.
 - HIT herkent zijn eigen regels aan het volledige formaat, zodat eigen tekst met een emoji blijft staan, en ook nog de oude regels met `| 🎯`. Die worden bij de volgende Add to Hevy vervangen.
 - Eigen aanpassingen blijven nu 14 dagen bewaard. Eerst verdwenen ze bij de volgende Add to Hevy, waardoor de hits van gisteren achteraf konden veranderen. De notities zelf worden gewist bij de eerste Add to Hevy op een latere dag.
+
+## D30. Na de eerste week gebruik (2026-12-21)
+
+Keuzes van Simon uit uitgetekende opties, na een training met de app.
+
+- **Een mindere sessie verandert het niveau niet.** Was het gewicht een keer lager, en waren minstens 2 van de 3 sessies ervoor zwaarder, dan gaat het doel terug naar het gewicht van daarvoor, met de gemiddelde reps van de laatste 3 keer daar (binnen 6 sessies, hoogstens de bovengrens). Twee keer na elkaar lager is het nieuwe niveau, en na meer dan 21 dagen pauze geldt de regel niet. Hoger telt meteen. Altijd het gemiddelde nemen bleek op echte geschiedenis slechter te voorspellen.
+- Na een slechte nacht blijft "Match last time" letterlijk de vorige keer.
+- **Records eerst** na de training: "3 PRs", dan "5 targets hit, 5 matched last time". Even goed als vorige keer krijgt een "=" in plaats van een lege ring. Minder dan vorige keer noemen we niet in de kop, de lege ring staat wel bij de set. PR = zelfde regel als Progress (beste est. 1RM of zwaarste set, een keer per oefening). Hevy telt per soort record en komt daardoor hoger uit.
+- **Train anyway** op een rustdag: `day_choices.choice = 'own'`, de training staat in `schedule_overrides`. Ze geldt alleen vandaag; de rotatie gaat vanaf die training verder. Move en Skip bestaan op zo'n dag niet, alleen Undo.
+- **Vaste dagen** naast de rotatie (`settings.plan_mode`, `settings.week`, maandag eerst). Een gemiste dag verschuift niets. Move kan alleen als morgen vrij is. Bij de eerste keer omschakelen neemt de week over wat de rotatie voor de komende 7 dagen had. Beide blijven bewaard.
+- **Eigen stijl voor de notities** (`settings.note_style`): vier vaste of eigen tekst met `{set}` en `{goal}`. HIT onthoudt met welke stijlen het echt geschreven heeft (`note_styles_used`) en herkent alleen regels die daar volledig aan voldoen. Zo blijft een eigen regel als "Set 1: 82 x 6" staan zolang HIT nooit in die stijl schreef.
+- **Melding na de training**: de bestaande wekker vraagt elke 5 minuten per gebruiker met deze melding de nieuwste training op (1 verzoek). Geen webhook: de vorm en ondertekening daarvan zijn niet nagekeken, en die vraagt instellingen in de Hevy-app. Alleen trainingen die minder dan 3 uur geleden zijn opgeslagen, elk een keer. Het adres is openbaar, dus per gebruiker hoogstens een keer per 4 minuten.
+- **Settings inklapbaar**, alles dicht bij het openen, met de huidige keuze naast elke titel.

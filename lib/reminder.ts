@@ -1,4 +1,6 @@
-/** Rules of the morning reminder, without server or browser. */
+import { summaryOf, type Hits } from "@/lib/hits";
+
+/** Rules of the notifications, without server or browser. */
 
 /** A reminder that could not be sent in time is dropped after this long: it is about the morning. */
 const WINDOW_MINUTES = 120;
@@ -32,6 +34,26 @@ export function isPushService(endpoint: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** A workout saved longer ago than this is no news anymore, like one from before the notification was on. */
+const NEWS_MINUTES = 180;
+
+/** Whether a workout was saved in Hevy just now. Without the moment it was saved, the end of it counts. */
+export function isNews(workout: { created_at?: string | null; end_time?: string | null; start_time: string }, now: Date): boolean {
+  const saved = Date.parse(workout.created_at ?? workout.end_time ?? workout.start_time);
+  const started = Date.parse(workout.start_time);
+  const minutes = (now.getTime() - saved) / 60_000;
+  // An old workout that is added later is not today's training.
+  return minutes >= -5 && minutes <= NEWS_MINUTES && now.getTime() - started < 24 * 3_600_000;
+}
+
+/** The text after a workout: PRs first, then the targets, and always something good. */
+export function workoutText(title: string, hits: Pick<Hits, "prs" | "hit" | "held">, isToday: boolean): { title: string; body: string } {
+  const { headline, rest } = summaryOf(hits);
+  const name = title.trim() || "Workout";
+  if (headline === null) return { title: `${name} done`, body: "Well done!" };
+  return { title: isToday && hits.prs > 0 ? `${headline} today` : headline, body: rest === null ? `${name} done. Well done!` : `${rest}.` };
 }
 
 /** The text of the reminder. */

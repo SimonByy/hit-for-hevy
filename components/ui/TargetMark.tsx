@@ -18,6 +18,16 @@ export function TargetMark({ size, order, label }: { size: number; order: number
   );
 }
 
+/** As good as last time: the target was one step further, and nothing was lost. */
+export function TargetHeld() {
+  return (
+    <svg width={22} height={22} viewBox="0 0 24 24" role="img" aria-label="Same as last time" className="shrink-0">
+      <circle cx="12" cy="12" r="11" fill="var(--fill)" />
+      <path d="M8 10h8M8 14h8" stroke="var(--secondary)" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 /** An empty ring in the same place: there was a target, but this set didn't reach it. */
 export function TargetMissed() {
   return (

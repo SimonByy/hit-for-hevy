@@ -101,7 +101,8 @@ for (const scheme of ["light", "dark"]) {
     await page.screenshot({ path: `docs/screenshots/10-goals-${scheme}.png` });
   } else if (SET === "training") {
     // Run against the server with a pinned training-day clock (HIT_DEV_NOW), routine not logged yet.
-    for (const [name, path] of [["1-today", "/today"], ["2-plan", "/plan"], ["3-settings", "/settings"]]) {
+    // 2-plan, 3-settings and 6-done are made with a made-up account: Settings shows the name of the user.
+    for (const [name, path] of [["1-today", "/today"]]) {
       await page.goto(`${base}${path}`, { waitUntil: "networkidle" });
       await page.waitForTimeout(1500);
       if (path === "/today") await sampleNight(page);

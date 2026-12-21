@@ -6,6 +6,7 @@ import {
   estimate1RM,
   exerciseCounts,
   exerciseSeries,
+  isRecord,
   goalProgress,
   metricsFor,
   muscleOf,
@@ -275,5 +276,19 @@ describe("bodyweight, goals and periods", () => {
   it("starts a period so that today is its last day", () => {
     expect(periodStart("4W", "2026-12-28")).toBe("2026-12-01");
     expect(periodStart("All", "2026-12-28")).toBeNull();
+  });
+});
+
+describe("isRecord", () => {
+  const before: LoggedSet[] = [["w", 200, 1], ["n", 100, 5], ["n", 60, 12]];
+  it("is a new best in est. 1RM or in weight", () => {
+    expect(isRecord("weight_reps", [["n", 100, 6]], before)).toBe(true);
+    expect(isRecord("weight_reps", [["n", 102.5, 1]], before)).toBe(true);
+    expect(isRecord("weight_reps", [["n", 100, 5]], before)).toBe(false);
+    expect(isRecord("weight_reps", [["w", 150, 5]], before)).toBe(false);
+  });
+  it("is not the first time ever, and not for reps only", () => {
+    expect(isRecord("weight_reps", [["n", 100, 5]], [])).toBe(false);
+    expect(isRecord("reps_only", [["n", null, 30]], [["n", null, 10]])).toBe(false);
   });
 });

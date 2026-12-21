@@ -4,6 +4,8 @@ import {
   buildTargetNote,
   formatLine,
   formatWeight,
+  isStyle,
+  STYLE_PRESETS,
   isTargetLine,
   mergePinnedNotes,
   stripTargets,
@@ -122,7 +124,7 @@ describe("stripTargets", () => {
     for (const line of ["Set 1: 86 x 6 | 🎯 86 x 7", "Warm-up: – | 🎯 40 x 5", "Set 12: 🎯 13 reps", "Warm-up 2: 🔥 60 x 3", " Drop: 🎯 60 x 11"]) {
       expect(isTargetLine(line), line).toBe(true);
     }
-    for (const line of ["🎯 my own target", "Set 1: slow", "Warm-up: 66 x 3", "Goal 🎯 100", "Set 1: 🎯 pause at the bottom", "Set 1: 🎯 86 x 7 slow", "My Set 1: 🎯 5", "🔥", ""]) {
+    for (const line of ["🎯 my own target", "Set 1: slow", "Warm-up: 66 x 3", "Goal 🎯 100", "Set 1: 🎯 pause at the bottom", "Set 1: 🎯 86 x 7 slow", "My Set 1: 🎯 5", "Pause | 🎯 main lift", "Set 1: slow | 🎯 5 x 5", "🔥", ""]) {
       expect(isTargetLine(line), line).toBe(false);
     }
   });
@@ -141,5 +143,39 @@ describe("formatWeight", () => {
 
   it("formats kg to lb with one decimal", () => {
     expect(formatWeight(100, "lb")).toBe("220.5");
+  });
+});
+
+describe("styles", () => {
+  const all = [warmup, set1, failure];
+  it("writes the presets", () => {
+    expect(STYLE_PRESETS.map((style) => buildTargetNote(all, "kg", style))).toEqual([
+      "Warm-up: 🔥 42.5 x 5\nSet 1: 🎯 86 x 7\nFailure: 🎯 80 x 9",
+      "🔥 42.5 x 5\n🎯 86 x 7\n🎯 80 x 9",
+      "Warm-up: 42.5 x 5\nSet 1: 86 x 7\nFailure: 80 x 9",
+      "Warm-up → 42.5 x 5\nSet 1 → 86 x 7\nFailure → 80 x 9",
+    ]);
+  });
+  it("writes own text, also when someone puts the word set in front", () => {
+    expect(formatLine(set1, "kg", "Set {set} goal: {goal}")).toBe("Set 1 goal: 86 x 7");
+    expect(formatLine(failure, "kg", "Set {set} goal: {goal}")).toBe("Failure goal: 80 x 9");
+    expect(formatLine(set1, "kg", "Go get {goal}!")).toBe("Go get 86 x 7!");
+    expect(formatLine(set1, "kg", "$& {goal} $1")).toBe("$& 86 x 7 $1");
+  });
+  it("accepts one line with one goal", () => {
+    for (const style of [...STYLE_PRESETS, "> {goal}", "(.*) [{goal}] \\ {set}?"]) expect(isStyle(style), style).toBe(true);
+    for (const style of ["", "{goal}", "Set {set}", "{goal} {goal}", "{set} {set} {goal}", "a\n{goal}", " {goal}", `${"x".repeat(60)}{goal}`]) expect(isStyle(style), style).toBe(false);
+  });
+  it("finds its own lines back in every style it wrote with, and only those", () => {
+    const odd = "(.*) [{goal}] \\ {set}? 🎯";
+    for (const style of [...STYLE_PRESETS, "Set {set} goal: {goal}", odd]) {
+      const note = buildTargetNote(all, "kg", style) as string;
+      expect(mergePinnedNotes(["seat 4", note], "new", [style]), style).toEqual(["seat 4", "new"]);
+    }
+    expect(isTargetLine("anything at all", [odd])).toBe(false);
+    expect(isTargetLine("Set 1: 86 x 7 slow", ["{set}: {goal}"])).toBe(false);
+  });
+  it("leaves someone's own line alone as long as HIT never wrote in that style", () => {
+    expect(mergePinnedNotes(["Set 1: 86 x 7"], "Set 1: 86 x 8", [])).toEqual(["Set 1: 86 x 7", "Set 1: 86 x 8"]);
   });
 });

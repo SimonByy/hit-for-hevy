@@ -40,7 +40,7 @@ describe("planDays", () => {
       "U:done", "–:none", "L:planned", "U:planned", "L:planned", "U:planned", "L:planned",
     ]);
     expect(days[7]?.workouts).toEqual([
-      { title: "Upper", done: true, sets: { exercises: [{ title: "Bench", sets: [{ set: ["n", 80, 5], hit: null }, { set: ["n", 77.5, 6], hit: null }] }], hit: 0, total: 0 } },
+      { title: "Upper", done: true, sets: { exercises: [{ title: "Bench", sets: [{ set: ["n", 80, 5], hit: null }, { set: ["n", 77.5, 6], hit: null }], pr: false }], hit: 0, held: 0, prs: 0, total: 0 } },
     ]);
     expect(days[9]?.workouts[0]).toMatchObject({
       done: false,

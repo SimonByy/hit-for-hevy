@@ -192,3 +192,15 @@ Status: fase 3 klaar. Wacht op akkoord voor fase 4.
 - Gebouwd zoals goedgekeurd in de mock-ups; zie D26. Plateau-regel verwijderd.
 - Nagespeeld met een nagebootste Hevy en een nagebootste pushdienst: gehaalde en gemiste sets met eigen aanpassing, extra set, lichaamsgewicht met en zonder gewicht, kg en lb; melding op een trainingsdag, rustdag, te vroeg, te laat, uit, Hevy weg en terug, toestel weg, vier aanroepen tegelijk; de schakelaar in Settings van aan tot uit.
 - Niet te testen zonder toestel: of de melding echt op een iPhone verschijnt. Daarvoor staat "Send a test" in Settings.
+
+## 2026-12-21: Wensen na de eerste week gebruik (D30)
+
+Gebouwd: een mindere sessie telt niet meer als niveau, records eerst op Today, Train anyway, vaste dagen, eigen notitiestijl, inklapbare Settings, melding na de training. Migratie `0011`.
+
+CHECK:
+- Unittests voor elke nieuwe regel. Nagespeeld tegen een nagebouwde Hevy met verzonnen accounts: training loggen, melding ontvangen en ontcijferen, rustdag, slechte nacht op een extra trainingsdag, vaste dagen wisselen en verplaatsen, stijlen schrijven, vervangen en terugzetten.
+- Schermen nagekeken op 390 x 844, licht en donker, en op 320 breed.
+- Fout gevonden en opgelost: een pop-up binnen een lijst kreeg de positie van een rij en was niet aan te tikken.
+- Niet te testen vanaf hier: de melding op een echte iPhone.
+- Uitslag: Vitest 423/423, Playwright 48/48, nagebouwde Hevy 103/103 en 88/88.
+- Aparte review: 5 punten. Opgelost: een stijl met alleen `{goal}` kan niet (anders verdwijnt een eigen regel als "10 reps"), oude regels worden aan hun volledige vorm herkend, HIT onthoudt meer stijlen, strengere controle op de link in een melding. Niet gedaan: twee tikken tegelijk op verschillende trainingen bij Train anyway; de laatste wint, er gaat niets verloren.

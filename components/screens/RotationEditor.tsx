@@ -84,7 +84,7 @@ export function RotationEditor({ mode, routines, slots: stored }: RotationEditor
         footer={
           routines.length === 0
             ? "This folder has no routines. Add routines to it in Hevy, then open this page again."
-            : "Repeats in this order, on any weekday. After each workout you log in Hevy, the next one follows. Rest days are optional."
+            : "Repeats in this order, on any weekday. After each workout you log in Hevy, the next one follows. No regular days? Leave out the rest days, and your next workout is always ready."
         }
       >
         {slots.map((slot, i) => (

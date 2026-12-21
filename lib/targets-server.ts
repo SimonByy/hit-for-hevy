@@ -3,7 +3,7 @@ import { io } from "next/cache";
 import { getDb } from "@/lib/db";
 import { isoWeekdayInZone, localDateString } from "@/lib/dates";
 import { hevyFetch } from "@/lib/hevy/client";
-import { buildTargetNote } from "@/lib/notes";
+import { buildTargetNote, DEFAULT_STYLE } from "@/lib/notes";
 import {
   computeTargets,
   explain,
@@ -25,7 +25,7 @@ import {
 } from "@/lib/routine";
 import type { WeightUnit } from "@/lib/units";
 
-const LOOKUP_CONCURRENCY = 3;
+export const LOOKUP_CONCURRENCY = 3;
 const DEFAULT_GOAL: Goal = "maintain";
 
 /** Exercise template types never change, so they are cached for the life of the server process. */
@@ -39,6 +39,8 @@ export type TargetOptions = {
   choice?: RoughChoice;
   /** Only the history before this moment (ISO), to see what the targets were then. */
   before?: string;
+  /** Answers of Hevy per exercise, shared so nothing is asked twice. */
+  inputs?: InputsMemo;
 };
 
 export type ExerciseTargets = {
@@ -66,6 +68,10 @@ export type TargetSettings = {
   defaultStepKg: number;
   /** Off: the user picks their own warm-ups, and HIT shows and writes none. */
   adviseWarmups: boolean;
+  /** How a line in the Hevy notes looks. */
+  noteStyle: string;
+  /** Every style HIT ever wrote with, to know its own lines again. */
+  noteStylesUsed: string[];
   /** Per-exercise step overrides, keyed by exercise template id. */
   stepOverrides: ReadonlyMap<string, number>;
 };
@@ -89,7 +95,7 @@ export async function loadTargetSettings(userId: string): Promise<TargetSettings
     db.from("users").select("timezone").eq("id", userId).maybeSingle(),
     db
       .from("settings")
-      .select("goal, unit, rep_min, rep_max, weight_step_kg, advise_warmups")
+      .select("goal, unit, rep_min, rep_max, weight_step_kg, advise_warmups, note_style, note_styles_used")
       .eq("user_id", userId)
       .maybeSingle(),
     db.from("exercise_steps").select("exercise_template_id, step_kg").eq("user_id", userId),
@@ -111,6 +117,8 @@ export async function loadTargetSettings(userId: string): Promise<TargetSettings
     defaultRepRange: { min: Number(settings.data.rep_min), max: Number(settings.data.rep_max) },
     defaultStepKg: Number(settings.data.weight_step_kg),
     adviseWarmups: settings.data.advise_warmups === true,
+    noteStyle: settings.data.note_style ?? DEFAULT_STYLE,
+    noteStylesUsed: settings.data.note_styles_used ?? [],
     stepOverrides: overrides,
   };
 }
@@ -149,7 +157,7 @@ async function templateType(userId: string, templateId: string): Promise<string>
 }
 
 /** Runs fn over items with at most `limit` calls in flight. Keeps the order of the results. */
-async function mapWithLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+export async function mapWithLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const results: R[] = new Array<R>(items.length);
   let next = 0;
   const worker = async (): Promise<void> => {
@@ -165,9 +173,18 @@ async function mapWithLimit<T, R>(items: readonly T[], limit: number, fn: (item:
 
 /** What Hevy knows about one exercise: its template type and its history. */
 type ExerciseInputs = { type: string; entries: HevyHistoryEntry[] };
+export type InputsMemo = Map<string, Promise<ExerciseInputs>>;
 
-async function exerciseInputs(userId: string, ex: HevyExercise): Promise<ExerciseInputs> {
-  const templateId = ex.exercise_template_id;
+/** The inputs of an exercise, asked once per memo. */
+export function exerciseInputs(userId: string, templateId: string, memo: InputsMemo = new Map()): Promise<ExerciseInputs> {
+  const known = memo.get(templateId);
+  if (known !== undefined) return known;
+  const asked = askInputs(userId, templateId);
+  memo.set(templateId, asked);
+  return asked;
+}
+
+async function askInputs(userId: string, templateId: string): Promise<ExerciseInputs> {
   const type = await templateType(userId, templateId);
 
   // Skipped kinds never need history. Bodyweight does, to know whether the user adds weight.
@@ -230,7 +247,7 @@ function targetsFromInputs(
     stepKg,
     targets,
     explanation,
-    note: buildTargetNote(targets, settings.unit),
+    note: buildTargetNote(targets, settings.unit, settings.noteStyle),
   };
 }
 
@@ -242,7 +259,7 @@ export async function computeRoutineTargets(
   options: TargetOptions = {},
 ): Promise<ExerciseTargets[]> {
   return mapWithLimit(routine.exercises, LOOKUP_CONCURRENCY, async (ex) =>
-    targetsFromInputs(ex, await exerciseInputs(userId, ex), settings, options, routine),
+    targetsFromInputs(ex, await exerciseInputs(userId, ex.exercise_template_id, options.inputs), settings, options, routine),
   );
 }
 
@@ -270,7 +287,7 @@ export async function loadRoutinePreview<C extends RoughChoice>(
 ): Promise<{ routine: HevyRoutine; byChoice: Record<C, ExerciseTargets[]> }> {
   const routine = await fetchRoutine(userId, routineId);
   const settings = await loadTargetSettings(userId);
-  const inputs = await mapWithLimit(routine.exercises, LOOKUP_CONCURRENCY, (ex) => exerciseInputs(userId, ex));
+  const inputs = await mapWithLimit(routine.exercises, LOOKUP_CONCURRENCY, (ex) => exerciseInputs(userId, ex.exercise_template_id));
   const byChoice = {} as Record<C, ExerciseTargets[]>;
   for (const choice of choices) {
     byChoice[choice] = routine.exercises.map((ex, i) =>

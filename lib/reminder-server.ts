@@ -3,14 +3,18 @@ import { generateRequestDetails } from "web-push";
 import { localDateString } from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { workoutsOn } from "@/lib/days";
+import { hevyFetch } from "@/lib/hevy/client";
 import { HevyDisconnectedError } from "@/lib/hevy/errors";
-import { isDue, isPushService, localTime, reminderText } from "@/lib/reminder";
+import { loadHitsOrSets } from "@/lib/hits-server";
+import { isDue, isNews, isPushService, localTime, reminderText, workoutText } from "@/lib/reminder";
 import { matchRoutine, planOn } from "@/lib/rotation";
-import { loadRotationState } from "@/lib/rotation-server";
+import { loadRotationState, type RecentWorkout } from "@/lib/rotation-server";
 import { readClock } from "@/lib/targets-server";
+import { loadTodayContext } from "@/lib/today-server";
 
 export type Device = { endpoint: string; p256dh: string; auth: string };
-type Message = { title: string; body: string };
+/** url: the page it opens, Today when left out. */
+type Message = { title: string; body: string; url?: string };
 
 const CONCURRENCY = 5;
 /** The newest ones count: nobody has more phones than this. */
@@ -66,7 +70,7 @@ async function sendToUser(userId: string, message: Message): Promise<boolean> {
   if (results.every((result) => result === "gone")) {
     // No phone left to remind, so Settings shows it as off. A phone added in the meantime keeps it on.
     const left = await db.from("push_subscriptions").select("endpoint").eq("user_id", userId).limit(1);
-    if (left.data?.length === 0) await db.from("settings").update({ reminder_time: null }).eq("user_id", userId);
+    if (left.data?.length === 0) await db.from("settings").update({ reminder_time: null, workout_alert: false }).eq("user_id", userId);
     return true;
   }
   return results.includes("sent");
@@ -119,6 +123,59 @@ async function remind({ userId, timezone, today, before }: Due): Promise<void> {
     const trained = workoutsOn(today, workouts, timezone).some((workout) => matchRoutine(workout, slots) !== null);
     if (plan.routineId === null || trained) return;
     if (!(await sendToUser(userId, reminderText(plan.title ?? "")))) await tryAgain();
+  } catch {
+    await tryAgain();
+  }
+}
+
+/** Hevy is asked at most once in this time per user, however often the address is called. */
+const CHECK_EVERY_MS = 4 * 60_000;
+type Saved = RecentWorkout & { created_at?: string | null; end_time?: string | null };
+
+/** A word after a workout: looks whether someone saved one in Hevy, and tells them their PRs and targets. Each workout once. */
+export async function sendWorkoutAlerts(): Promise<void> {
+  const { now } = await readClock("UTC");
+  const { data, error } = await getDb()
+    .from("settings")
+    .update({ workout_checked_at: now.toISOString() })
+    .eq("workout_alert", true)
+    .not("onboarded_at", "is", null)
+    .or(`workout_checked_at.is.null,workout_checked_at.lt.${new Date(now.getTime() - CHECK_EVERY_MS).toISOString()}`)
+    .select("user_id, workout_alert_id");
+  if (error) throw new Error("Could not load the workout alerts");
+  const users = (data ?? []) as { user_id: string; workout_alert_id: string | null }[];
+  for (let i = 0; i < users.length; i += CONCURRENCY) {
+    await Promise.all(users.slice(i, i + CONCURRENCY).map((user) => alertUser(user.user_id, user.workout_alert_id, now).catch(() => undefined)));
+  }
+}
+
+async function alertUser(userId: string, before: string | null, now: Date): Promise<void> {
+  const newest = await hevyFetch<{ workouts?: Saved[] }>(userId, "/v1/workouts?page=1&pageSize=1");
+  const workout = newest.workouts?.[0];
+  if (workout === undefined || workout.id === before || !isNews(workout, now)) return;
+
+  const db = getDb();
+  // Claim the workout first, so a second call at the same time does nothing.
+  const { data: claimed } = await db
+    .from("settings")
+    .update({ workout_alert_id: workout.id })
+    .eq("user_id", userId)
+    .or(`workout_alert_id.is.null,workout_alert_id.neq.${JSON.stringify(workout.id)}`)
+    .select("user_id");
+  if (!claimed || claimed.length === 0) return;
+  const tryAgain = () => db.from("settings").update({ workout_alert_id: before }).eq("user_id", userId);
+
+  try {
+    const ctx = await loadTodayContext(userId);
+    if (ctx.hevyError !== null) {
+      await tryAgain();
+      return;
+    }
+    const date = localDateString(new Date(workout.start_time), ctx.timezone);
+    // The one from the plan, so its title and sets are the same as on Today.
+    const found = ctx.recentWorkouts.find((recent) => recent.id === workout.id) ?? { ...workout, title: workout.title ?? "" };
+    const text = workoutText(found.title, await loadHitsOrSets(userId, ctx, date, found), date === ctx.today);
+    if (!(await sendToUser(userId, { ...text, url: `/today/${date}` }))) await tryAgain();
   } catch {
     await tryAgain();
   }

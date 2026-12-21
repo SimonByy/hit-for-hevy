@@ -3,6 +3,7 @@
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { TodayHits } from "@/components/screens/TodayHits";
+import { TrainAnyway } from "@/components/screens/TrainAnyway";
 import { InsetGroup } from "@/components/ui/InsetGroup";
 import { Row } from "@/components/ui/Row";
 import { weekdayName } from "@/lib/dates";
@@ -20,11 +21,16 @@ export function PlanCalendar({
   days,
   today,
   unit,
+  extra,
+  fixedDays,
   children,
 }: {
   days: readonly PlanDay[];
   today: string;
   unit: WeightUnit;
+  /** The workouts to pick from when today is a rest day. */
+  extra: readonly { routineId: string; title: string }[];
+  fixedDays: boolean;
   children: ReactNode;
 }) {
   const weeks = Math.floor(days.length / 7);
@@ -101,7 +107,12 @@ export function PlanCalendar({
           ))}
         </ul>
       </section>
-      <div aria-live="polite">{day !== null ? <DayDetail key={day.date} day={day} unit={unit} /> : null}</div>
+      <div aria-live="polite">{day !== null ? (
+          <>
+            <DayDetail key={day.date} day={day} unit={unit} />
+            {day.date === today && day.state === "rest" ? <TrainAnyway workouts={extra} fixedDays={fixedDays} /> : null}
+          </>
+        ) : null}</div>
       {children}
       {now !== null && day === null && toDo.length > 0 ? <DayDetail day={{ ...now, workouts: toDo }} unit={unit} /> : null}
     </>

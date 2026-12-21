@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareWithTargets, isHit } from "@/lib/hits";
+import { compareWithTargets, isHit, summaryOf } from "@/lib/hits";
 import type { LoggedSet } from "@/lib/stats";
 import type { ExerciseTargets } from "@/lib/targets-server";
 
@@ -54,6 +54,47 @@ describe("compareWithTargets", () => {
   });
   it("lists timed exercises by name only and shows the rest without targets", () => {
     const hits = compareWithTargets([{ id: "p", title: "Plank", sets: [n(null, null)] }, { id: "a", title: "A", sets: [n(50, 5)] }], []);
-    expect(hits).toEqual({ exercises: [{ title: "Plank", sets: [] }, { title: "A", sets: [{ set: n(50, 5), hit: null }] }], hit: 0, total: 0 });
+    expect(hits).toEqual({
+      exercises: [{ title: "Plank", sets: [], pr: false }, { title: "A", sets: [{ set: n(50, 5), hit: null }], pr: false }],
+      hit: 0,
+      held: 0,
+      prs: 0,
+      total: 0,
+    });
+  });
+});
+
+describe("held sets and PRs", () => {
+  const step = (basis: [number, number], goal: [number, number], detail?: object) => ({
+    ...target("normal", goal[0], goal[1]),
+    basis: { weightKg: basis[0], reps: basis[1] },
+    detail,
+  });
+  const marks = (sets: LoggedSet[], ...targets: ReturnType<typeof step>[]) =>
+    compareWithTargets([{ id: "a", title: "A", sets }], [planned("a", ...(targets as never[]))]).exercises[0]?.sets.map((set) => (set.hit ? "hit" : set.held ? "held" : "less"));
+
+  it("tells as good as last time from less", () => {
+    const goal = step([66, 7], [66, 8]);
+    expect(marks([n(66, 8), n(66, 7), n(66, 6)], goal, goal, goal)).toEqual(["hit", "held", "less"]);
+  });
+  it("compares with what was really done last time, not with the average", () => {
+    expect(marks([n(86, 4)], step([86, 6], [86, 7], { average: 6.3, lastReps: 4 }))).toEqual(["held"]);
+  });
+  it("counts a PR once per exercise, also when it was done twice", () => {
+    const sets = [n(100, 5)];
+    const hits = compareWithTargets([{ id: "a", title: "A", sets }, { id: "a", title: "A", sets }, { id: "b", title: "B", sets }], [], new Set(["a"]));
+    expect([hits.prs, ...hits.exercises.map((exercise) => exercise.pr)]).toEqual([1, true, false, false]);
+  });
+});
+
+describe("summaryOf", () => {
+  const say = (prs: number, hit: number, held: number) => Object.values(summaryOf({ prs, hit, held }));
+  it("starts with the best news", () => {
+    expect(say(3, 5, 5)).toEqual(["3 PRs", "5 targets hit, 5 matched last time"]);
+    expect(say(1, 1, 0)).toEqual(["1 PR", "1 target hit"]);
+    expect(say(0, 5, 2)).toEqual(["5 targets hit", "2 matched last time"]);
+    expect(say(0, 0, 4)).toEqual(["4 sets matched last time", null]);
+    expect(say(0, 0, 1)).toEqual(["1 set matched last time", null]);
+    expect(say(0, 0, 0)).toEqual([null, null]);
   });
 });

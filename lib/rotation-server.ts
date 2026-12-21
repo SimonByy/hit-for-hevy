@@ -2,7 +2,17 @@ import "server-only";
 import { getDb } from "@/lib/db";
 import { hevyFetch } from "@/lib/hevy/client";
 import { HevyApiError } from "@/lib/hevy/errors";
-import { finishedSteps, forecast, matchRoutine, parseSlots, type DayPlan, type Slot } from "@/lib/rotation";
+import {
+  finishedSteps,
+  forecast,
+  forecastWeek,
+  matchRoutine,
+  parseSlots,
+  WEEK_DAYS,
+  type DayPlan,
+  type PlanMode,
+  type Slot,
+} from "@/lib/rotation";
 import { addDays } from "@/lib/schedule";
 import type { HevyWorkout } from "@/lib/workout-data";
 
@@ -16,21 +26,31 @@ const MAX_PAGES = 8;
 /** A skip older than this can't matter: the workouts after it decide. */
 const SKIP_DAYS = 30;
 
-export async function loadSlots(userId: string): Promise<Slot[]> {
-  const { data, error } = await getDb().from("settings").select("rotation").eq("user_id", userId).maybeSingle();
-  if (error) throw new Error("Could not load the rotation");
-  return parseSlots(data?.rotation);
+/** week: seven steps, or empty when fixed days were never used. */
+export type PlanSettings = { mode: PlanMode; rotation: Slot[]; week: Slot[] };
+
+export async function loadPlanSettings(userId: string): Promise<PlanSettings> {
+  const { data, error } = await getDb().from("settings").select("rotation, week, plan_mode").eq("user_id", userId).maybeSingle();
+  if (error) throw new Error("Could not load the plan");
+  const week = parseSlots(data?.week);
+  return { mode: data?.plan_mode === "week" ? "week" : "rotation", rotation: parseSlots(data?.rotation), week: week.length === WEEK_DAYS ? week : [] };
 }
 
-export async function saveSlots(userId: string, slots: readonly Slot[]): Promise<boolean> {
+/** Saves the parts that are given and leaves the others. */
+export async function savePlan(userId: string, { mode, rotation, week }: Partial<PlanSettings>): Promise<boolean> {
   const { error } = await getDb()
     .from("settings")
-    .update({ rotation: slots, updated_at: new Date().toISOString() })
+    .update({
+      ...(mode === undefined ? {} : { plan_mode: mode }),
+      ...(rotation === undefined ? {} : { rotation }),
+      ...(week === undefined ? {} : { week }),
+      updated_at: new Date().toISOString(),
+    })
     .eq("user_id", userId);
   return !error;
 }
 
-/** The newest workouts in Hevy, at least back to the last one that belongs to the rotation. */
+/** The newest workouts in Hevy, at least back to the last one that belongs to the plan. */
 async function loadRecent(userId: string, slots: readonly Slot[]): Promise<RecentWorkout[]> {
   const load = async (page: number) => {
     try {
@@ -52,7 +72,13 @@ async function loadRecent(userId: string, slots: readonly Slot[]): Promise<Recen
 }
 
 export type RotationState = {
+  plan: PlanSettings;
+  /** The steps in use: of the rotation, or of the week with fixed days. */
   slots: Slot[];
+  /** The workout picked for today although it was a rest day. */
+  own: { routineId: string; title: string } | null;
+  /** Today's workout was moved or skipped: a rest day by choice. */
+  putOff: boolean;
   /** From today on. Empty when Hevy could not be asked: without the last workout, what comes next is a guess. */
   days: Map<string, DayPlan>;
   workouts: RecentWorkout[];
@@ -62,13 +88,13 @@ export type RotationState = {
 /** The rotation, what was logged, and the plan that follows from it. */
 export async function loadRotationState(userId: string, timezone: string, today: string): Promise<RotationState> {
   const db = getDb();
-  const slots = await loadSlots(userId);
+  const plan = await loadPlanSettings(userId);
+  const slots = plan.mode === "week" ? plan.week : plan.rotation;
   const [choices, recent] = await Promise.all([
     db
       .from("day_choices")
       .select("date, choice, schedule_overrides(date, routine_id, routine_title)")
       .eq("user_id", userId)
-      .in("choice", ["move", "skip"])
       .gte("date", addDays(today, -SKIP_DAYS)),
     loadRecent(userId, slots).then(
       (workouts) => ({ workouts, error: null as unknown }),
@@ -76,7 +102,6 @@ export async function loadRotationState(userId: string, timezone: string, today:
     ),
   ]);
   if (choices.error) throw new Error("Could not load choices");
-  if (recent.error !== null) return { slots, days: new Map(), workouts: [], hevyError: recent.error };
 
   const rows = (choices.data ?? []) as unknown as {
     date: string;
@@ -90,7 +115,14 @@ export async function loadRotationState(userId: string, timezone: string, today:
         routine_id === null ? [] : [{ date: String(date), routineId: routine_id, title: routine_title ?? "" }],
       ),
     );
-  const moved = rows.some((row) => row.choice === "move" && String(row.date) === today);
+  // On a day with an own workout, the choice of a rough night can replace "own"; the workout stays with it.
+  const picked = rows.find((row) => String(row.date) === today && row.choice !== "skip" && row.choice !== "move")?.schedule_overrides[0];
+  const own = picked?.routine_id ? { routineId: picked.routine_id, title: picked.routine_title ?? "" } : null;
+  const putOff = rows.some((row) => String(row.date) === today && (row.choice === "skip" || row.choice === "move"));
+  if (recent.error !== null) return { plan, slots, own, putOff, days: new Map(), workouts: [], hevyError: recent.error };
+
+  const moved = new Set(rows.filter((row) => row.choice === "move").map((row) => String(row.date)));
   const done = finishedSteps(recent.workouts, skips, slots, timezone, today);
-  return { slots, days: forecast(slots, done, today, moved), workouts: recent.workouts, hevyError: null };
+  const days = plan.mode === "week" ? forecastWeek(slots, done, today, { moved, own }) : forecast(slots, done, today, moved.has(today), own);
+  return { plan, slots, own, putOff, days, workouts: recent.workouts, hevyError: null };
 }

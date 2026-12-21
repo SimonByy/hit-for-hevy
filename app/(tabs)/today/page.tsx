@@ -4,6 +4,7 @@ import { CheckedHits } from "@/components/screens/CheckedHits";
 import { DayNav, DayRings } from "@/components/screens/DayParts";
 import { RoughNightCard, SleepCard, UndoChoice } from "@/components/screens/TodayChoices";
 import { TodayHits } from "@/components/screens/TodayHits";
+import { TrainAnyway } from "@/components/screens/TrainAnyway";
 import { TodayTargets } from "@/components/screens/TodayTargets";
 import { InsetGroup } from "@/components/ui/InsetGroup";
 import { SyncButton } from "@/components/screens/SyncButton";
@@ -16,6 +17,7 @@ import { HevyApiError, HevyDisconnectedError } from "@/lib/hevy/errors";
 import { workoutOfToday } from "@/lib/hits-server";
 import { weekdayName } from "@/lib/dates";
 import { nextDateOfRoutine } from "@/lib/days";
+import { workoutsOf } from "@/lib/rotation";
 import { isoWeekdayOf } from "@/lib/schedule";
 import { loadRoutineTargets } from "@/lib/targets-server";
 import { isRestChoice } from "@/lib/today";
@@ -42,7 +44,7 @@ function TodayFailure({
   shortcutConnected?: boolean;
 }) {
   const disconnected = error instanceof HevyDisconnectedError;
-  // Only the routine itself can be missing here: it was deleted in Hevy but is still in the rotation.
+  // Only the routine itself can be missing here: it was deleted in Hevy but is still in the plan.
   const deleted = error instanceof HevyApiError && error.status === 404;
   return (
     <LargeTitlePage title={title} center={center} left={<SyncButton connected={shortcutConnected} />} right={<SettingsLink />}>
@@ -51,7 +53,7 @@ function TodayFailure({
         {deleted ? (
           <>
             <Row label="This routine no longer exists in Hevy." />
-            <Row label="Change your rotation" href="/plan" chevron />
+            <Row label="Change your plan" href="/plan" chevron />
           </>
         ) : (
           <Row label={disconnected ? "Your Hevy connection has ended. Connect again." : "Could not load the targets. Try again."} />
@@ -136,9 +138,10 @@ async function TodayScreen() {
         {next ? (
           <Row label="Next training" value={`${weekdayName(isoWeekdayOf(next.date))}: ${next.title}`} />
         ) : (
-          <Row label="Set up your rotation" href="/plan" chevron />
+          <Row label="Set up your plan" href="/plan" chevron />
         )}
       </InsetGroup>
+      {moved === null ? <TrainAnyway workouts={workoutsOf(ctx.slots)} fixedDays={ctx.fixedDays} /> : null}
       {moved !== null ? <UndoChoice stored={moved} /> : null}
     </LargeTitlePage>
   );
@@ -180,7 +183,7 @@ function TodayDone({
       {workout !== null ? (
         <CheckedHits userId={userId} ctx={ctx} date={ctx.today} title={title} unit={unit} workout={workout} />
       ) : (
-        <TodayHits title={title} hits={{ exercises: [], hit: 0, total: 0 }} unit={unit} />
+        <TodayHits title={title} hits={{ exercises: [], hit: 0, held: 0, prs: 0, total: 0 }} unit={unit} />
       )}
       {next !== null || nextDate !== null ? (
         <InsetGroup>
@@ -211,8 +214,12 @@ async function TodayRoutine({ userId, ctx, routineId, fallbackTitle, unit, defau
           trigger={ctx.rough.trigger}
           stored={ctx.stored}
           routineTitle={fallbackTitle}
+          own={ctx.own}
+          fixedDays={ctx.fixedDays}
+          canMove={ctx.canMove}
         />
       ) : null}
+      {ctx.own ? <UndoChoice stored="own" /> : null}
     </>
   );
 

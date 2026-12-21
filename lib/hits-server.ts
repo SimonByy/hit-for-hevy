@@ -6,7 +6,16 @@ import { compareWithTargets, type Hits } from "@/lib/hits";
 import { badNightsInARow, isRoughNight } from "@/lib/recovery";
 import { matchRoutine } from "@/lib/rotation";
 import type { RecentWorkout } from "@/lib/rotation-server";
-import { loadRoutineTargets, loadTargetSettings, type ExerciseTargets } from "@/lib/targets-server";
+import { isRecord, type LoggedSet } from "@/lib/stats";
+import {
+  exerciseInputs,
+  loadRoutineTargets,
+  loadTargetSettings,
+  LOOKUP_CONCURRENCY,
+  mapWithLimit,
+  type ExerciseTargets,
+  type InputsMemo,
+} from "@/lib/targets-server";
 import { resolveChoice, type DayChoice } from "@/lib/today";
 import type { TodayContext } from "@/lib/today-server";
 import { compactExercises, type HevyWorkout } from "@/lib/workout-data";
@@ -26,23 +35,52 @@ export const withoutTargets = (workout: HevyWorkout): Hits => compareWithTargets
  * before that day's first workout, with the same night and choice, plus the user's own changes when they were
  * added to Hevy.
  */
-async function loadHits(userId: string, ctx: TodayContext, date: string, routineId: string, workout: HevyWorkout): Promise<Hits> {
-  // Before the first workout of that day, also when the same routine was logged in two parts.
-  const starts = workoutsOn(date, ctx.recentWorkouts, ctx.timezone).map((other) => Date.parse(other.start_time));
+async function loadTargetsOf(
+  userId: string,
+  ctx: TodayContext,
+  date: string,
+  routineId: string,
+  before: string,
+  inputs: InputsMemo,
+): Promise<ExerciseTargets[]> {
   const { exercises } = await loadRoutineTargets(userId, routineId, {
     badNightDates: ctx.badNightDates,
     badNightsInARow: badNightsInARow(date, ctx.samples, ctx.ratings),
     choice: resolveChoice(isRoughNight(date, ctx.samples, ctx.ratings).rough, await choiceOn(userId, ctx, date)),
-    before: new Date(Math.min(Date.parse(workout.start_time), ...starts)).toISOString(),
+    before,
+    inputs,
   });
-  return compareWithTargets(compactExercises(workout), await withOwnChanges(userId, date, routineId, exercises));
+  return withOwnChanges(userId, date, routineId, exercises);
 }
 
-/** The hits of a workout, or only its sets when there is nothing to compare with: another kind of workout, or no answer from Hevy. */
+const KIND = { warmup: "w", normal: "n", failure: "f", dropset: "d" } as const;
+
+/** The exercises of this workout with a new best, against everything Hevy has from before that day. */
+async function loadRecords(userId: string, workout: HevyWorkout, before: string, inputs: InputsMemo): Promise<Set<string>> {
+  const sets = new Map<string, LoggedSet[]>();
+  for (const exercise of compactExercises(workout)) sets.set(exercise.id, [...(sets.get(exercise.id) ?? []), ...exercise.sets]);
+  const found = await mapWithLimit([...sets], LOOKUP_CONCURRENCY, async ([id, now]) => {
+    const { type, entries } = await exerciseInputs(userId, id, inputs);
+    const earlier = entries
+      .filter((entry) => Date.parse(entry.workout_start_time) < Date.parse(before))
+      .map((entry): LoggedSet => [KIND[entry.set_type] ?? "n", entry.weight_kg, entry.reps]);
+    return isRecord(type, now, earlier) ? id : null;
+  });
+  return new Set(found.filter((id) => id !== null));
+}
+
+/** The hits and PRs of a workout. Without targets (another kind of workout) or without Hevy's answer only what is known. */
 export async function loadHitsOrSets(userId: string, ctx: TodayContext, date: string, workout: RecentWorkout): Promise<Hits> {
   const routineId = matchRoutine(workout, ctx.slots)?.routineId ?? workout.routine_id ?? null;
-  if (routineId === null) return withoutTargets(workout);
-  return loadHits(userId, ctx, date, routineId, workout).catch(() => withoutTargets(workout));
+  // Before the first workout of that day, also when the same routine was logged in two parts.
+  const starts = workoutsOn(date, ctx.recentWorkouts, ctx.timezone).map((other) => Date.parse(other.start_time));
+  const before = new Date(Math.min(Date.parse(workout.start_time), ...starts)).toISOString();
+  const inputs: InputsMemo = new Map();
+  const [targets, records] = await Promise.all([
+    routineId === null ? [] : loadTargetsOf(userId, ctx, date, routineId, before, inputs).catch(() => []),
+    loadRecords(userId, workout, before, inputs).catch(() => new Set<string>()),
+  ]);
+  return compareWithTargets(compactExercises(workout), targets, records);
 }
 
 async function choiceOn(userId: string, ctx: TodayContext, date: string): Promise<DayChoice | null> {

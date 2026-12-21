@@ -9,6 +9,7 @@ import {
   type HistSet,
   type PlanSet,
   type Session,
+  type SetTarget,
   type SetType,
 } from "@/lib/progression";
 
@@ -407,5 +408,45 @@ describe("explain uses the routine's own rep range", () => {
     const [t] = computeTargets([{ type: "normal", repRange: { start: 8, end: 12 } }], sessions, ctx);
     expect(t.target).toEqual({ weightKg: 52.5, reps: 8 });
     expect(explain(t, ctx)).toContain("8-12");
+  });
+});
+
+describe("one lighter session", () => {
+  const range = { defaultRepRange: { min: 6, max: 9 } };
+  const next = (sets: [number, number][], over: Partial<Ctx> = {}, days = sets.map((_, i) => i * 4 + 1)) =>
+    computeTargets([{ type: "normal", repRange: null }], sets.map(([kg, reps], i) => session(days[i] as number, [set(kg, reps)])), ctx({ ...range, ...over }))[0] as SetTarget;
+  const goal = (...args: Parameters<typeof next>) => Object.values(next(...args).target ?? {});
+
+  it("goes back to the usual weight with its average reps", () => {
+    const t = next([[59, 8], [66, 7], [66, 4], [59, 9]]);
+    expect(t.target).toEqual({ weightKg: 66, reps: 6 });
+    expect(t.basis).toEqual({ weightKg: 59, reps: 9 });
+    expect(t.reason).toBe("one_off");
+    expect(explain(t, ctx(range))).toBe("Last time (59 × 9) was lighter than usual. One session doesn't change your level, so go back to 66 × 6.");
+  });
+  it("takes lighter twice in a row as the new level", () => {
+    expect(goal([[66, 7], [66, 7], [59, 8], [59, 8]])).toEqual([59, 9]);
+  });
+  it("goes on from the usual weight once that was done again", () => {
+    expect(goal([[66, 7], [66, 4], [59, 9], [66, 7]])).toEqual([66, 8]);
+  });
+  it("lets more weight count at once, also after that one time", () => {
+    expect(goal([[59, 8], [59, 9], [66, 6]])).toEqual([66, 7]);
+    // 66 was the exception here, so 59 is the usual weight.
+    expect(goal([[59, 8], [59, 8], [66, 4], [59, 8]])).toEqual([59, 9]);
+  });
+  it("needs enough sessions, and a recent one", () => {
+    expect(goal([[66, 7], [59, 8]])).toEqual([59, 9]);
+    expect(goal([[66, 7], [66, 7], [66, 7], [59, 8]], {}, [1, 5, 9, 31])).toEqual([59, 9]);
+    expect(goal([[66, 7], [66, 7], [66, 7], [59, 8]], {}, [1, 5, 9, 30])).toEqual([66, 7]);
+  });
+  it("never asks for more reps than the range", () => {
+    expect(goal([[66, 14], [66, 14], [66, 14], [59, 8]])).toEqual([66, 9]);
+  });
+  it("still matches last time after a rough night, and ignores it for bodyweight", () => {
+    const sets: [number, number][] = [[66, 7], [66, 7], [66, 7], [59, 8]];
+    expect(goal(sets, { choice: "match" })).toEqual([59, 8]);
+    expect(goal(sets, { choice: "train", badNightsInARow: 2 })).toEqual([66, 7]);
+    expect(goal(sets, { kind: "reps" })).toEqual([59, 9]);
   });
 });

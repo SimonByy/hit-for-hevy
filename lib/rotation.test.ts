@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "@/lib/schedule";
-import { finishedSteps, forecast, keepRoutines, lastPosition, matchRoutine, moveSlot, parseSlots, renameSlots, shortMarks, type Done, type Slot } from "@/lib/rotation";
+import { finishedSteps, forecast, forecastWeek, keepRoutines, keepWeek, lastPosition, matchRoutine, moveSlot, parseSlots, renameSlots, shortMarks, weekFrom, workoutsOf, type Done, type Slot } from "@/lib/rotation";
 
 // 2026-12-19 is a Saturday. U = Upper, L = Lower, - = rest.
 const TODAY = "2026-12-19";
@@ -125,5 +125,58 @@ describe("editing", () => {
     expect([...shortMarks(["Upper", "Legs ", "Upper"]).values()]).toEqual(["U", "L"]);
     expect([...shortMarks(["Upper A", "Upper B"]).values()]).toEqual(["UA", "UB"]);
     expect([...shortMarks(["Push", "Pull", "Legs"]).values()]).toEqual(["Pus", "Pul", "Leg"]);
+  });
+});
+
+describe("train anyway on a rest day", () => {
+  const plan = (pattern: string, done: Done[], own: string) =>
+    [...forecast(rotation(pattern), done, TODAY, false, { routineId: own, title: NAMES[own] as string }).values()].slice(0, 7).map((day) => day.routineId ?? "-").join("");
+  it("puts it on today and goes on from there", () => {
+    expect(show("UL-", [did("L", 1)])).toBe("-UL-UL-");
+    expect(plan("UL-", [did("L", 1)], "U")).toBe("UL-UL-U");
+    expect(plan("UL-", [did("L", 1)], "L")).toBe("L-UL-UL");
+  });
+  it("gives way to what was really logged", () => {
+    expect(plan("UL-", [did("L", 1), did("U", 0)], "L")).toBe("UL-UL-U");
+  });
+});
+
+describe("fixed days", () => {
+  // Monday first; today is Saturday, so a string starts at the sixth day.
+  const week = rotation("U-L-U--");
+  const none = { moved: new Set<string>(), own: null };
+  const days = (done: Done[] = [], changes: Parameters<typeof forecastWeek>[3] = none, pattern = week) =>
+    [...forecastWeek(pattern, done, TODAY, changes).values()].slice(0, 9).map((day) => day.routineId ?? "-").join("");
+  const moved = (...ago: number[]) => ({ moved: new Set(ago.map((n) => addDays(TODAY, -n))), own: null });
+
+  it("is the same every week, whatever was missed or done extra", () => {
+    expect(days()).toBe("--U-L-U--");
+    expect(days([did("U", 5)])).toBe("--U-L-U--");
+    expect(days([did("L", 0)])).toBe("L-U-L-U--");
+  });
+  it("puts an own workout on today only", () => {
+    expect(days([], { ...none, own: { routineId: "L", title: "Lower" } })).toBe("L-U-L-U--");
+    expect(days([did("U", 0)], { ...none, own: { routineId: "L", title: "Lower" } })).toBe("U-U-L-U--");
+  });
+  it("moves a workout to the next free day", () => {
+    const saturday = rotation("U-L--P-");
+    expect(days([], none, saturday)).toBe("P-U-L--P-");
+    expect(days([], moved(0), saturday)).toBe("-PU-L--P-");
+    // Friday's workout, moved yesterday, is for today.
+    expect(days([], moved(1))).toBe("U-U-L-U--");
+    expect(days([], moved(1, 0))).toBe("-UU-L-U--");
+  });
+  it("leaves a skipped workout out", () => {
+    expect(days([did("P", 0, true)], none, rotation("U-L--P-"))).toBe("--U-L--P-");
+  });
+  it("starts from what the rotation has for the coming week", () => {
+    const start = weekFrom(forecast(rotation("UL-"), [did("L", 1)], TODAY, false), TODAY);
+    expect(start.map((slot) => slot.routineId ?? "-").join("")).toBe("L-UL--U");
+  });
+  it("makes a rest day of a workout outside the folder", () => {
+    expect(keepWeek(week, new Set(["U"])).map((slot) => slot.routineId ?? "-").join("")).toBe("U---U--");
+  });
+  it("lists each workout once to pick from", () => {
+    expect(workoutsOf(week)).toEqual([{ routineId: "U", title: "Upper" }, { routineId: "L", title: "Lower" }]);
   });
 });

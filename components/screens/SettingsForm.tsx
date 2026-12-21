@@ -9,6 +9,8 @@ import { readThemeCookie, setThemePreference, subscribeTheme } from "@/lib/theme
 import type { Theme } from "@/lib/theme";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { DestructiveButton } from "@/components/ui/DestructiveButton";
+import { NoteStyle, sampleLine } from "@/components/screens/NoteStyle";
+import { Fold } from "@/components/ui/Fold";
 import { InsetGroup } from "@/components/ui/InsetGroup";
 import { Row } from "@/components/ui/Row";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -23,6 +25,7 @@ type SettingsInitial = {
   rep_max: number;
   weight_step_kg: number;
   advise_warmups: boolean;
+  note_style: string;
 };
 
 type Patch = {
@@ -32,6 +35,7 @@ type Patch = {
   rep_max?: number;
   weight_step_kg?: number;
   advise_warmups?: boolean;
+  note_style?: string;
 };
 
 const GOALS = [
@@ -62,7 +66,7 @@ export function SettingsForm({
 }: {
   initial: SettingsInitial;
   hevyUsername: string | null;
-  /** Rendered after the Training group (the Apple Health entry, built on the server). */
+  /** Rendered after Hevy notes (Notifications and Sleep data, built on the server). */
   healthSection?: ReactNode;
 }) {
   const [goal, setGoal] = useState<Goal>(initial.goal ?? "maintain");
@@ -71,6 +75,7 @@ export function SettingsForm({
   const [repMax, setRepMax] = useState(initial.rep_max);
   const [stepKg, setStepKg] = useState(initial.weight_step_kg);
   const [adviseWarmups, setAdviseWarmups] = useState(initial.advise_warmups);
+  const [noteStyle, setNoteStyle] = useState(initial.note_style);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
@@ -153,6 +158,11 @@ export function SettingsForm({
     queueSave({ advise_warmups: next }, 0);
   }
 
+  function changeNoteStyle(next: string) {
+    setNoteStyle(next);
+    queueSave({ note_style: next }, DEBOUNCE_MS);
+  }
+
   async function onDisconnect() {
     setDisconnecting(true);
     setDisconnectError(null);
@@ -176,15 +186,16 @@ export function SettingsForm({
 
   return (
     <>
-      <InsetGroup header="Appearance" footer="Applies to this device only.">
+      <Fold title="Appearance" summary={APPEARANCES.find(({ value }) => value === appearance)?.label} footer="Applies to this device only.">
         <div className="flex flex-col gap-2 px-4 py-3">
           <span className="text-[17px] text-label">Theme</span>
           <SegmentedControl label="Appearance" options={APPEARANCES} value={appearance} onChange={setThemePreference} />
         </div>
-      </InsetGroup>
+      </Fold>
 
-      <InsetGroup
-        header="Training"
+      <Fold
+        title="Training"
+        summary={`${repMin}–${repMax} reps, ${stepDisplay} ${unit}`}
         footer="Used when a routine has no rep range. You can set a different step per exercise later."
       >
         <div className="flex flex-col gap-2 px-4 py-3">
@@ -237,14 +248,19 @@ export function SettingsForm({
             />
           }
         />
-      </InsetGroup>
+      </Fold>
 
-      <InsetGroup footer="Adds a weight and reps for your warm-up sets, on Today and in your Hevy notes. Off means you pick them yourself.">
+      <Fold
+        title="Hevy notes"
+        summary={sampleLine(noteStyle, unit)}
+        footer="A new look is used the next time you tap Add to Hevy. Already added today? Tap Undo there first. Your own notes in Hevy always stay."
+      >
         <Row
           label="Advise warm-ups"
           trailing={<Switch label="Advise warm-ups" checked={adviseWarmups} onChange={changeAdviseWarmups} />}
         />
-      </InsetGroup>
+        <NoteStyle value={noteStyle} unit={unit} warmups={adviseWarmups} onChange={changeNoteStyle} />
+      </Fold>
 
       {healthSection}
 
@@ -254,7 +270,7 @@ export function SettingsForm({
         </InsetGroup>
       ) : null}
 
-      <InsetGroup header="Account">
+      <Fold title="Account" summary={hevyUsername ?? "Not connected"}>
         <Row
           label="Hevy account"
           value={
@@ -268,11 +284,8 @@ export function SettingsForm({
             )
           }
         />
-      </InsetGroup>
-
-      <div className="mx-4">
-        <DestructiveButton onClick={() => setConfirming(true)}>Disconnect and delete my data</DestructiveButton>
-      </div>
+        <Row label="Disconnect and delete my data" destructive onClick={() => setConfirming(true)} />
+      </Fold>
 
       <p className="px-8 pt-6 text-center text-[13px] leading-[18px] text-secondary">
         Not made by or affiliated with Hevy.

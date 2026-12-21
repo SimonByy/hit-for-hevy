@@ -7,7 +7,7 @@ import { RetryRow } from "@/components/ui/RetryRow";
 import { Row } from "@/components/ui/Row";
 import { StepLabel } from "@/components/ui/StepLabel";
 import { listRoutines } from "@/lib/hevy/client";
-import { loadSlots } from "@/lib/rotation-server";
+import { loadPlanSettings } from "@/lib/rotation-server";
 import type { Slot } from "@/lib/rotation";
 import { requireViewer, type Viewer } from "@/lib/viewer-server";
 
@@ -23,7 +23,7 @@ export default function DaysPage() {
 }
 
 async function loadEditor({ userId, settings }: Viewer) {
-  const [all, stored] = await Promise.all([listRoutines(userId), loadSlots(userId)]);
+  const [all, stored] = await Promise.all([listRoutines(userId), loadPlanSettings(userId).then((plan) => plan.rotation)]);
   const routines = all
     .filter((routine) => settings.folder_id === null || routine.folder_id === settings.folder_id)
     .map(({ id, title }) => ({ id, title }));

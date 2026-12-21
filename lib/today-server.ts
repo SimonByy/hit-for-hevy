@@ -23,8 +23,13 @@ export type TodayContext = {
   timezone: string;
   today: string;
   slots: Slot[];
-  /** The rotation has at least one workout. */
+  /** The plan (rotation or fixed days) has at least one workout. */
   hasRotation: boolean;
+  /** Today was a rest day, and the user picked a workout for it. */
+  own: boolean;
+  /** Fixed days: nothing moves along, and a workout can only move to a free day. */
+  fixedDays: boolean;
+  canMove: boolean;
   /** The plan from today on, worked out from the rotation and the last workout. */
   days: Map<string, DayPlan>;
   /** Set when Hevy could not be asked: then nobody knows what comes next. */
@@ -105,6 +110,8 @@ export async function loadTodayContext(userId: string): Promise<TodayContext> {
   const stored = choiceRow.data ? (String(choiceRow.data.choice) as DayChoice) : null;
 
   const { days, workouts: recentWorkouts, slots, hevyError } = rotation;
+  const own = rotation.own !== null;
+  const fixedDays = rotation.plan.mode === "week";
   const plan = planOn(days, today);
   const training = plan.routineId !== null;
   const logged = finishedSteps(recentWorkouts, [], slots, timezone, today).some((step) => step.date === today);
@@ -122,6 +129,9 @@ export async function loadTodayContext(userId: string): Promise<TodayContext> {
     today,
     slots,
     hasRotation: slots.some((slot) => slot.routineId !== null),
+    own,
+    fixedDays,
+    canMove: !own && (!fixedDays || planOn(days, addDays(today, 1)).routineId === null),
     days,
     hevyError,
     plan,

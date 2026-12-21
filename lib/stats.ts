@@ -153,6 +153,15 @@ export function exerciseSeries(
   return from === null ? points : points.filter((point) => point.date >= from);
 }
 
+/** Whether these sets hold a PR against everything before them: the same rule as exerciseSeries. */
+export function isRecord(type: string, sets: readonly LoggedSet[], earlier: readonly LoggedSet[]): boolean {
+  return (["e1rm", "heaviest"] as const).some((metric) => {
+    const before = metricValue(metric, type, earlier);
+    const now = metricValue(metric, type, sets);
+    return before !== null && now !== null && now > before + 1e-9;
+  });
+}
+
 export type ExerciseCount = { id: string; title: string; muscle: Muscle; sessions: number };
 
 /** Every logged exercise with the number of days it was trained, most trained first. */

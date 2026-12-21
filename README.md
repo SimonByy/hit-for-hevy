@@ -23,7 +23,7 @@ Live: **https://hit-for-hevy.vercel.app** (open it on your iPhone and add it to 
 ## What it does
 
 1. **Sign in with Hevy.** Your HIT account is your Hevy account. No new password.
-2. **Pick your goal, your routine folder and your rotation.** A rotation is an order that repeats, like Upper, Lower. It is not tied to weekdays: after each workout you log in Hevy, the next one follows. Miss a day or train an extra one and everything moves along. Rest days are optional.
+2. **Pick your goal, your routine folder and your rotation.** A rotation is an order that repeats, like Upper, Lower. It is not tied to weekdays: after each workout you log in Hevy, the next one follows. Miss a day or train an extra one and everything moves along. Rest days are optional. Prefer a set week? Switch to **Fixed days** in Plan and pick a workout or rest for each weekday.
 3. **Open Today.** Every set of today's routine shows what you did last time and your target for today. Tap the info button to see why. Tap a set to change its weight or reps yourself, for an injury or a day that calls for something else.
 4. **Tap Add to Hevy.** The targets go into the exercise notes of your routine, like this:
 
@@ -32,14 +32,14 @@ Live: **https://hit-for-hevy.vercel.app** (open it on your iPhone and add it to 
    Set 2: 🎯 86 x 7
    ```
 
-   Only HIT's own lines are replaced. Your own notes, such as "seat 4", always stay. **Undo** puts the routine back the same day.
+   Only HIT's own lines are replaced. Your own notes, such as "seat 4", stay. **Undo** puts the routine back the same day. In **Settings → Hevy notes** you pick another look, or write your own with `{set}` and `{goal}`.
 5. **Your sleep (optional).** On iPhone, a Shortcut sends last night's sleep, heart rate variability and resting heart rate from Apple Health. On Android, the open source app [Life Dashboard](https://github.com/owen282000/life-dashboard-companion-app) sends them from Health Connect. The app walks you through both. Today shows them as three rings under **Last night**: sleep against 8 hours, HRV and resting heart rate against *your own* normal. After a rough night, HIT offers **Match last time**, **Move workout** or **Skip**. You can also just tell it how you feel.
 6. **Look ahead or back.** Swipe, or use the arrows around **Today**, to move a week back or ahead. Past days show what you logged and which targets you hit. Later days show that workout's targets as two plans, **Rough night** (match last time) and **Good night** (one step further). They go into Hevy only on the day itself.
-7. **Plan.** A week strip shows what you logged and what comes next. Tap a day for its exercises, with the targets you hit on past days. Below it you change the folder and the rotation.
-8. **Targets hit.** Once today's routine is logged in Hevy, Today shows how many targets you hit and every set you did, with the HIT mark next to each target you reached. More weight than the target always counts, also with fewer reps.
+7. **Plan.** A week strip shows what you logged and what comes next. Tap a day for its exercises, with the targets you hit on past days. Below it you change the folder, and the rotation or the fixed days. Want to train on a rest day? **Train anyway**, on Today or Plan, gives you any workout of your plan for that day.
+8. **PRs and targets hit.** Once today's routine is logged in Hevy, Today starts with your PRs, then how many targets you hit and how many sets matched last time. Every set is listed, with the HIT mark next to each target you reached. A PR is a new best est. 1RM or heaviest set for that exercise. More weight than the target always counts, also with fewer reps.
 9. **Progress.** Search for an exercise or muscle group, or filter by view, muscle group, exercise, period (from one week to everything) and metric (strength, heaviest set, volume, reps, est. 1RM). Strength is growth in %. Tap a lift to see its chart in a sheet. Four tabs: Overall, Muscles, Exercise and Body. Charts show strength for everything or per muscle group, weekly volume with its trend, each exercise with its PRs, and bodyweight with a 7-day average. Tap a week to see your main lifts of that week: best set and change against the week before. Tap a day of one exercise to see its sets.
 10. **Goals.** Set a target est. 1RM for a lift, or a target bodyweight. Each goal shows how far you are from start to target, roughly when you get there at your current pace, and opens its chart.
-11. **Morning reminder (optional).** Pick a time in Settings and HIT tells you which workout is ready. Only on training days, never on a rest day. On iPhone this needs HIT on your Home Screen (iOS 16.4 or later).
+11. **Notifications (optional).** In the morning, at your own time, HIT tells you which workout is ready, never on a rest day. After a workout it tells you your PRs and targets, within a few minutes of saving it in Hevy. On iPhone this needs HIT on your Home Screen (iOS 16.4 or later).
 
 HIT never writes to Hevy, moves or skips anything on its own.
 
@@ -48,6 +48,7 @@ HIT never writes to Hevy, moves or skips anything on its own.
 No AI and no paid APIs: the same history always gives the same target.
 
 - **Basis:** what you did last session. If that was 2 or more reps below the average of your last 3 sessions at that weight, the average is used instead, so one off day doesn't set you back.
+- **One lighter session:** if you went lighter once and your usual weight is higher, the target goes back to that weight, with your average reps there. Lighter twice in a row is your new level. More weight counts at once.
 - **In range:** one more rep than the basis.
 - **Top of the range:** add one weight step and go back to the bottom of the range.
 - **Warm-ups:** yours to pick. Turn on **Advise warm-ups** in Settings to get them too (`Warm-up: 🔥 42.5 x 5`): 50% × 5 (one set), 50% × 5 and 70% × 3 (two sets), or 40% × 6, 60% × 4 and 80% × 2 (three sets) of the first work set. **Drop sets:** 75% of the set before, one more rep.
@@ -65,7 +66,7 @@ All rules are pure functions in `lib/progression.ts`, `lib/recovery.ts`, `lib/ro
 - Scopes: `read-workout`, `modify-routine`, `read-exercise`. Only routine notes are changed.
 - The health endpoint takes a per-user secret key in the `Authorization` header (never in the URL). Only its SHA-256 hash is stored. Input is validated, rate limited and kept for at most 60 days.
 - For the charts, HIT keeps the date, exercises, set types, weights and reps of your workouts. Not your notes, photos or effort ratings. They are read once and then only updated.
-- The morning reminder is off until you turn it on. Then HIT keeps the time and the push address and keys of your phone, and only posts to the push services of Apple, Google, Mozilla and Microsoft. Turning it off removes that phone, and the time when it was the last one.
+- Notifications are off until you turn them on. Then HIT keeps the time, the id of the last workout it told you about, and the push address and keys of your phone, and only posts to the push services of Apple, Google, Mozilla and Microsoft. Turning both off removes that phone.
 - Row Level Security is on for every table; the browser never talks to the database.
 - **Settings → Disconnect and delete my data** removes everything.
 
@@ -77,7 +78,7 @@ Next.js (App Router) and TypeScript on Vercel, Supabase (Postgres), Tailwind CSS
 
 1. Create an OAuth app in Hevy (developer settings) with the scopes above and the redirect URL `http://localhost:3000/api/auth/callback`.
 2. Create a Supabase project and run the SQL files in `supabase/migrations` in order.
-3. Copy `.env.example` to `.env.local` and fill it in. For the morning reminder, also schedule the job at the end of `0009_hits_and_reminder.sql`.
+3. Copy `.env.example` to `.env.local` and fill it in. For the notifications, also create the extensions in `0009_hits_and_reminder.sql` and schedule the job at the end of `0011_choices_of_21_december.sql`.
 4. Install and start:
 
    ```sh

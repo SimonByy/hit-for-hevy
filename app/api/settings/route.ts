@@ -2,13 +2,14 @@ import { z } from "zod";
 import { assertSameOrigin, jsonError, mapHevyError, readJson, requireUser } from "@/lib/api";
 import { isValidTimeZone } from "@/lib/dates";
 import { getDb } from "@/lib/db";
-import { keepRoutines, type Slot } from "@/lib/rotation";
-import { loadSlots } from "@/lib/rotation-server";
+import { keepRoutines, keepWeek, type Slot } from "@/lib/rotation";
+import { loadPlanSettings } from "@/lib/rotation-server";
+import { isStyle } from "@/lib/notes";
 import { listRoutines } from "@/lib/hevy/client";
 import { stepForUnit } from "@/lib/units";
 
 const SETTINGS_COLUMNS =
-  "goal, unit, rep_min, rep_max, weight_step_kg, advise_warmups, folder_id, folder_title, onboarded_at, updated_at";
+  "goal, unit, rep_min, rep_max, weight_step_kg, advise_warmups, note_style, folder_id, folder_title, onboarded_at, updated_at";
 
 const reps = z.number().int().min(1).max(100);
 
@@ -19,6 +20,7 @@ const settingsPatch = z.object({
   rep_max: reps.optional(),
   weight_step_kg: z.number().positive().max(50).optional(),
   advise_warmups: z.boolean().optional(),
+  note_style: z.string().max(200).refine(isStyle).optional(),
   folder_id: z.number().int().nullable().optional(),
   folder_title: z.string().max(200).nullable().optional(),
   timezone: z
@@ -103,8 +105,8 @@ export async function PUT(request: Request) {
   const otherUnit = patch.unit !== undefined && patch.unit !== current.unit ? patch.unit : null;
   if (otherUnit !== null) patch.weight_step_kg ??= stepForUnit(Number(current.weight_step_kg), otherUnit);
 
-  // A new folder: workouts outside it leave the rotation, in the same request.
-  let rotation: Slot[] | undefined;
+  // A new folder: workouts outside it leave the rotation and the fixed days, in the same request.
+  let plans: { rotation: Slot[]; week: Slot[] } | undefined;
   if (patch.folder_id !== undefined && patch.folder_id !== null && patch.folder_id !== current.folder_id) {
     let routines;
     try {
@@ -114,7 +116,8 @@ export async function PUT(request: Request) {
     }
     const inFolder = new Set(routines.filter((routine) => routine.folder_id === patch.folder_id).map((routine) => routine.id));
     try {
-      rotation = keepRoutines(await loadSlots(userId), inFolder);
+      const stored = await loadPlanSettings(userId);
+      plans = { rotation: keepRoutines(stored.rotation, inFolder), week: keepWeek(stored.week, inFolder) };
     } catch {
       return jsonError(500, "server_error", "Could not save settings. Try again.");
     }
@@ -122,7 +125,7 @@ export async function PUT(request: Request) {
 
   const { data, error } = await db
     .from("settings")
-    .update({ ...patch, ...(rotation === undefined ? {} : { rotation }), updated_at: new Date().toISOString() })
+    .update({ ...patch, ...plans, updated_at: new Date().toISOString() })
     .eq("user_id", userId)
     .select(SETTINGS_COLUMNS)
     .single();

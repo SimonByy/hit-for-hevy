@@ -20,6 +20,10 @@ export type Viewer = {
     rep_max: number;
     weight_step_kg: number;
     advise_warmups: boolean;
+    note_style: string;
+    plan_mode: "rotation" | "week";
+    /** Notification after a workout. */
+    workout_alert: boolean;
     folder_id: number | null;
     folder_title: string | null;
     /** "07:30", or null when the morning reminder is off. */
@@ -48,7 +52,7 @@ export async function loadViewer(): Promise<Viewer | null> {
 
   const { data: settings, error: settingsError } = await db
     .from("settings")
-    .select("goal, unit, rep_min, rep_max, weight_step_kg, advise_warmups, folder_id, folder_title, reminder_time, onboarded_at")
+    .select("goal, unit, rep_min, rep_max, weight_step_kg, advise_warmups, note_style, plan_mode, workout_alert, folder_id, folder_title, reminder_time, onboarded_at")
     .eq("user_id", userId)
     .maybeSingle();
   if (settingsError) {
@@ -70,6 +74,9 @@ export async function loadViewer(): Promise<Viewer | null> {
       rep_max: settings.rep_max,
       weight_step_kg: Number(settings.weight_step_kg),
       advise_warmups: settings.advise_warmups === true,
+      note_style: settings.note_style,
+      plan_mode: settings.plan_mode === "week" ? "week" : "rotation",
+      workout_alert: settings.workout_alert === true,
       folder_id: settings.folder_id === null ? null : Number(settings.folder_id),
       folder_title: settings.folder_title,
       reminder_time: settings.reminder_time === null ? null : String(settings.reminder_time).slice(0, 5),

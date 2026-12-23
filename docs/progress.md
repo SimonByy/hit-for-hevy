@@ -209,5 +209,6 @@ CHECK:
 
 - Melding na de training: PR's als titel, targets eronder. Bevestigd: ze komt aan op een echte iPhone.
 - Plan toont de training van vandaag niet meer, alleen een link naar Today als je op vandaag tikt.
-- Liquid Glass als keuze bij Appearance: mock-ups gemaakt, nog niet gebouwd.
+- Soft glass gebouwd als stijl bij Appearance (D32), na drie mock-ups.
 - CHECK: Vitest 423/423, Playwright 48/48, nagebouwde Hevy 105/105 en 88/88. Aparte review: geen fouten.
+- CHECK Soft glass: 40 controles op alle schermen, licht en donker, ook 320 breed en met pop-ups. De gewone look is op de screenshots gelijk gebleven, op de extra tekst in Settings na. Vitest 424/424, Playwright 50/50, nagebouwde Hevy 105/105 en 88/88. Review: inhoud liep zichtbaar door achter knoppen onderaan, opgelost. Niet te testen vanaf hier: Safari op een echte iPhone.

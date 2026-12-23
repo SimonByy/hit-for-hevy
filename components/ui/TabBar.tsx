@@ -38,9 +38,9 @@ function TabBarView({ pathname }: { pathname: string | null }) {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-40 border-t-[0.5px] border-separator bg-tab-bar pb-[env(safe-area-inset-bottom)]"
+      className="glassy fixed inset-x-0 bottom-0 z-40 border-t-[0.5px] border-separator bg-tab-bar pb-[env(safe-area-inset-bottom)] glass:inset-x-5 glass:bottom-[calc(var(--tabs)-72px)] glass:rounded-full glass:border-0 glass:p-1"
     >
-      <ul className="flex h-[49px]">
+      <ul className="flex h-[49px] glass:h-14">
         {TABS.map(({ href, label, icon: Icon }) => {
           const active = pathname !== null && (pathname === href || pathname.startsWith(`${href}/`));
           return (
@@ -48,7 +48,7 @@ function TabBarView({ pathname }: { pathname: string | null }) {
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`flex w-full flex-col items-center justify-center gap-0.5 ${active ? "text-accent" : "text-secondary"}`}
+                className={`flex w-full flex-col items-center justify-center gap-0.5 glass:rounded-full ${active ? "text-accent glass:bg-[var(--glass-pill)]" : "text-secondary glass:text-label"}`}
               >
                 <Icon width={26} height={26} strokeWidth={2} stroke="currentColor" aria-hidden="true" focusable="false" className="shrink-0" />
                 <span className="text-[10px] leading-[12px] font-medium">{label}</span>

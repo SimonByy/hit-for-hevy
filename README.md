@@ -72,7 +72,7 @@ All rules are pure functions in `lib/progression.ts`, `lib/recovery.ts`, `lib/ro
 
 ## Tech
 
-Next.js (App Router) and TypeScript on Vercel, Supabase (Postgres), Tailwind CSS, Vitest and Playwright. Installable as a web app; follows Apple's Human Interface Guidelines, with light and dark mode.
+Next.js (App Router) and TypeScript on Vercel, Supabase (Postgres), Tailwind CSS, Vitest and Playwright. Installable as a web app; follows Apple's Human Interface Guidelines, with light and dark mode and an optional glass style.
 
 ## Run it yourself
 

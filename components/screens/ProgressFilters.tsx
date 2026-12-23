@@ -86,8 +86,10 @@ export function ViewTabs({ view: shown }: { view: View }) {
 /** The period of everything on the page. Stays below the navigation bar while the rest scrolls. */
 export function PeriodBar({ period }: { period: Period }) {
   return (
-    <div className="sticky top-[calc(env(safe-area-inset-top)+44px)] z-20 -mx-4 bg-app px-4 py-2.5">
+    <div className="sticky top-[calc(env(safe-area-inset-top)+44px)] z-20 -mx-4 bg-app px-4 py-2.5 glass:top-[calc(env(safe-area-inset-top)+56px)]">
+      <div className="glassy glass:rounded-full glass:p-1.5">
       <SegmentedControl label="Period" options={PERIOD_OPTIONS} value={period} onChange={(next) => updateFilters({ type: "period", period: next })} />
+      </div>
     </div>
   );
 }

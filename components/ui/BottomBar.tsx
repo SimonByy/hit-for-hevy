@@ -9,7 +9,7 @@ export function BottomBar({ children }: { children: ReactNode }) {
   return (
     <>
       <div aria-hidden="true" className="h-[calc(74px+var(--bar-safe,env(safe-area-inset-bottom)))]" />
-      <div className="fixed inset-x-0 bottom-[var(--tab-offset,0px)] z-30 border-t-[0.5px] border-separator bg-app px-4 pt-3 pb-[calc(var(--bar-safe,env(safe-area-inset-bottom))+12px)]">
+      <div className="bottom-fade fixed inset-x-0 bottom-[var(--tab-offset,0px)] z-30 border-t-[0.5px] border-separator bg-app px-4 glass:border-0 glass:px-5 pt-3 pb-[calc(var(--bar-safe,env(safe-area-inset-bottom))+12px)]">
         {children}
       </div>
     </>

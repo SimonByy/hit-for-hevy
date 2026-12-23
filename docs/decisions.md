@@ -270,3 +270,13 @@ Na een training met de melding aan, op vraag van Simon.
 
 - **Melding na de training: alleen het resultaat.** Titel "3 PRs", eronder "6 targets hit, 2 matched last time". Dat de training gedaan is, staat er niet meer in. Zonder PR's schuiven de targets naar de titel. Is er niets voor de tweede regel, dan staat daar de naam van de training, want een lege tekst zou de tekst van de ochtendmelding krijgen.
 - **Plan toont niet meer wat je vandaag moet doen.** Dat staat op Today. Tik je in Plan op vandaag, dan zie je alleen de naam met een link naar Today. Vervangt het punt over vandaag onderaan Plan in D28. Train anyway op een rustdag blijft.
+
+## D32. Soft glass als stijl (2026-12-23)
+
+Keuze van Simon uit drie mock-ups in de stijl van Liquid Glass (alleen balken, zacht glas, helder glas).
+
+- **Settings > Appearance > Style: Classic of Soft glass**, los van System, Light en Dark. Classic blijft de standaard en is ongewijzigd. Bewaard per toestel in de cookie `hit_look`; `data-look` staat op `<html>` voor de eerste weergave.
+- De regel "geen verlopen" geldt niet voor de achtergrond van Soft glass: glas heeft iets nodig om doorheen te kijken. Alleen blauw en groenblauw uit de ringen, geen paars.
+- Alleen de zwevende balken en pop-ups maken wazig wat erachter zit. Kaarten zijn enkel doorschijnend: de achtergrond is al zacht, scrollen blijft licht, en een kaart met `backdrop-filter` zou de pop-ups die erin openen vasthouden.
+- De balken zijn matter dan in de mock-up (80%), zodat labels leesbaar blijven als er tekst onder schuift. Achter "Add to Hevy" en andere knoppen onderaan vervaagt de inhoud, anders zijn een grijze knop of een foutmelding niet te lezen.
+- Het licht dat Apple aan de randen breekt, kan een webpagina op iPhone niet. Niet nagebootst.

@@ -8,7 +8,7 @@ import { TabBar } from "@/components/ui/TabBar";
  */
 export default function TabsLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="pb-[calc(49px+env(safe-area-inset-bottom))] [--tab-offset:calc(49px+env(safe-area-inset-bottom))] [--bar-safe:0px]">
+    <div className="pb-[var(--tabs)] [--tab-offset:var(--tabs)] [--bar-safe:0px]">
       {children}
       <TabBar />
       <TimezoneSync />

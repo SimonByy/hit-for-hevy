@@ -15,7 +15,7 @@ export function SearchField({
   label?: string;
 }) {
   return (
-    <div className="flex h-11 items-center gap-2 rounded-[10px] border border-secondary bg-group px-3 focus-within:border-accent">
+    <div className="flex h-11 items-center gap-2 rounded-[10px] border border-secondary glass:border-separator bg-group px-3 focus-within:border-accent">
       <Search size={18} strokeWidth={2.25} className="shrink-0 text-label" aria-hidden="true" />
       <input
         type="search"

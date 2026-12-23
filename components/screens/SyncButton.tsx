@@ -30,12 +30,12 @@ export function SyncButton({ connected = false }: { connected?: boolean }) {
         onClick={() => void sync()}
         disabled={busy}
         aria-label="Sync sleep data"
-        className="-ml-2.5 flex h-11 w-11 items-center justify-center text-accent active:opacity-50 disabled:opacity-40"
+        className="glassy -ml-2.5 flex h-11 w-11 items-center justify-center text-accent active:opacity-50 disabled:opacity-40 glass:ml-0 glass:rounded-full glass:text-label"
       >
         <RefreshCw width={22} height={22} strokeWidth={2} aria-hidden="true" />
       </button>
       {error !== null ? (
-        <p role="alert" className="absolute top-full left-0 w-56 text-[13px] leading-[18px] text-label">
+        <p role="alert" className="absolute top-full left-0 w-56 text-[13px] leading-[18px] text-label glass:mt-1 glass:rounded-[14px] glass:bg-[var(--glass-solid)] glass:p-3">
           {error}
         </p>
       ) : null}

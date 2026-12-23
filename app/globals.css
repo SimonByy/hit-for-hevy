@@ -1,9 +1,15 @@
 @import "tailwindcss";
 
+@custom-variant glass (&:where([data-look="glass"] *));
+
 /* iOS system colors. Light is the default. Dark applies when data-theme is "dark",
    or when data-theme is not "light" and the device prefers dark (the "System" setting). */
 :root {
   color-scheme: light;
+  /* Height of the tab bar with the home indicator below it. */
+  --tabs: calc(49px + env(safe-area-inset-bottom));
+  /* The middle of a dot in a chart, and other things that must cover what is behind them. */
+  --dot: var(--group);
   --bg: #f2f2f7;
   --group: #ffffff;
   --sheet: #f2f2f7;
@@ -98,6 +104,155 @@
     --m-legs: #6ddb74;
     --m-core: #ffd257;
     --m-other: #a3a8b4;
+  }
+}
+
+/* Soft glass: a style next to light and dark. A calm backdrop, see-through cards, and floating bars that blur what
+   is behind them. Only the bars and sheets blur. Cards don't: the backdrop is soft already, scrolling stays light, and
+   a blur on a card would trap the sheets that open from inside it. */
+:root[data-look="glass"] {
+  --bg: transparent;
+  --wall-base: #eef3f9;
+  --wall:
+    radial-gradient(70% 38% at 12% 14%, #b9dcff 0%, transparent 100%),
+    radial-gradient(75% 40% at 95% 48%, #bfeee6 0%, transparent 100%),
+    radial-gradient(80% 40% at 15% 92%, #cfe0ff 0%, transparent 100%);
+  --group: rgba(255, 255, 255, 0.62);
+  --dot: #f2f9fc;
+  --sheet: rgba(238, 244, 251, 0.86);
+  --group-on-sheet: rgba(255, 255, 255, 0.72);
+  --secondary: rgba(50, 54, 66, 0.76);
+  --glass: rgba(250, 252, 255, 0.8);
+  --glass-solid: #f4f8fc;
+  --glass-edge: rgba(255, 255, 255, 0.95);
+  --glass-side: rgba(255, 255, 255, 0.55);
+  --glass-drop: rgba(0, 0, 0, 0.12);
+  --glass-pill: rgba(0, 0, 0, 0.07);
+  --card-drop: rgba(0, 0, 0, 0.06);
+  /* Room for the floating tab bar: its height, its place above the home indicator, and a gap. */
+  --tabs: calc(72px + max(12px, env(safe-area-inset-bottom) - 12px));
+}
+
+:root[data-look="glass"][data-theme="dark"] {
+  --bg: transparent;
+  --wall-base: #0d1118;
+  --wall:
+    radial-gradient(75% 40% at 10% 12%, #17406b 0%, transparent 100%),
+    radial-gradient(75% 42% at 98% 50%, #0f4a4b 0%, transparent 100%),
+    radial-gradient(80% 40% at 12% 95%, #1b2f5c 0%, transparent 100%);
+  --group: rgba(44, 50, 62, 0.5);
+  --dot: #1d2733;
+  --sheet: rgba(24, 31, 43, 0.88);
+  --group-on-sheet: rgba(120, 134, 160, 0.2);
+  --secondary: rgba(235, 238, 248, 0.68);
+  --glass: rgba(44, 53, 69, 0.8);
+  --glass-solid: #222a36;
+  --glass-edge: rgba(255, 255, 255, 0.3);
+  --glass-side: rgba(255, 255, 255, 0.12);
+  --glass-drop: rgba(0, 0, 0, 0.45);
+  --glass-pill: rgba(255, 255, 255, 0.14);
+  --card-drop: rgba(0, 0, 0, 0.25);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-look="glass"]:not([data-theme="light"]) {
+    --bg: transparent;
+    --wall-base: #0d1118;
+    --wall:
+      radial-gradient(75% 40% at 10% 12%, #17406b 0%, transparent 100%),
+      radial-gradient(75% 42% at 98% 50%, #0f4a4b 0%, transparent 100%),
+      radial-gradient(80% 40% at 12% 95%, #1b2f5c 0%, transparent 100%);
+    --group: rgba(44, 50, 62, 0.5);
+    --dot: #1d2733;
+    --sheet: rgba(24, 31, 43, 0.88);
+    --group-on-sheet: rgba(120, 134, 160, 0.2);
+    --secondary: rgba(235, 238, 248, 0.68);
+    --glass: rgba(44, 53, 69, 0.8);
+    --glass-solid: #222a36;
+    --glass-edge: rgba(255, 255, 255, 0.3);
+    --glass-side: rgba(255, 255, 255, 0.12);
+    --glass-drop: rgba(0, 0, 0, 0.45);
+    --glass-pill: rgba(255, 255, 255, 0.14);
+    --card-drop: rgba(0, 0, 0, 0.25);
+  }
+}
+
+[data-look="glass"] {
+  background-color: var(--wall-base);
+}
+
+[data-look="glass"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 100lvh;
+  background: var(--wall), var(--wall-base);
+  pointer-events: none;
+}
+
+[data-look="glass"] .glassy,
+[data-look="glass"] .sheet-surface {
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  backdrop-filter: blur(18px) saturate(180%);
+}
+
+[data-look="glass"] .glassy {
+  background: var(--glass);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    inset 1px 0 0 var(--glass-side),
+    inset -1px 0 0 var(--glass-side),
+    inset 0 -1px 0 var(--glass-side),
+    0 8px 28px var(--glass-drop);
+}
+
+[data-look="glass"] .bg-group:not(.rounded-full) {
+  border-radius: 22px;
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    inset 1px 0 0 var(--glass-side),
+    inset -1px 0 0 var(--glass-side),
+    inset 0 -1px 0 var(--glass-side),
+    0 6px 22px var(--card-drop);
+}
+
+/* What scrolls under the top of the page fades out, so the floating buttons and the clock stay readable. */
+[data-look="glass"] .top-fade::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -16px;
+  z-index: -1;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  -webkit-mask-image: linear-gradient(#000 55%, transparent);
+  mask-image: linear-gradient(#000 55%, transparent);
+  pointer-events: none;
+}
+
+[data-look="glass"] .sheet-surface {
+  box-shadow: inset 0 1px 0 var(--glass-side);
+}
+
+/* The same at the bottom, behind the floating action button and the tab bar. */
+[data-look="glass"] .bottom-fade::before {
+  content: "";
+  position: absolute;
+  inset: -12px 0 calc(-1 * var(--tab-offset, 0px));
+  z-index: -1;
+  background: color-mix(in srgb, var(--wall-base) 70%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  -webkit-mask-image: linear-gradient(transparent, #000 40px);
+  mask-image: linear-gradient(transparent, #000 40px);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  [data-look="glass"] .glassy,
+  [data-look="glass"] .bg-group:not(.rounded-full),
+  [data-look="glass"] .sheet-surface {
+    background: var(--glass-solid);
   }
 }
 

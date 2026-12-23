@@ -40,10 +40,10 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
   }
 
   return (
-    <div role="radiogroup" aria-label={label} className="relative flex h-8 rounded-[9px] bg-fill p-0.5">
+    <div role="radiogroup" aria-label={label} className="relative flex h-8 rounded-[9px] bg-fill p-0.5 glass:rounded-full">
       <span
         aria-hidden="true"
-        className="segment-thumb pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 rounded-[7px] bg-thumb shadow-[0_3px_8px_rgba(0,0,0,0.12),0_3px_1px_rgba(0,0,0,0.04)]"
+        className="segment-thumb pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 rounded-[7px] glass:rounded-full bg-thumb shadow-[0_3px_8px_rgba(0,0,0,0.12),0_3px_1px_rgba(0,0,0,0.04)]"
         style={{
           width: `calc((100% - 4px) / ${count})`,
           transform: `translateX(${index * 100}%)`,

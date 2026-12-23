@@ -83,7 +83,7 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="sheet-enter absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-[10px] sheet-surface pb-[calc(env(safe-area-inset-bottom)+16px)] outline-none"
+        className="sheet-enter absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-[10px] glass:rounded-t-[28px] sheet-surface pb-[calc(env(safe-area-inset-bottom)+16px)] outline-none"
       >
         <div aria-hidden="true" className="mx-auto mt-2 h-[5px] w-9 rounded-full bg-separator" />
         <h2 id={titleId} className="px-4 pt-3 pb-3 text-center text-[17px] font-semibold text-label">

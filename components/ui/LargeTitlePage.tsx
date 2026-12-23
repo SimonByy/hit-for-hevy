@@ -39,16 +39,16 @@ export function LargeTitlePage({ title, left, right, center, children }: LargeTi
     <div className="min-h-dvh bg-app text-label">
       <header
         ref={barRef}
-        className={`sticky top-0 z-30 pt-[env(safe-area-inset-top)] nav-collapse ${collapsed ? "bg-app" : "bg-transparent"}`}
+        className={`sticky top-0 z-30 pt-[env(safe-area-inset-top)] nav-collapse ${collapsed ? "top-fade bg-app" : "bg-transparent"}`}
       >
-        <div className="relative grid h-[44px] grid-cols-[1fr_auto_1fr] items-center px-4">
+        <div className="relative grid h-[44px] glass:h-[52px] grid-cols-[1fr_auto_1fr] items-center px-4">
           <div className="min-w-0 justify-self-start">{left}</div>
           {center !== undefined ? (
-            <div className="col-start-2">{center}</div>
+            <div className="glassy col-start-2 glass:rounded-full">{center}</div>
           ) : (
             <div
               aria-hidden="true"
-              className={`col-start-2 max-w-[60vw] truncate text-center text-[17px] font-semibold nav-collapse ${collapsed ? "opacity-100" : "opacity-0"}`}
+              className={`glassy col-start-2 max-w-[60vw] glass:rounded-full glass:px-5 glass:py-2.5 truncate text-center text-[17px] font-semibold nav-collapse ${collapsed ? "opacity-100" : "opacity-0"}`}
             >
               {title}
             </div>
@@ -56,7 +56,7 @@ export function LargeTitlePage({ title, left, right, center, children }: LargeTi
           <div className="min-w-0 justify-self-end">{right}</div>
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-x-0 bottom-0 h-px origin-bottom bg-separator nav-collapse ${collapsed ? "opacity-100" : "opacity-0"}`}
+            className={`pointer-events-none absolute inset-x-0 bottom-0 h-px origin-bottom bg-separator glass:hidden nav-collapse ${collapsed ? "opacity-100" : "opacity-0"}`}
             style={{ transform: "scaleY(0.5)" }}
           />
         </div>

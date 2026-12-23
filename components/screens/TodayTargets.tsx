@@ -283,7 +283,7 @@ export function TodayTargets({
   let bar: ReactNode;
   if (phase === "added" || phase === "undoing") {
     bar = (
-      <div className="flex h-[50px] items-center justify-between gap-3">
+      <div className="glassy flex h-[50px] items-center justify-between gap-3 glass:rounded-full glass:px-4">
         <span role="status" className="text-[17px] text-label">Added to Hevy</span>
         <button
           type="button"
@@ -297,13 +297,13 @@ export function TodayTargets({
     );
   } else if (phase === "unchanged") {
     bar = (
-      <div className="flex h-[50px] items-center">
+      <div className="glassy flex h-[50px] items-center glass:rounded-full glass:px-5">
         <span role="status" className="text-[17px] text-label">Already in Hevy</span>
       </div>
     );
   } else if (phase === "restored") {
     bar = (
-      <div className="flex items-center gap-3">
+      <div className="glassy flex items-center gap-3 glass:rounded-full glass:pl-5">
         <span role="status" className="shrink-0 text-[15px] text-secondary">Notes restored</span>
         <div className="min-w-0 flex-1">
           <PrimaryButton onClick={addToHevy} disabled={!hasTargets}>
@@ -364,10 +364,10 @@ export function TodayTargets({
 
       <div
         ref={barRef}
-        className="fixed inset-x-0 bottom-[calc(49px+env(safe-area-inset-bottom))] z-30 border-t-[0.5px] border-separator bg-app px-4 pt-3 pb-3"
+        className="bottom-fade fixed inset-x-0 bottom-[var(--tabs)] z-30 border-t-[0.5px] border-separator bg-app px-4 pt-3 pb-3 glass:border-0 glass:px-5 glass:pb-1"
       >
         {error !== null ? (
-          <p role="alert" className="pb-2 text-[15px] leading-[20px] text-label">
+          <p role="alert" className="glassy pb-2 text-[15px] leading-[20px] text-label glass:mb-2 glass:rounded-[22px] glass:px-4 glass:pt-2">
             {error.message}
             {error.code === "hevy_disconnected" ? (
               <>

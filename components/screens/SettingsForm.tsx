@@ -5,8 +5,8 @@ import { FILTER_KEY } from "@/lib/progress-store";
 import { apiRequest } from "@/lib/client-api";
 import type { Goal } from "@/lib/viewer-types";
 import { stepForUnit, weightStepBounds, weightStepDisplay, weightStepKgFromDisplay, type WeightUnit } from "@/lib/units";
-import { readThemeCookie, setThemePreference, subscribeTheme } from "@/lib/theme-client";
-import type { Theme } from "@/lib/theme";
+import { readLookCookie, readThemeCookie, setLookPreference, setThemePreference, subscribeTheme } from "@/lib/theme-client";
+import type { Look, Theme } from "@/lib/theme";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { DestructiveButton } from "@/components/ui/DestructiveButton";
 import { NoteStyle, sampleLine } from "@/components/screens/NoteStyle";
@@ -55,6 +55,11 @@ const APPEARANCES = [
   { value: "dark", label: "Dark" },
 ] as const satisfies readonly { value: Theme; label: string }[];
 
+const STYLES = [
+  { value: "classic", label: "Classic" },
+  { value: "glass", label: "Soft glass" },
+] as const satisfies readonly { value: Look; label: string }[];
+
 const REP_MAX_LIMIT = 100;
 const DEBOUNCE_MS = 400;
 
@@ -82,6 +87,7 @@ export function SettingsForm({
   const [disconnectError, setDisconnectError] = useState<string | null>(null);
   // Per device: read from the cookie on the client. The server renders "system".
   const appearance = useSyncExternalStore(subscribeTheme, readThemeCookie, (): Theme => "system");
+  const look = useSyncExternalStore(subscribeTheme, readLookCookie, (): Look => "classic");
 
   // Pending changes are merged and sent together, so a run of stepper taps makes one request.
   const pending = useRef<Patch>({});
@@ -186,10 +192,18 @@ export function SettingsForm({
 
   return (
     <>
-      <Fold title="Appearance" summary={APPEARANCES.find(({ value }) => value === appearance)?.label} footer="Applies to this device only.">
+      <Fold
+        title="Appearance"
+        summary={`${APPEARANCES.find(({ value }) => value === appearance)?.label}, ${STYLES.find(({ value }) => value === look)?.label}`}
+        footer="Applies to this device only."
+      >
         <div className="flex flex-col gap-2 px-4 py-3">
           <span className="text-[17px] text-label">Theme</span>
           <SegmentedControl label="Appearance" options={APPEARANCES} value={appearance} onChange={setThemePreference} />
+        </div>
+        <div className="flex flex-col gap-2 px-4 py-3">
+          <span className="text-[17px] text-label">Style</span>
+          <SegmentedControl label="Style" options={STYLES} value={look} onChange={setLookPreference} />
         </div>
       </Fold>
 

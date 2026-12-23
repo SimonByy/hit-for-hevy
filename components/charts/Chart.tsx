@@ -180,13 +180,13 @@ export function Chart({
             smooth ? (
               <circle key={point.date} cx={x(i)} cy={y(point.value)} r={3} fill={color} fillOpacity={0.5} />
             ) : point.marked ? (
-              <circle key={point.date} cx={x(i)} cy={y(point.value)} r={4} fill="var(--group)" stroke={color} strokeWidth={2.5} />
+              <circle key={point.date} cx={x(i)} cy={y(point.value)} r={4} fill="var(--dot)" stroke={color} strokeWidth={2.5} />
             ) : null,
           )}
           {selected !== null ? (
             <line x1={x(selected)} x2={x(selected)} y1={TOP} y2={floor} stroke="var(--secondary)" strokeWidth={1} />
           ) : null}
-          {dot ? <circle cx={dot[0]} cy={dot[1]} r={6} fill={color} stroke="var(--group)" strokeWidth={2.5} /> : null}
+          {dot ? <circle cx={dot[0]} cy={dot[1]} r={6} fill={color} stroke="var(--dot)" strokeWidth={2.5} /> : null}
         </>
       )}
     </svg>

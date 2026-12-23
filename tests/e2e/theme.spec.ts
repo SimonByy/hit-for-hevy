@@ -23,3 +23,22 @@ test.describe("appearance", () => {
     expect(background).toBe("rgb(242, 242, 247)");
   });
 });
+
+test.describe("style", () => {
+  test("classic without a cookie, Soft glass with one, before anything else", async ({ page, context }) => {
+    await page.goto("/connect");
+    await expect(page.locator("html")).toHaveAttribute("data-look", "classic");
+    const url = test.info().project.use.baseURL ?? "http://localhost:3000";
+    await context.addCookies([{ name: "hit_look", value: "glass", url }]);
+    await setThemeCookie(context, "dark");
+    await page.goto("/connect");
+    await expect(page.locator("html")).toHaveAttribute("data-look", "glass");
+    // Next.js puts its own tags back after them. A browser takes the first one that fits.
+    const color = await page.evaluate(
+      () => [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].find((tag) => matchMedia(tag.media).matches)?.content,
+    );
+    expect(color).toBe("#11253C");
+    const background = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+    expect(background).toBe("rgb(13, 17, 24)");
+  });
+});

@@ -85,17 +85,31 @@ const MUSCLE_WORDS: Record<Muscle, string> = {
   Other: "other",
 };
 
+/** What lifters type for names that Hevy writes out. */
+const SHORT_NAMES = new Map([
+  ["sldl", "straight leg deadlift"],
+  ["rdl", "romanian deadlift"],
+  ["ohp", "overhead press"],
+]);
+
+const wordsOf = (text: string) => text.toLowerCase().split(/\s+/).filter(Boolean).flatMap((word) => SHORT_NAMES.get(word)?.split(" ") ?? word);
+const inTitle = (words: readonly string[], title: string) => words.every((word) => title.toLowerCase().includes(word));
+const isMuscle = (words: readonly string[], muscle: Muscle) => words.every((word) => MUSCLE_WORDS[muscle].split(" ").some((w) => w.startsWith(word)));
+
+/** The exercises of one muscle group (or all) whose name or muscle group has every typed word. */
+export function filterExercises<T extends { title: string; muscle: Muscle }>(exercises: readonly T[], text: string, muscle: Muscle | null): T[] {
+  const words = wordsOf(text);
+  return exercises.filter((e) => (muscle === null || e.muscle === muscle) && (inTitle(words, e.title) || isMuscle(words, e.muscle)));
+}
+
 /** Muscle groups and logged exercises that contain every typed word. Most trained exercises first. */
 export function search(text: string, exercises: readonly ExerciseCount[]): SearchHit[] {
-  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = wordsOf(text);
   if (words.length === 0) return [];
-  const matches = (haystack: string) => words.every((word) => haystack.includes(word));
-  const groups = MUSCLES.filter(
-    (muscle) => exercises.some((e) => e.muscle === muscle) && words.every((word) => MUSCLE_WORDS[muscle].split(" ").some((w) => w.startsWith(word))),
-  );
+  const groups = MUSCLES.filter((muscle) => exercises.some((e) => e.muscle === muscle) && isMuscle(words, muscle));
   return [
     ...groups.map((muscle) => ({ kind: "muscle" as const, muscle })),
-    ...exercises.filter((exercise) => matches(exercise.title.toLowerCase())).map((exercise) => ({ kind: "exercise" as const, exercise })),
+    ...exercises.filter((exercise) => inTitle(words, exercise.title)).map((exercise) => ({ kind: "exercise" as const, exercise })),
   ].slice(0, MAX_HITS);
 }
 

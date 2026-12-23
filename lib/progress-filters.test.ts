@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeFilters, DEFAULT_FILTERS, parseFilters, search, type Filters } from "@/lib/progress-filters";
+import { changeFilters, DEFAULT_FILTERS, filterExercises, parseFilters, search, type Filters } from "@/lib/progress-filters";
 import { bodyweightSummary, compact, exerciseSummary, formatPercent, formatSet, parseWeight, strengthSummary, weeklySummary } from "@/lib/progress-format";
 import type { ExerciseCount, Muscle, WeekPoint } from "@/lib/stats";
 
@@ -36,6 +36,27 @@ describe("parseFilters", () => {
     expect(parseFilters(JSON.stringify(stored))).toEqual(stored);
     expect(parseFilters("{")).toEqual(DEFAULT_FILTERS);
     expect(parseFilters('{"view":"hack","muscles":["Tail"],"period":5}')).toEqual(DEFAULT_FILTERS);
+  });
+});
+
+describe("filterExercises", () => {
+  const list = [
+    { title: "Bench Press (Barbell)", muscle: "Chest" as const },
+    { title: "Straight Leg Deadlift", muscle: "Legs" as const },
+    { title: "Leg Press", muscle: "Legs" as const },
+    { title: "Overhead Press", muscle: "Shoulders" as const },
+  ];
+  const titles = (text: string, muscle: Muscle | null = null) => filterExercises(list, text, muscle).map((e) => e.title);
+
+  it("finds by name, muscle group and short name, within the chosen group", () => {
+    expect(titles("")).toHaveLength(4);
+    expect(titles("", "Legs")).toEqual(["Straight Leg Deadlift", "Leg Press"]);
+    expect(titles(" PRESS ", "Legs")).toEqual(["Leg Press"]);
+    expect(titles("hams")).toEqual(["Straight Leg Deadlift", "Leg Press"]);
+    expect(titles("sldl")).toEqual(["Straight Leg Deadlift"]);
+    expect(titles("ohp")).toEqual(["Overhead Press"]);
+    expect(titles("bench", "Legs")).toEqual([]);
+    expect(titles("constructor")).toEqual([]);
   });
 });
 

@@ -219,3 +219,4 @@ CHECK:
 - CHECK: Vitest 425/425, Playwright 60/60 (per stijl en thema dezelfde volle kleur bovenaan), eigen rep range 78/78, Soft glass 40/40, nagebouwde Hevy 105/105 en 88/88.
 - Aparte review: een mislukte opslag bleef als bewaard staan, en Settings viel om als het aantal eigen ranges niet laadde. Beide opgelost.
 - Niet te testen vanaf hier: de kleur van de statusbalk op een echte iPhone.
+- Daarna: zoekveld en spiergroepen op Rep ranges. CHECK: Vitest 426/426, Playwright 60/60, rep ranges 100/100, nagebouwde Hevy 105/105 en 88/88. Review: geen fouten.

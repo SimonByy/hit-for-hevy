@@ -72,9 +72,12 @@ async function saveWorkouts(userId: string, workouts: readonly HevyWorkout[]): P
 
 type Template = { id: string; type: string; primary_muscle_group: string };
 
+const saveExerciseInfo = (userId: string, workouts: readonly HevyWorkout[]) =>
+  saveInfoOf(userId, workouts.flatMap((workout) => (workout.exercises ?? []).map((e) => e.exercise_template_id)));
+
 /** Looks up type and muscle group of exercises that were not seen before. */
-async function saveExerciseInfo(userId: string, workouts: readonly HevyWorkout[]): Promise<void> {
-  const used = new Set(workouts.flatMap((workout) => (workout.exercises ?? []).map((e) => e.exercise_template_id)));
+export async function saveInfoOf(userId: string, templateIds: readonly string[]): Promise<void> {
+  const used = new Set(templateIds);
   if (used.size === 0) return;
   const db = getDb();
   const { data, error } = await db.from("exercise_info").select("template_id").eq("user_id", userId).limit(ROWS);

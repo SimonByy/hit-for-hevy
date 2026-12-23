@@ -3,6 +3,8 @@ import { getDb } from "@/lib/db";
 import { listAllRoutines } from "@/lib/hevy/client";
 import type { RepRange } from "@/lib/progression";
 import { rangeOfSets, takesRepRange } from "@/lib/routine";
+import { muscleOf, type Muscle } from "@/lib/stats";
+import { saveInfoOf } from "@/lib/workouts-server";
 
 /** The user's own rep ranges, keyed by exercise template id. */
 export async function loadRepRanges(userId: string): Promise<Map<string, RepRange>> {
@@ -14,6 +16,7 @@ export async function loadRepRanges(userId: string): Promise<Map<string, RepRang
 export type RepRangeExercise = {
   templateId: string;
   title: string;
+  muscle: Muscle;
   custom: RepRange | null;
   /** What applies without a custom range: the one of the routine in Hevy, or the default of Settings. */
   fallback: RepRange;
@@ -21,18 +24,19 @@ export type RepRangeExercise = {
 
 /** The exercises of the user's routines that a rep range matters for, by name. */
 export async function loadRepRangeExercises(userId: string, folderId: number | null, defaults: RepRange): Promise<RepRangeExercise[]> {
-  const [routines, own, info] = await Promise.all([
-    listAllRoutines(userId),
-    loadRepRanges(userId),
-    getDb().from("exercise_info").select("template_id, type").eq("user_id", userId).limit(1000),
-  ]);
-  const types = new Map((info.data ?? []).map((row) => [String(row.template_id), String(row.type)]));
+  const [all, own] = await Promise.all([listAllRoutines(userId), loadRepRanges(userId)]);
+  const routines = all.filter((routine) => folderId === null || routine.folder_id === folderId);
+  const ids = [...new Set(routines.flatMap((routine) => (routine.exercises ?? []).map((e) => e.exercise_template_id)))];
+  // An exercise that was never logged is looked up once. Without an answer it is still in the list, under Other.
+  await saveInfoOf(userId, ids).catch(() => console.error("Could not look up exercises"));
+  const { data } = await getDb().from("exercise_info").select("template_id, type, muscle").eq("user_id", userId).in("template_id", ids);
+  const infos = new Map((data ?? []).map((row) => [String(row.template_id), { type: String(row.type), muscle: String(row.muscle) }]));
   const found = new Map<string, RepRangeExercise>();
   for (const routine of routines) {
-    if (folderId !== null && routine.folder_id !== folderId) continue;
     for (const { exercise_template_id: templateId, title, sets = [] } of routine.exercises ?? []) {
-      if (found.has(templateId) || !takesRepRange(types.get(templateId), sets)) continue;
-      found.set(templateId, { templateId, title, custom: own.get(templateId) ?? null, fallback: rangeOfSets(sets) ?? defaults });
+      const info = infos.get(templateId);
+      if (found.has(templateId) || !takesRepRange(info?.type, sets)) continue;
+      found.set(templateId, { templateId, title, muscle: muscleOf(info?.muscle ?? "other"), custom: own.get(templateId) ?? null, fallback: rangeOfSets(sets) ?? defaults });
     }
   }
   return [...found.values()].sort((a, b) => a.title.localeCompare(b.title, "en"));

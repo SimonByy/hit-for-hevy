@@ -204,3 +204,10 @@ CHECK:
 - Niet te testen vanaf hier: de melding op een echte iPhone.
 - Uitslag: Vitest 423/423, Playwright 48/48, nagebouwde Hevy 103/103 en 88/88.
 - Aparte review: 5 punten. Opgelost: een stijl met alleen `{goal}` kan niet (anders verdwijnt een eigen regel als "10 reps"), oude regels worden aan hun volledige vorm herkend, HIT onthoudt meer stijlen, strengere controle op de link in een melding. Niet gedaan: twee tikken tegelijk op verschillende trainingen bij Train anyway; de laatste wint, er gaat niets verloren.
+
+## 2026-12-23: Melding en Plan korter (D31)
+
+- Melding na de training: PR's als titel, targets eronder. Bevestigd: ze komt aan op een echte iPhone.
+- Plan toont de training van vandaag niet meer, alleen een link naar Today als je op vandaag tikt.
+- Liquid Glass als keuze bij Appearance: mock-ups gemaakt, nog niet gebouwd.
+- CHECK: Vitest 423/423, Playwright 48/48, nagebouwde Hevy 105/105 en 88/88. Aparte review: geen fouten.

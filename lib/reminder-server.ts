@@ -174,7 +174,7 @@ async function alertUser(userId: string, before: string | null, now: Date): Prom
     const date = localDateString(new Date(workout.start_time), ctx.timezone);
     // The one from the plan, so its title and sets are the same as on Today.
     const found = ctx.recentWorkouts.find((recent) => recent.id === workout.id) ?? { ...workout, title: workout.title ?? "" };
-    const text = workoutText(found.title, await loadHitsOrSets(userId, ctx, date, found), date === ctx.today);
+    const text = workoutText(found.title, await loadHitsOrSets(userId, ctx, date, found));
     if (!(await sendToUser(userId, { ...text, url: `/today/${date}` }))) await tryAgain();
   } catch {
     await tryAgain();

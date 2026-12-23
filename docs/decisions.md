@@ -263,3 +263,10 @@ Keuzes van Simon uit uitgetekende opties, na een training met de app.
 - **Eigen stijl voor de notities** (`settings.note_style`): vier vaste of eigen tekst met `{set}` en `{goal}`. HIT onthoudt met welke stijlen het echt geschreven heeft (`note_styles_used`) en herkent alleen regels die daar volledig aan voldoen. Zo blijft een eigen regel als "Set 1: 82 x 6" staan zolang HIT nooit in die stijl schreef.
 - **Melding na de training**: de bestaande wekker vraagt elke 5 minuten per gebruiker met deze melding de nieuwste training op (1 verzoek). Geen webhook: de vorm en ondertekening daarvan zijn niet nagekeken, en die vraagt instellingen in de Hevy-app. Alleen trainingen die minder dan 3 uur geleden zijn opgeslagen, elk een keer. Het adres is openbaar, dus per gebruiker hoogstens een keer per 4 minuten.
 - **Settings inklapbaar**, alles dicht bij het openen, met de huidige keuze naast elke titel.
+
+## D31. Melding en Plan korter (2026-12-23)
+
+Na een training met de melding aan, op vraag van Simon.
+
+- **Melding na de training: alleen het resultaat.** Titel "3 PRs", eronder "6 targets hit, 2 matched last time". Dat de training gedaan is, staat er niet meer in. Zonder PR's schuiven de targets naar de titel. Is er niets voor de tweede regel, dan staat daar de naam van de training, want een lege tekst zou de tekst van de ochtendmelding krijgen.
+- **Plan toont niet meer wat je vandaag moet doen.** Dat staat op Today. Tik je in Plan op vandaag, dan zie je alleen de naam met een link naar Today. Vervangt het punt over vandaag onderaan Plan in D28. Train anyway op een rustdag blijft.

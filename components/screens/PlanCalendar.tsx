@@ -15,7 +15,7 @@ import type { WeightUnit } from "@/lib/units";
 
 /**
  * A week strip with the plan per day. Tap a day to see its workout right below, again to close it. Then the
- * rest of the page (`children`). Without a picked day, today's workout is at the bottom while it is still to do. `days` starts on a Monday.
+ * rest of the page (`children`). What to do today is on Today, so here today only links to it. `days` starts on a Monday.
  */
 export function PlanCalendar({
   days,
@@ -47,8 +47,6 @@ export function PlanCalendar({
 
   const shown = days.slice(week * 7, week * 7 + 7);
   const day = days.find((candidate) => candidate.date === picked) ?? null;
-  const now = days.find((candidate) => candidate.date === today) ?? null;
-  const toDo = now?.workouts.filter((workout) => !workout.done) ?? [];
   const first = shown[0]?.date ?? today;
   const last = shown[6]?.date ?? today;
 
@@ -109,17 +107,16 @@ export function PlanCalendar({
       </section>
       <div aria-live="polite">{day !== null ? (
           <>
-            <DayDetail key={day.date} day={day} unit={unit} />
+            <DayDetail key={day.date} day={day} isToday={day.date === today} unit={unit} />
             {day.date === today && day.state === "rest" ? <TrainAnyway workouts={extra} fixedDays={fixedDays} /> : null}
           </>
         ) : null}</div>
       {children}
-      {now !== null && day === null && toDo.length > 0 ? <DayDetail day={{ ...now, workouts: toDo }} unit={unit} /> : null}
     </>
   );
 }
 
-function DayDetail({ day, unit }: { day: PlanDay; unit: WeightUnit }) {
+function DayDetail({ day, isToday, unit }: { day: PlanDay; isToday: boolean; unit: WeightUnit }) {
   const done = day.workouts.filter((workout) => workout.done);
   const planned = day.workouts.filter((workout) => !workout.done);
   if (day.workouts.length === 0) {
@@ -132,7 +129,11 @@ function DayDetail({ day, unit }: { day: PlanDay; unit: WeightUnit }) {
   return (
     <>
       {done.length > 0 ? <DoneWorkouts key={JSON.stringify([day.date, done])} date={day.date} label={day.label} done={done} unit={unit} /> : null}
-      {planned.map((workout, i) => (
+      {planned.map((workout, i) => isToday ? (
+        <InsetGroup key={i} header={i === 0 && done.length === 0 ? day.label : undefined}>
+          <Row label={<span className="font-semibold">{workout.title}</span>} value="Open Today" href="/today" chevron />
+        </InsetGroup>
+      ) : (
         <InsetGroup key={i} header={i === 0 && done.length === 0 ? day.label : undefined}>
           <Row label={<span className="font-semibold">{workout.title}</span>} value="Planned" />
           {workout.exercises.length > 0 ? (

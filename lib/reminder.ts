@@ -48,12 +48,15 @@ export function isNews(workout: { created_at?: string | null; end_time?: string 
   return minutes >= -5 && minutes <= NEWS_MINUTES && now.getTime() - started < 24 * 3_600_000;
 }
 
-/** The text after a workout: PRs first, then the targets, and always something good. */
-export function workoutText(title: string, hits: Pick<Hits, "prs" | "hit" | "held">, isToday: boolean): { title: string; body: string } {
+/**
+ * The text after a workout: the PRs as the title, the targets below it. Only the result: that the workout is done
+ * is no news. Without PRs the targets move up, and what is missing is filled with the name of the workout.
+ */
+export function workoutText(title: string, hits: Pick<Hits, "prs" | "hit" | "held">): { title: string; body: string } {
   const { headline, rest } = summaryOf(hits);
   const name = title.trim() || "Workout";
-  if (headline === null) return { title: `${name} done`, body: "Well done!" };
-  return { title: isToday && hits.prs > 0 ? `${headline} today` : headline, body: rest === null ? `${name} done. Well done!` : `${rest}.` };
+  if (headline === null) return { title: name, body: "See your sets in HIT" };
+  return { title: headline, body: rest ?? name };
 }
 
 /** The text of the reminder. */

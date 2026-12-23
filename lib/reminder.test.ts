@@ -51,9 +51,10 @@ describe("after a workout", () => {
     expect(at("2026-12-21T21:30:00Z", undefined, "2026-12-21T22:58:00Z")).toBe(false);
     expect(at("x")).toBe(false);
   });
-  it("says the best news first", () => {
-    expect(workoutText("Legs ", { prs: 3, hit: 5, held: 5 }, true)).toEqual({ title: "3 PRs today", body: "5 targets hit, 5 matched last time." });
-    expect(workoutText("Legs", { prs: 0, hit: 5, held: 0 }, true)).toEqual({ title: "5 targets hit", body: "Legs done. Well done!" });
-    expect(workoutText("", { prs: 0, hit: 0, held: 0 }, true)).toEqual({ title: "Workout done", body: "Well done!" });
+  it("gives only the result, best news first", () => {
+    expect(workoutText("Legs ", { prs: 3, hit: 6, held: 2 })).toEqual({ title: "3 PRs", body: "6 targets hit, 2 matched last time" });
+    expect(workoutText("Legs", { prs: 0, hit: 6, held: 2 })).toEqual({ title: "6 targets hit", body: "2 matched last time" });
+    expect(workoutText("Legs", { prs: 1, hit: 0, held: 0 })).toEqual({ title: "1 PR", body: "Legs" });
+    expect(workoutText("Legs ", { prs: 0, hit: 0, held: 0 })).toEqual({ title: "Legs", body: "See your sets in HIT" });
   });
 });

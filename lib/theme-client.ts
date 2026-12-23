@@ -19,7 +19,7 @@ export function readThemeCookie(): Theme {
   return parseTheme(match?.[1]);
 }
 
-/** The look stored in the cookie. Falls back to "classic" when there is none. */
+/** The look stored in the cookie. Falls back to "glass" when there is none. */
 export function readLookCookie(): Look {
   const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${LOOK_COOKIE}=([^;]*)`));
   return parseLook(match?.[1]);

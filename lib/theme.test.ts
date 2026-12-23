@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { THEME_INIT_SCRIPT, parseLook, parseTheme } from "@/lib/theme";
 
 describe("parseLook", () => {
-  it("is classic unless it says glass", () => {
-    expect(parseLook("glass")).toBe("glass");
-    for (const value of ["classic", "GLASS", "", undefined, null, 1]) expect(parseLook(value)).toBe("classic");
+  it("is Soft glass unless it says classic", () => {
+    expect(parseLook("classic")).toBe("classic");
+    for (const value of ["glass", "CLASSIC", "", undefined, null, 1]) expect(parseLook(value)).toBe("glass");
   });
 });
 

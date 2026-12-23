@@ -15,7 +15,7 @@ function set(label: string, weightKg: number | null, reps: number): SetTarget {
 }
 
 function exercise(kind: ExerciseTargets["kind"], targets: SetTarget[]): ExerciseTargets {
-  return { index: 0, title: "Lift", templateId: "T", kind, stepKg: 2.5, targets, explanation: "", note: buildTargetNote(targets, "kg") };
+  return { index: 0, title: "Lift", templateId: "T", kind, stepKg: 2.5, customReps: null, defaultReps: { min: 6, max: 10 }, targets, explanation: "", note: buildTargetNote(targets, "kg") };
 }
 
 const routine = () => [

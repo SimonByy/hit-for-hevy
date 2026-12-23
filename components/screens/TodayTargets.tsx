@@ -6,6 +6,7 @@ import { Info } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { InsetGroup } from "@/components/ui/InsetGroup";
+import { RepRangeGroup, useRepRanges } from "@/components/screens/RepRange";
 import { SyncButton } from "@/components/screens/SyncButton";
 import { SettingsLink } from "@/components/ui/SettingsLink";
 import { LargeTitlePage } from "@/components/ui/LargeTitlePage";
@@ -116,6 +117,7 @@ export function TodayTargets({
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   // The user's own numbers per set ("exercise:set"), used instead of the computed targets on Add to Hevy.
   const [own, setOwn] = useState<Record<string, SetValue>>({});
+  const ranges = useRepRanges(setError);
   const [editing, setEditing] = useState<{ exercise: number; set: number } | null>(null);
   const [steps, setSteps] = useState<Record<string, number>>(() =>
     Object.fromEntries(exercises.map((exercise) => [exercise.templateId, exercise.stepKg])),
@@ -166,7 +168,11 @@ export function TodayTargets({
       else next[key] = value;
       return next;
     });
-    // A changed plan can be added again.
+    changedPlan();
+  }
+
+  /** A changed plan can be added again. */
+  function changedPlan() {
     setPhase((current) => (current === "saving" || current === "undoing" ? current : "idle"));
   }
 
@@ -208,7 +214,7 @@ export function TodayTargets({
       clearTimeout(timer.current);
     }
     timer.current = setTimeout(flushSteps, DEBOUNCE_MS);
-    setPhase((current) => (current === "unchanged" ? "idle" : current));
+    changedPlan();
   }
 
   async function resetStep(templateId: string) {
@@ -440,6 +446,16 @@ export function TodayTargets({
         {open !== null ? (
           <>
             <p className="px-4 pb-4 text-[15px] leading-[20px] text-secondary">{open.explanation}</p>
+            {open.kind === "weight" ? (
+              <RepRangeGroup
+                custom={ranges.customOf(open.templateId, open.customReps)}
+                fallback={open.defaultReps}
+                onChange={(range) => {
+                  ranges.change(open.templateId, range);
+                  changedPlan();
+                }}
+              />
+            ) : null}
             {open.kind !== "skip" ? (
               <InsetGroup header="Weight step">
                 <Row

@@ -8,6 +8,7 @@ import { Row } from "@/components/ui/Row";
 import { StatusDot } from "@/components/ui/StatusDot";
 import { healthStatusLabel } from "@/lib/health-status";
 import { loadHealthStatus } from "@/lib/health-server";
+import { loadRepRanges } from "@/lib/rep-ranges-server";
 import { requireOnboardedViewer } from "@/lib/viewer-server";
 
 export default function SettingsPage() {
@@ -20,7 +21,7 @@ export default function SettingsPage() {
 
 async function SettingsScreen() {
   const viewer = await requireOnboardedViewer();
-  const health = await loadHealthStatus(viewer.userId);
+  const [health, ranges] = await Promise.all([loadHealthStatus(viewer.userId), loadRepRanges(viewer.userId).catch(() => null)]);
   const healthLabel = healthStatusLabel(health);
   return (
     <LargeTitlePage title="Settings" left={<LastTabLink />}>
@@ -48,7 +49,6 @@ async function SettingsScreen() {
           </>
         }
         initial={{
-          goal: viewer.settings.goal,
           unit: viewer.settings.unit,
           rep_min: viewer.settings.rep_min,
           rep_max: viewer.settings.rep_max,
@@ -56,6 +56,7 @@ async function SettingsScreen() {
           advise_warmups: viewer.settings.advise_warmups,
           note_style: viewer.settings.note_style,
         }}
+        customRanges={ranges?.size ?? null}
         hevyUsername={viewer.hevyUsername}
       />
     </LargeTitlePage>

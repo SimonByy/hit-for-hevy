@@ -1,4 +1,5 @@
 import "server-only";
+import type { HevySet } from "@/lib/routine";
 import { decryptToken, encryptToken } from "@/lib/crypto";
 import { getDb } from "@/lib/db";
 import { getEnv } from "@/lib/env";
@@ -246,14 +247,20 @@ export async function listRoutineFolders(userId: string): Promise<RoutineFolder[
   return folders.map((folder) => ({ id: folder.id, title: folder.title }));
 }
 
+type FoundRoutine = {
+  id: string;
+  title: string;
+  folder_id?: number | null;
+  exercises?: { title: string; exercise_template_id: string; sets?: HevySet[] }[];
+};
+
+/** Every routine as Hevy gives it, with its exercises and sets. */
+export function listAllRoutines(userId: string): Promise<FoundRoutine[]> {
+  return listAllPages<FoundRoutine, { page_count: number; routines: FoundRoutine[] }>(userId, "/v1/routines", (response) => response.routines ?? []);
+}
+
 export async function listRoutines(userId: string): Promise<Routine[]> {
-  type Found = { id: string; title: string; folder_id?: number | null; exercises?: { title: string; sets?: unknown[] }[] };
-  const routines = await listAllPages<Found, { page_count: number; routines: Found[] }>(
-    userId,
-    "/v1/routines",
-    (response) => response.routines ?? [],
-  );
-  return routines.map((routine) => ({
+  return (await listAllRoutines(userId)).map((routine) => ({
     id: routine.id,
     title: routine.title,
     folder_id: routine.folder_id ?? null,

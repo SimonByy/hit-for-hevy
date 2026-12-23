@@ -5,7 +5,6 @@ import {
   explain,
   roundToStep,
   type Ctx,
-  type Goal,
   type HistSet,
   type PlanSet,
   type Session,
@@ -14,7 +13,6 @@ import {
 } from "@/lib/progression";
 
 const baseCtx: Ctx = {
-  goal: "maintain",
   defaultRepRange: { min: 6, max: 10 },
   stepKg: 2.5,
   kind: "weight",
@@ -47,19 +45,26 @@ function singles(weightKg: number | null, repsOldestFirst: number[], badNights: 
   return repsOldestFirst.map((reps, i) => session(i + 1, [set(weightKg, reps)], badNights[i] ?? false));
 }
 
-const goals: Goal[] = ["cut", "maintain", "bulk"];
-
 describe("computeTargets: rule table (D13)", () => {
-  for (const goal of goals) {
-    it(`86 kg: 7, 8, 7, 8, 4 -> basis 86 x 6 (averaged), target 86 x 7 [${goal}]`, () => {
-      const [t] = computeTargets(normalPlan, singles(86, [7, 8, 7, 8, 4]), ctx({ goal }));
-      expect(t.basis).toEqual({ weightKg: 86, reps: 6 });
-      expect(t.target).toEqual({ weightKg: 86, reps: 7 });
-      expect(t.detail?.average).toBeCloseTo(6.33, 2);
-      expect(t.detail?.lastReps).toBe(4);
-      expect(t.reason).toBe("plus_one");
-    });
-  }
+  it("86 kg: 7, 8, 7, 8, 4 -> basis 86 x 6 (averaged), target 86 x 7", () => {
+    const [t] = computeTargets(normalPlan, singles(86, [7, 8, 7, 8, 4]), ctx());
+    expect(t.basis).toEqual({ weightKg: 86, reps: 6 });
+    expect(t.target).toEqual({ weightKg: 86, reps: 7 });
+    expect(t.detail?.average).toBeCloseTo(6.33, 2);
+    expect(t.detail?.lastReps).toBe(4);
+    expect(t.reason).toBe("plus_one");
+  });
+
+  it("a custom rep range comes before the one of the routine and the default", () => {
+    const custom = ctx({ customRepRange: { min: 5, max: 8 } });
+    const [t] = computeTargets(normalPlan, singles(86, [6, 7, 8]), custom);
+    expect(t.target).toEqual({ weightKg: 88.5, reps: 5 });
+    expect(explain(t, custom)).toContain("5-8");
+    expect(computeTargets([{ type: "normal", repRange: null }], singles(86, [6, 7]), custom)[0].target).toEqual({ weightKg: 86, reps: 8 });
+    // Back to the usual weight never goes over the top either.
+    const back = [session(1, [set(66, 12)]), session(2, [set(66, 12)]), session(3, [set(66, 12)]), session(4, [set(59, 6)])];
+    expect(computeTargets(normalPlan, back, custom)[0].target).toEqual({ weightKg: 66, reps: 8 });
+  });
 
   it("86 kg: 6, 7, 8 -> basis 86 x 8, target 86 x 9", () => {
     const [t] = computeTargets(normalPlan, singles(86, [6, 7, 8]), ctx());
@@ -82,12 +87,10 @@ describe("computeTargets: rule table (D13)", () => {
     expect(t.reason).toBe("two_bad_nights");
   });
 
-  it("the same reps three times in a row -> still one more rep, for every goal", () => {
-    for (const goal of ["cut", "maintain", "bulk"] as const) {
-      const [t] = computeTargets(normalPlan, singles(86, [8, 8, 8]), ctx({ goal }));
-      expect(t.target).toEqual({ weightKg: 86, reps: 9 });
-      expect(t.reason).toBe("plus_one");
-    }
+  it("the same reps three times in a row -> still one more rep", () => {
+    const [t] = computeTargets(normalPlan, singles(86, [8, 8, 8]), ctx());
+    expect(t.target).toEqual({ weightKg: 86, reps: 9 });
+    expect(t.reason).toBe("plus_one");
   });
 
   it("first work target 86 kg, one warm-up -> warm-up target 42.5 x 5", () => {
@@ -404,7 +407,7 @@ describe("explain uses the routine's own rep range", () => {
       badNight: false,
       sets: [{ type: "normal" as const, weightKg: 50, reps }],
     }));
-    const ctx = { goal: "maintain" as const, defaultRepRange: { min: 6, max: 10 }, stepKg: 2.5, kind: "weight" as const, choice: "none" as const, badNightsInARow: 0 };
+    const ctx = { defaultRepRange: { min: 6, max: 10 }, stepKg: 2.5, kind: "weight" as const, choice: "none" as const, badNightsInARow: 0 };
     const [t] = computeTargets([{ type: "normal", repRange: { start: 8, end: 12 } }], sessions, ctx);
     expect(t.target).toEqual({ weightKg: 52.5, reps: 8 });
     expect(explain(t, ctx)).toContain("8-12");

@@ -212,3 +212,10 @@ CHECK:
 - Soft glass gebouwd als stijl bij Appearance (D32), na drie mock-ups.
 - CHECK: Vitest 423/423, Playwright 48/48, nagebouwde Hevy 105/105 en 88/88. Aparte review: geen fouten.
 - CHECK Soft glass: 40 controles op alle schermen, licht en donker, ook 320 breed en met pop-ups. De gewone look is op de screenshots gelijk gebleven, op de extra tekst in Settings na. Vitest 424/424, Playwright 50/50, nagebouwde Hevy 105/105 en 88/88. Review: inhoud liep zichtbaar door achter knoppen onderaan, opgelost. Niet te testen vanaf hier: Safari op een echte iPhone.
+
+## 2026-12-23: Soft glass standaard, eigen rep range, trainingsdoel weg (D33)
+
+- Gebouwd zoals gevraagd. Migratie `0012`. Alle screenshots opnieuw gemaakt in Soft glass, nu allemaal met verzonnen accounts.
+- CHECK: Vitest 425/425, Playwright 60/60 (per stijl en thema dezelfde volle kleur bovenaan), eigen rep range 78/78, Soft glass 40/40, nagebouwde Hevy 105/105 en 88/88.
+- Aparte review: een mislukte opslag bleef als bewaard staan, en Settings viel om als het aantal eigen ranges niet laadde. Beide opgelost.
+- Niet te testen vanaf hier: de kleur van de statusbalk op een echte iPhone.

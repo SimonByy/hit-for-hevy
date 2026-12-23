@@ -3,10 +3,6 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
 import { getSessionUserId } from "@/lib/session-server";
 
-import type { Goal } from "@/lib/viewer-types";
-
-export type { Goal };
-
 /** The signed-in user, with the settings the screens need. Read on the server only. */
 export type Viewer = {
   userId: string;
@@ -14,7 +10,6 @@ export type Viewer = {
   timezone: string;
   onboarded: boolean;
   settings: {
-    goal: Goal | null;
     unit: "kg" | "lb";
     rep_min: number;
     rep_max: number;
@@ -52,7 +47,7 @@ export async function loadViewer(): Promise<Viewer | null> {
 
   const { data: settings, error: settingsError } = await db
     .from("settings")
-    .select("goal, unit, rep_min, rep_max, weight_step_kg, advise_warmups, note_style, plan_mode, workout_alert, folder_id, folder_title, reminder_time, onboarded_at")
+    .select("unit, rep_min, rep_max, weight_step_kg, advise_warmups, note_style, plan_mode, workout_alert, folder_id, folder_title, reminder_time, onboarded_at")
     .eq("user_id", userId)
     .maybeSingle();
   if (settingsError) {
@@ -68,7 +63,6 @@ export async function loadViewer(): Promise<Viewer | null> {
     timezone: user.timezone,
     onboarded: settings.onboarded_at !== null,
     settings: {
-      goal: settings.goal,
       unit: settings.unit,
       rep_min: settings.rep_min,
       rep_max: settings.rep_max,
@@ -97,7 +91,7 @@ export async function requireViewer(): Promise<Viewer> {
 export async function requireOnboardedViewer(): Promise<Viewer> {
   const viewer = await requireViewer();
   if (!viewer.onboarded) {
-    redirect("/onboarding/goal");
+    redirect("/onboarding/folder");
   }
   return viewer;
 }

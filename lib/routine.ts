@@ -1,5 +1,5 @@
 import { localDateString } from "@/lib/dates";
-import type { ExerciseKind, PlanSet, Session, SetType } from "@/lib/progression";
+import type { ExerciseKind, PlanSet, RepRange, Session, SetType } from "@/lib/progression";
 
 /** Shapes of the Hevy routine and history responses that we use. */
 export type HevyRepRange = { start: number | null; end: number | null };
@@ -142,6 +142,20 @@ function repRangeOf(set: HevySet): HevyRepRange | null {
   const start = range.start ?? null;
   const end = range.end ?? null;
   return start === null && end === null ? null : { start, end };
+}
+
+/** The rep range of an exercise in the routine: the one of its first work set that has a whole range. */
+export function rangeOfSets(sets: readonly Pick<HevySet, "type" | "rep_range">[]): RepRange | null {
+  for (const { type, rep_range: range } of sets) {
+    if ((type === "normal" || type === "failure") && range?.start != null && range.end != null) return { min: range.start, max: range.end };
+  }
+  return null;
+}
+
+/** Whether a rep range changes anything: not for timed, distance, assisted or reps-only exercises. Without a known type the sets decide. */
+export function takesRepRange(type: string | undefined, sets: readonly Pick<HevySet, "distance_meters" | "duration_seconds">[]): boolean {
+  if (type !== undefined) return kindFromTemplateType(type, true) === "weight";
+  return !sets.some((set) => set.duration_seconds != null || set.distance_meters != null);
 }
 
 /** The plan for the progression rules: one entry per set, in routine order. */

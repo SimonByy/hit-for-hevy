@@ -110,7 +110,7 @@ describe("fuzz: targets", () => {
         s.sets.push({ type: e.set_type, weightKg: e.weight_kg, reps: e.reps });
         byWorkout.set(e.workout_id, s);
       }
-      const ctx: Ctx = { goal: pick(["cut", "maintain", "bulk"] as const), defaultRepRange: pick([{ min: 6, max: 10 }, { min: 1, max: 1 }, { min: 5, max: 100 }]), stepKg: pick([0.5, 1.25, 2.268, 2.5, 50]), kind: read.kind, choice: pick(["none", "match", "train"] as const), badNightsInARow: int(0, 3), unit };
+      const ctx: Ctx = { defaultRepRange: pick([{ min: 6, max: 10 }, { min: 1, max: 1 }, { min: 5, max: 100 }]), customRepRange: pick([undefined, { min: 5, max: 8 }]), stepKg: pick([0.5, 1.25, 2.268, 2.5, 50]), kind: read.kind, choice: pick(["none", "match", "train"] as const), badNightsInARow: int(0, 3), unit };
       const targets = computeTargets(plan, [...byWorkout.values()], ctx);
       const where = `seed ${seed} ${JSON.stringify({ plan, ctx, targets })}`;
       expect(targets.length).toBe(plan.length);

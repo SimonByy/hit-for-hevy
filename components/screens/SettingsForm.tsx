@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { FILTER_KEY } from "@/lib/progress-store";
 import { apiRequest } from "@/lib/client-api";
-import type { Goal } from "@/lib/viewer-types";
 import { stepForUnit, weightStepBounds, weightStepDisplay, weightStepKgFromDisplay, type WeightUnit } from "@/lib/units";
 import { readLookCookie, readThemeCookie, setLookPreference, setThemePreference, subscribeTheme } from "@/lib/theme-client";
 import type { Look, Theme } from "@/lib/theme";
@@ -19,7 +18,6 @@ import { StatusDot } from "@/components/ui/StatusDot";
 import { Switch } from "@/components/ui/Switch";
 
 type SettingsInitial = {
-  goal: Goal | null;
   unit: WeightUnit;
   rep_min: number;
   rep_max: number;
@@ -29,7 +27,6 @@ type SettingsInitial = {
 };
 
 type Patch = {
-  goal?: Goal;
   unit?: WeightUnit;
   rep_min?: number;
   rep_max?: number;
@@ -37,12 +34,6 @@ type Patch = {
   advise_warmups?: boolean;
   note_style?: string;
 };
-
-const GOALS = [
-  { value: "cut", label: "Cut" },
-  { value: "maintain", label: "Maintain" },
-  { value: "bulk", label: "Bulk" },
-] as const satisfies readonly { value: Goal; label: string }[];
 
 const UNITS = [
   { value: "kg", label: "kg" },
@@ -56,8 +47,8 @@ const APPEARANCES = [
 ] as const satisfies readonly { value: Theme; label: string }[];
 
 const STYLES = [
-  { value: "classic", label: "Classic" },
   { value: "glass", label: "Soft glass" },
+  { value: "classic", label: "Classic" },
 ] as const satisfies readonly { value: Look; label: string }[];
 
 const REP_MAX_LIMIT = 100;
@@ -66,15 +57,17 @@ const DEBOUNCE_MS = 400;
 /** Settings screen. Every change is saved to the server as soon as it is made. */
 export function SettingsForm({
   initial,
+  customRanges,
   hevyUsername,
   healthSection,
 }: {
   initial: SettingsInitial;
+  /** How many exercises have their own rep range. null: not known right now. */
+  customRanges: number | null;
   hevyUsername: string | null;
   /** Rendered after Hevy notes (Notifications and Sleep data, built on the server). */
   healthSection?: ReactNode;
 }) {
-  const [goal, setGoal] = useState<Goal>(initial.goal ?? "maintain");
   const [unit, setUnit] = useState<WeightUnit>(initial.unit);
   const [repMin, setRepMin] = useState(initial.rep_min);
   const [repMax, setRepMax] = useState(initial.rep_max);
@@ -87,7 +80,7 @@ export function SettingsForm({
   const [disconnectError, setDisconnectError] = useState<string | null>(null);
   // Per device: read from the cookie on the client. The server renders "system".
   const appearance = useSyncExternalStore(subscribeTheme, readThemeCookie, (): Theme => "system");
-  const look = useSyncExternalStore(subscribeTheme, readLookCookie, (): Look => "classic");
+  const look = useSyncExternalStore(subscribeTheme, readLookCookie, (): Look => "glass");
 
   // Pending changes are merged and sent together, so a run of stepper taps makes one request.
   const pending = useRef<Patch>({});
@@ -127,11 +120,6 @@ export function SettingsForm({
       clearTimeout(timer.current);
     }
     timer.current = setTimeout(flush, delayMs);
-  }
-
-  function changeGoal(next: Goal) {
-    setGoal(next);
-    queueSave({ goal: next }, 0);
   }
 
   function changeUnit(next: WeightUnit) {
@@ -210,12 +198,8 @@ export function SettingsForm({
       <Fold
         title="Training"
         summary={`${repMin}–${repMax} reps, ${stepDisplay} ${unit}`}
-        footer="Used when a routine has no rep range. You can set a different step per exercise later."
+        footer="Used when a routine in Hevy has no rep range. A custom rep range always comes first. For the weight step of one exercise, tap it on Today."
       >
-        <div className="flex flex-col gap-2 px-4 py-3">
-          <span className="text-[17px] text-label">Goal</span>
-          <SegmentedControl label="Goal" options={GOALS} value={goal} onChange={changeGoal} />
-        </div>
         <div className="flex flex-col gap-2 px-4 py-3">
           <span className="text-[17px] text-label">Units</span>
           <SegmentedControl label="Units" options={UNITS} value={unit} onChange={changeUnit} />
@@ -246,6 +230,7 @@ export function SettingsForm({
             />
           }
         />
+        <Row label="Custom rep ranges" value={customRanges === 0 ? "None" : customRanges} chevron href="/settings/rep-ranges" />
         <Row
           label="Weight step"
           trailing={

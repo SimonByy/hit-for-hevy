@@ -4,11 +4,13 @@ import {
   kindFromTemplateType,
   notesOf,
   planFromExercise,
+  rangeOfSets,
   readHistory,
   routineShape,
   sameNotes,
   sameShape,
   sessionsFromHistory,
+  takesRepRange,
   type HevyExercise,
   type HevyHistoryEntry,
   type HevyRoutine,
@@ -249,5 +251,20 @@ describe("sameNotes", () => {
     expect(sameNotes([["a"], []], [["a", "b"], []])).toBe(false);
     expect(sameNotes([["a"], []], [[], ["a"]])).toBe(false);
     expect(sameNotes([], [[]])).toBe(false);
+  });
+});
+
+describe("rep range of an exercise", () => {
+  it("is the one of the first work set with a whole range", () => {
+    const range = (start: number | null, end: number | null) => ({ start, end });
+    expect(rangeOfSets([{ type: "warmup", rep_range: range(3, 5) }, { type: "normal", rep_range: range(8, null) }, { type: "normal", rep_range: range(6, 9) }])).toEqual({ min: 6, max: 9 });
+    expect(rangeOfSets([{ type: "normal", rep_range: null }, { type: "normal" }])).toBeNull();
+  });
+
+  it("matters only where weight can go up", () => {
+    for (const type of ["weight_reps", "bodyweight_weighted", "bodyweight_reps"]) expect(takesRepRange(type, [])).toBe(true);
+    for (const type of ["reps_only", "duration", "bodyweight_assisted"]) expect(takesRepRange(type, [])).toBe(false);
+    expect(takesRepRange(undefined, [{ duration_seconds: 60, distance_meters: null }])).toBe(false);
+    expect(takesRepRange(undefined, [{ duration_seconds: null, distance_meters: null }])).toBe(true);
   });
 });

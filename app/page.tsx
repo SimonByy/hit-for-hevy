@@ -15,5 +15,5 @@ async function RootRedirect() {
   if (!viewer) {
     return redirect("/welcome");
   }
-  return redirect(viewer.onboarded ? "/today" : "/onboarding/goal");
+  return redirect(viewer.onboarded ? "/today" : "/onboarding/folder");
 }

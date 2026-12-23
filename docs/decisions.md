@@ -280,3 +280,13 @@ Keuze van Simon uit drie mock-ups in de stijl van Liquid Glass (alleen balken, z
 - Alleen de zwevende balken en pop-ups maken wazig wat erachter zit. Kaarten zijn enkel doorschijnend: de achtergrond is al zacht, scrollen blijft licht, en een kaart met `backdrop-filter` zou de pop-ups die erin openen vasthouden.
 - De balken zijn matter dan in de mock-up (80%), zodat labels leesbaar blijven als er tekst onder schuift. Achter "Add to Hevy" en andere knoppen onderaan vervaagt de inhoud, anders zijn een grijze knop of een foutmelding niet te lezen.
 - Het licht dat Apple aan de randen breekt, kan een webpagina op iPhone niet. Niet nagebootst.
+
+## D33. Soft glass standaard, eigen rep range per oefening, geen trainingsdoel meer (2026-12-23)
+
+Wensen van Simon na het eerste gebruik van Soft glass op zijn iPhone.
+
+- **Soft glass met System is de standaard**, ook voor wie nooit iets koos. Classic blijft te kiezen. Wijzigt D32.
+- **Zwarte balk boven de app.** iOS kleurt de statusbalk van een app op het beginscherm met wat het bovenaan de pagina vindt. In Soft glass was de body doorschijnend, de achtergrond bijna zwart, en zette Next.js zijn eigen `theme-color` (die van Classic) terug achter de onze. Bronnen zijn het niet eens waar iOS precies naar kijkt, dus geven `html`, `body`, de vaste achtergrond en `theme-color` nu allemaal dezelfde volle kleur, en begint de achtergrond met die kleur. De tags komen daarom uit het script in `lib/theme.ts`, niet uit `viewport`.
+- Niet gekozen: `black-translucent` (pagina loopt door onder de klok). Daarvan zijn in iOS 26 fouten gemeld met een strook die leeg blijft, en het geldt pas na opnieuw toevoegen aan het beginscherm.
+- **Eigen rep range per oefening** (`exercise_rep_ranges`), in Settings > Training > Custom rep ranges en in het infovenster van een oefening op Today. Volgorde: eigen range, dan die van de routine in Hevy, dan de standaard uit Settings. De range in Hevy zelf verandert niet. Alleen voor oefeningen waar gewicht bij kan.
+- **Cut, Maintain, Bulk is weg.** Het veranderde sinds D26 niets meer. De onboarding heeft nu 3 stappen; de mapstap bewaart de tijdzone en lb voor Amerikaanse gebruikers. De kolom `settings.goal` blijft ongebruikt staan.

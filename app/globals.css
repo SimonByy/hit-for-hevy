@@ -112,6 +112,7 @@
    a blur on a card would trap the sheets that open from inside it. */
 :root[data-look="glass"] {
   --bg: transparent;
+  --wall-top: #d3e7fb;
   --wall-base: #eef3f9;
   --wall:
     radial-gradient(70% 38% at 12% 14%, #b9dcff 0%, transparent 100%),
@@ -135,6 +136,7 @@
 
 :root[data-look="glass"][data-theme="dark"] {
   --bg: transparent;
+  --wall-top: #11253c;
   --wall-base: #0d1118;
   --wall:
     radial-gradient(75% 40% at 10% 12%, #17406b 0%, transparent 100%),
@@ -157,6 +159,7 @@
 @media (prefers-color-scheme: dark) {
   :root[data-look="glass"]:not([data-theme="light"]) {
     --bg: transparent;
+    --wall-top: #11253c;
     --wall-base: #0d1118;
     --wall:
       radial-gradient(75% 40% at 10% 12%, #17406b 0%, transparent 100%),
@@ -177,8 +180,16 @@
   }
 }
 
-[data-look="glass"] {
-  background-color: var(--wall-base);
+/* iOS paints the status bar above a Home Screen app with a color it finds at the top of the page, and black when that
+   is see-through. So everything it can look at has the same solid color, and the backdrop starts with it. */
+[data-look="glass"],
+[data-look="glass"] body {
+  background-color: var(--wall-top);
+}
+
+/* Keeps the backdrop (z-index -1) above the color of the body. */
+[data-look="glass"] body {
+  isolation: isolate;
 }
 
 [data-look="glass"] body::before {
@@ -187,7 +198,10 @@
   inset: 0 0 auto;
   z-index: -1;
   height: 100lvh;
-  background: var(--wall), var(--wall-base);
+  background:
+    linear-gradient(var(--wall-top), transparent 120px),
+    var(--wall),
+    linear-gradient(var(--wall-base), var(--wall-base)) var(--wall-top);
   pointer-events: none;
 }
 

@@ -23,3 +23,6 @@
 - **I10. Exercise history-volgorde (I1, deels opgelost):** nieuwste workout eerst; binnen een workout warm-up vóór werkset. Volgorde van meerdere sets van hetzelfde type nog niet bewezen → in fase 2 één keer vergelijken met `GET /v1/workouts/{id}` (heeft `index`).
 - **I11. Vandaag al gelogd** telt mee als "vorige sessie": Today toont dan de targets voor de volgende keer. Fase 3 verbergt de Rough-night-keuzes in dat geval.
 - **I12. Laag (review fase 2, niet opgelost):** stepper ververst targets bij elke wijziging (extra Hevy-calls); twee snelle tikken kunnen in theorie twee back-ups maken (knop is wel disabled); targets worden bij Add opnieuw berekend (kan afwijken als je tussendoor traint); melding bij mislukt herstel na 429 is algemeen.
+
+- **I13. `settings.goal` is ongebruikt** sinds D33. De kolom mag weg bij een volgende opruiming.
+- **I14. Statusbalk op iPhone (D33).** Opgelost op basis van bronnen en metingen in Chromium, nog te bevestigen op een echt toestel. Na het wisselen van stijl of thema kan iOS de oude kleur houden tot de app opnieuw opent.

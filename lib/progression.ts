@@ -1,15 +1,15 @@
 import { formatWeight } from "./notes";
 
 export type SetType = "warmup" | "normal" | "failure" | "dropset";
-export type Goal = "cut" | "maintain" | "bulk";
 export type ExerciseKind = "weight" | "reps" | "skip"; // reps = bodyweight (no weight), skip = duration/distance/assisted
 export type RoughChoice = "none" | "match" | "train"; // "match" = Match last time, "train" = Train as planned
 export type HistSet = { type: SetType; weightKg: number | null; reps: number | null };
 export type Session = { workoutId: string; startTime: string; sets: HistSet[]; badNight: boolean }; // sets in logged order
 export type PlanSet = { type: SetType; repRange: { start: number | null; end: number | null } | null };
+export type RepRange = { min: number; max: number };
 export type Ctx = {
-  goal: Goal;
-  defaultRepRange: { min: number; max: number };
+  defaultRepRange: RepRange;
+  customRepRange?: RepRange; // the user's own range for this exercise, before the one of the routine
   stepKg: number; // weight step for this exercise
   kind: ExerciseKind;
   choice: RoughChoice;
@@ -102,6 +102,7 @@ function backToUsual(hits: Hit[], maxReps: number): Target | null {
 }
 
 function rangeOf(p: PlanSet, ctx: Ctx): { min: number; max: number } {
+  if (ctx.customRepRange) return ctx.customRepRange;
   const r = p.repRange;
   if (r && r.start !== null && r.end !== null) return { min: r.start, max: r.end };
   return ctx.defaultRepRange;

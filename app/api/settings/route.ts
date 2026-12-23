@@ -9,12 +9,11 @@ import { listRoutines } from "@/lib/hevy/client";
 import { stepForUnit } from "@/lib/units";
 
 const SETTINGS_COLUMNS =
-  "goal, unit, rep_min, rep_max, weight_step_kg, advise_warmups, note_style, folder_id, folder_title, onboarded_at, updated_at";
+  "unit, rep_min, rep_max, weight_step_kg, advise_warmups, note_style, folder_id, folder_title, onboarded_at, updated_at";
 
 const reps = z.number().int().min(1).max(100);
 
 const settingsPatch = z.object({
-  goal: z.enum(["cut", "maintain", "bulk"]).optional(),
   unit: z.enum(["kg", "lb"]).optional(),
   rep_min: reps.optional(),
   rep_max: reps.optional(),

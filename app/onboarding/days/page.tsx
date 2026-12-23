@@ -36,7 +36,7 @@ async function DaysScreen() {
   const editor = await loadEditor(viewer).catch(() => null);
   return (
     <LargeTitlePage title="Your rotation" left={<BackLink href="/onboarding/folder" />}>
-      <StepLabel step={3} of={4} />
+      <StepLabel step={2} of={3} />
       {editor === null ? (
         <InsetGroup>
           <Row label="Could not load your routines from Hevy." />

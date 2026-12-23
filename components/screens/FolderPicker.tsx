@@ -18,6 +18,9 @@ type FolderPickerProps = {
   currentFolderId: number | null;
 };
 
+/** English (US) is also a common phone language elsewhere, so the time zone has to be American too. */
+const usesPounds = () => /^(America|US)\/|^Pacific\/Honolulu$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone);
+
 /** Lists the Hevy routine folders and saves the one the user picks. */
 export function FolderPicker({ mode, currentFolderId }: FolderPickerProps) {
   const router = useRouter();
@@ -107,7 +110,13 @@ export function FolderPicker({ mode, currentFolderId }: FolderPickerProps) {
     if (mode === "onboarding") {
       const result = await apiRequest("/api/settings", {
         method: "PUT",
-        body: { folder_id: selected.id, folder_title: selected.title },
+        body: {
+          folder_id: selected.id,
+          folder_title: selected.title,
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          // First time only. Everyone can switch in Settings.
+          ...(currentFolderId === null && navigator.language === "en-US" && usesPounds() ? { unit: "lb" } : {}),
+        },
       });
       if (!result.ok) {
         setSaveError(result.message);

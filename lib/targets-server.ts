@@ -4,18 +4,20 @@ import { getDb } from "@/lib/db";
 import { isoWeekdayInZone, localDateString } from "@/lib/dates";
 import { hevyFetch } from "@/lib/hevy/client";
 import { buildTargetNote, DEFAULT_STYLE } from "@/lib/notes";
+import { loadRepRanges } from "@/lib/rep-ranges-server";
 import {
   computeTargets,
   explain,
   type Ctx,
   type ExerciseKind,
-  type Goal,
+  type RepRange,
   type RoughChoice,
   type SetTarget,
 } from "@/lib/progression";
 import {
   kindFromTemplateType,
   planFromExercise,
+  rangeOfSets,
   readHistory,
   setsBefore,
   sessionsFromHistory,
@@ -26,7 +28,6 @@ import {
 import type { WeightUnit } from "@/lib/units";
 
 export const LOOKUP_CONCURRENCY = 3;
-const DEFAULT_GOAL: Goal = "maintain";
 
 /** Exercise template types never change, so they are cached for the life of the server process. */
 const templateTypes = new Map<string, string>();
@@ -49,6 +50,10 @@ export type ExerciseTargets = {
   templateId: string;
   kind: ExerciseKind;
   stepKg: number;
+  /** The user's own rep range, or null. */
+  customReps: RepRange | null;
+  /** What applies without one: the range of the routine, or the default. */
+  defaultReps: RepRange;
   targets: SetTarget[];
   explanation: string;
   /** The text for the Hevy note, or null when there is nothing to write. */
@@ -62,7 +67,6 @@ export type RoutineTargets = {
 
 export type TargetSettings = {
   timezone: string;
-  goal: Goal;
   unit: WeightUnit;
   defaultRepRange: { min: number; max: number };
   defaultStepKg: number;
@@ -74,6 +78,8 @@ export type TargetSettings = {
   noteStylesUsed: string[];
   /** Per-exercise step overrides, keyed by exercise template id. */
   stepOverrides: ReadonlyMap<string, number>;
+  /** The user's own rep ranges, keyed by exercise template id. */
+  repRanges: ReadonlyMap<string, RepRange>;
 };
 
 /** The user's time zone. Throws when the user no longer exists. */
@@ -91,14 +97,15 @@ export async function loadTimezone(userId: string): Promise<string> {
 /** Settings and per-exercise step overrides needed to compute targets. */
 export async function loadTargetSettings(userId: string): Promise<TargetSettings> {
   const db = getDb();
-  const [user, settings, steps] = await Promise.all([
+  const [user, settings, steps, repRanges] = await Promise.all([
     db.from("users").select("timezone").eq("id", userId).maybeSingle(),
     db
       .from("settings")
-      .select("goal, unit, rep_min, rep_max, weight_step_kg, advise_warmups, note_style, note_styles_used")
+      .select("unit, rep_min, rep_max, weight_step_kg, advise_warmups, note_style, note_styles_used")
       .eq("user_id", userId)
       .maybeSingle(),
     db.from("exercise_steps").select("exercise_template_id, step_kg").eq("user_id", userId),
+    loadRepRanges(userId),
   ]);
   if (user.error || settings.error || steps.error) {
     throw new Error("Could not load settings");
@@ -112,7 +119,6 @@ export async function loadTargetSettings(userId: string): Promise<TargetSettings
   }
   return {
     timezone: user.data.timezone,
-    goal: (settings.data.goal ?? DEFAULT_GOAL) as Goal,
     unit: settings.data.unit as WeightUnit,
     defaultRepRange: { min: Number(settings.data.rep_min), max: Number(settings.data.rep_max) },
     defaultStepKg: Number(settings.data.weight_step_kg),
@@ -120,6 +126,7 @@ export async function loadTargetSettings(userId: string): Promise<TargetSettings
     noteStyle: settings.data.note_style ?? DEFAULT_STYLE,
     noteStylesUsed: settings.data.note_styles_used ?? [],
     stepOverrides: overrides,
+    repRanges,
   };
 }
 
@@ -215,9 +222,10 @@ function targetsFromInputs(
 
   const sessions = sessionsFromHistory(entries, options.badNightDates ?? new Set<string>(), settings.timezone);
   const stepKg = settings.stepOverrides.get(templateId) ?? settings.defaultStepKg;
+  const customReps = settings.repRanges.get(templateId) ?? null;
   const ctx: Ctx = {
-    goal: settings.goal,
     defaultRepRange: settings.defaultRepRange,
+    customRepRange: customReps ?? undefined,
     stepKg,
     kind,
     choice: options.choice ?? "none",
@@ -245,6 +253,8 @@ function targetsFromInputs(
     templateId,
     kind,
     stepKg,
+    customReps,
+    defaultReps: rangeOfSets(ex.sets) ?? settings.defaultRepRange,
     targets,
     explanation,
     note: buildTargetNote(targets, settings.unit, settings.noteStyle),

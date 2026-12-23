@@ -23,7 +23,7 @@ Live: **https://hit-for-hevy.vercel.app** (open it on your iPhone and add it to 
 ## What it does
 
 1. **Sign in with Hevy.** Your HIT account is your Hevy account. No new password.
-2. **Pick your goal, your routine folder and your rotation.** A rotation is an order that repeats, like Upper, Lower. It is not tied to weekdays: after each workout you log in Hevy, the next one follows. Miss a day or train an extra one and everything moves along. Rest days are optional. Prefer a set week? Switch to **Fixed days** in Plan and pick a workout or rest for each weekday.
+2. **Pick your routine folder and your rotation.** A rotation is an order that repeats, like Upper, Lower. It is not tied to weekdays: after each workout you log in Hevy, the next one follows. Miss a day or train an extra one and everything moves along. Rest days are optional. Prefer a set week? Switch to **Fixed days** in Plan and pick a workout or rest for each weekday.
 3. **Open Today.** Every set of today's routine shows what you did last time and your target for today. Tap the info button to see why. Tap a set to change its weight or reps yourself, for an injury or a day that calls for something else.
 4. **Tap Add to Hevy.** The targets go into the exercise notes of your routine, like this:
 
@@ -50,7 +50,7 @@ No AI and no paid APIs: the same history always gives the same target.
 - **Basis:** what you did last session. If that was 2 or more reps below the average of your last 3 sessions at that weight, the average is used instead, so one off day doesn't set you back.
 - **One lighter session:** if you went lighter once and your usual weight is higher, the target goes back to that weight, with your average reps there. Lighter twice in a row is your new level. More weight counts at once.
 - **In range:** one more rep than the basis.
-- **Top of the range:** add one weight step and go back to the bottom of the range.
+- **Top of the range:** add one weight step and go back to the bottom of the range. The range is your own for that exercise (**Settings → Training → Custom rep ranges**), else the one of your routine in Hevy, else your default.
 - **Warm-ups:** yours to pick. Turn on **Advise warm-ups** in Settings to get them too (`Warm-up: 🔥 42.5 x 5`): 50% × 5 (one set), 50% × 5 and 70% × 3 (two sets), or 40% × 6, 60% × 4 and 80% × 2 (three sets) of the first work set. **Drop sets:** 75% of the set before, one more rep.
 - **Recovery:** a bad night is under 6 hours of sleep, or HRV low and resting heart rate high compared with *your own* last 28 days (at least 14 values from the same source). Two bad nights in a row means match last time. Values are never compared between people or devices, and nothing here is medical advice.
 
@@ -72,7 +72,7 @@ All rules are pure functions in `lib/progression.ts`, `lib/recovery.ts`, `lib/ro
 
 ## Tech
 
-Next.js (App Router) and TypeScript on Vercel, Supabase (Postgres), Tailwind CSS, Vitest and Playwright. Installable as a web app; follows Apple's Human Interface Guidelines, with light and dark mode and an optional glass style.
+Next.js (App Router) and TypeScript on Vercel, Supabase (Postgres), Tailwind CSS, Vitest and Playwright. Installable as a web app; follows Apple's Human Interface Guidelines, with light and dark mode, in a soft glass style or a classic one.
 
 ## Run it yourself
 

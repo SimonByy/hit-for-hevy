@@ -171,14 +171,16 @@ export function sessionsFromHistory(
   entries: readonly HevyHistoryEntry[],
   badNightDates: ReadonlySet<string> = new Set<string>(),
   timeZone = "UTC",
+  /** Days on which Ease back in counted. */
+  easedDates: ReadonlySet<string> = new Set<string>(),
 ): Session[] {
   const byWorkout = new Map<string, Session>();
   for (const entry of entries) {
     let session = byWorkout.get(entry.workout_id);
     if (!session) {
       const started = new Date(entry.workout_start_time);
-      const badNight = !Number.isNaN(started.getTime()) && badNightDates.has(localDateString(started, timeZone));
-      session = { workoutId: entry.workout_id, startTime: entry.workout_start_time, sets: [], badNight };
+      const day = Number.isNaN(started.getTime()) ? "" : localDateString(started, timeZone);
+      session = { workoutId: entry.workout_id, startTime: entry.workout_start_time, sets: [], badNight: badNightDates.has(day), eased: easedDates.has(day) };
       byWorkout.set(entry.workout_id, session);
     }
     session.sets.push({ type: entry.set_type, weightKg: entry.weight_kg, reps: entry.reps });

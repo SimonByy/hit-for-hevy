@@ -177,6 +177,6 @@ function DoneWorkouts({ date, label, done, unit }: { date: string; label: string
     };
   }, [checking, date, done.length]);
   return done.map((workout, i) => (
-    <TodayHits key={i} header={i === 0 ? label : undefined} title={workout.title} hits={hits?.[i] ?? workout.sets} unit={unit} checking={checking} />
+    <TodayHits key={i} header={i === 0 ? label : undefined} title={workout.title} hits={hits?.[i] ?? workout.sets} unit={unit} checking={checking} date={date} />
   ));
 }

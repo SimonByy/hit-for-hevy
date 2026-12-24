@@ -17,5 +17,5 @@ export function CheckedHits(props: Props) {
 }
 
 async function WithHits({ userId, ctx, date, title, unit, workout }: Props) {
-  return <TodayHits title={title} hits={await loadHitsOrSets(userId, ctx, date, workout)} unit={unit} />;
+  return <TodayHits title={title} hits={await loadHitsOrSets(userId, ctx, date, workout)} unit={unit} date={date} />;
 }

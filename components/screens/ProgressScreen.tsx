@@ -8,6 +8,7 @@ import { MainLifts, MuscleTiles } from "@/components/screens/MainLifts";
 import { FilterLayers, PeriodBar, ProgressSearch, ViewTabs } from "@/components/screens/ProgressFilters";
 import { ProgressNotice } from "@/components/screens/ProgressNotice";
 import { InsetGroup } from "@/components/ui/InsetGroup";
+import { Row } from "@/components/ui/Row";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import type { Filters } from "@/lib/progress-filters";
 import {
@@ -87,6 +88,11 @@ export function ProgressScreen() {
   return (
     <>
       <ProgressNotice importing={importing} error={error} />
+      <div className="-mx-4 -mb-2">
+        <InsetGroup>
+          <Row label="Your week" href="/progress/week" chevron />
+        </InsetGroup>
+      </div>
       <ProgressSearch exercises={exercises} />
       <ViewTabs view={filters.view} />
       <PeriodBar period={filters.period} />

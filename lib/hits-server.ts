@@ -3,6 +3,7 @@ import { getDb } from "@/lib/db";
 import { workoutsOn } from "@/lib/days";
 import { applySetEdits, SetEditError, type SetEdit } from "@/lib/edits";
 import { compareWithTargets, type Hits } from "@/lib/hits";
+import { layoffOf } from "@/lib/layoff";
 import { badNightsInARow, isRoughNight } from "@/lib/recovery";
 import { matchRoutine } from "@/lib/rotation";
 import type { RecentWorkout } from "@/lib/rotation-server";
@@ -16,7 +17,7 @@ import {
   type ExerciseTargets,
   type InputsMemo,
 } from "@/lib/targets-server";
-import { resolveChoice, type DayChoice } from "@/lib/today";
+import { choiceOfDay, type DayChoice } from "@/lib/today";
 import type { TodayContext } from "@/lib/today-server";
 import { compactExercises, type HevyWorkout } from "@/lib/workout-data";
 
@@ -43,10 +44,14 @@ async function loadTargetsOf(
   before: string,
   inputs: InputsMemo,
 ): Promise<ExerciseTargets[]> {
+  const layoff = layoffOf(routineId, date, ctx.recentWorkouts, ctx.slots, ctx.timezone);
+  const stored = await choiceOn(userId, ctx, date);
   const { exercises } = await loadRoutineTargets(userId, routineId, {
     badNightDates: ctx.badNightDates,
     badNightsInARow: badNightsInARow(date, ctx.samples, ctx.ratings),
-    choice: resolveChoice(isRoughNight(date, ctx.samples, ctx.ratings).rough, await choiceOn(userId, ctx, date)),
+    choice: choiceOfDay({ layoff: layoff !== null, panel: isRoughNight(date, ctx.samples, ctx.ratings).rough, stored }),
+    layoff,
+    easedDates: ctx.easedDates,
     before,
     inputs,
   });

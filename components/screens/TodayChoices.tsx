@@ -8,6 +8,8 @@ import { InsetGroup } from "@/components/ui/InsetGroup";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { apiRequest } from "@/lib/client-api";
+import type { Layoff } from "@/lib/layoff";
+import { LONG_BREAK_DAYS } from "@/lib/progression";
 import type { Rating } from "@/lib/recovery";
 import type { DayChoice } from "@/lib/today";
 
@@ -107,7 +109,10 @@ function ChoiceRow({ label, detail, checked, disabled = false, onClick }: Choice
 }
 
 type RoughNightCardProps = {
-  trigger: Trigger;
+  /** Why the night was rough, or null when only the break counts. */
+  trigger: Trigger | null;
+  /** Set when this is the first time after a break. */
+  layoff: Layoff | null;
   stored: DayChoice | null;
   routineTitle: string;
   /** Added to a rest day by the user: then there is nothing to move or skip, only Undo. */
@@ -116,8 +121,8 @@ type RoughNightCardProps = {
   canMove: boolean;
 };
 
-/** One calm card for a rough night on a training day. The choice is made in a list, not with buttons. */
-export function RoughNightCard({ trigger, stored, routineTitle, own, fixedDays, canMove }: RoughNightCardProps) {
+/** One calm card for a rough night on a training day, or for the first time after a break. The choice is made in a list, not with buttons. */
+export function RoughNightCard({ trigger, layoff, stored, routineTitle, own, fixedDays, canMove }: RoughNightCardProps) {
   const router = useRouter();
   const [pending, setPending] = useState<"move" | "skip" | null>(null);
   const [busy, setBusy] = useState(false);
@@ -142,9 +147,15 @@ export function RoughNightCard({ trigger, stored, routineTitle, own, fixedDays, 
 
   return (
     <>
-      <InsetGroup header="Rough night" footer={TRIGGER_TEXT[trigger]}>
-        <ChoiceRow label="Match last time" checked={selected === "match"} onClick={() => void choose("match")} />
-        {canMove ? (
+      <InsetGroup
+        header={layoff !== null ? "Welcome back" : "Rough night"}
+        footer={[layoff !== null ? `${layoff.days} days since your last ${layoff.known ? routineTitle.trim() : "workout"}.` : null, trigger !== null ? TRIGGER_TEXT[trigger] : null].filter(Boolean).join(" ")}
+      >
+        <ChoiceRow
+          label={layoff !== null ? "Ease back in" : "Match last time"}
+          detail={layoff === null ? undefined : layoff.days >= LONG_BREAK_DAYS ? "About 20% lighter, then build up from there." : "About 10% lighter today, then back to your old weights."}
+          checked={selected === "match"} onClick={() => void choose("match")} />
+        {trigger !== null && canMove ? (
           <ChoiceRow
             label="Move workout"
             detail={moveText}
@@ -152,8 +163,8 @@ export function RoughNightCard({ trigger, stored, routineTitle, own, fixedDays, 
             onClick={() => setPending("move")}
           />
         ) : null}
-        {own ? null : <ChoiceRow label="Skip workout" checked={selected === "skip"} onClick={() => setPending("skip")} />}
-        <ChoiceRow label="Train as planned" checked={selected === "train"} onClick={() => void choose("train")} />
+        {own || trigger === null ? null : <ChoiceRow label="Skip workout" checked={selected === "skip"} onClick={() => setPending("skip")} />}
+        <ChoiceRow label={layoff !== null ? "Continue as planned" : "Train as planned"} checked={selected === "train"} onClick={() => void choose("train")} />
         {error !== null ? (
           <p role="alert" className="px-4 py-3 text-[15px] leading-[20px] text-label">
             {error}

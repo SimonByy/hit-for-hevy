@@ -10,6 +10,15 @@ export function showRoughPanel(input: { training: boolean; logged: boolean; roug
 }
 
 /**
+ * After a break the same stored choices mean something else: Continue as planned (train), otherwise Ease back in
+ * (the preselected row). Without a break it is the rough night that counts.
+ */
+export function choiceOfDay(input: { layoff: boolean; panel: boolean; stored: DayChoice | null }): RoughChoice {
+  if (!input.layoff) return resolveChoice(input.panel, input.stored);
+  return input.stored === "train" ? "train" : "ease";
+}
+
+/**
  * The rule-1 choice used for targets. Without a panel there is no choice ("none").
  * With a panel: the stored Train choice, otherwise Match last time (the preselected row).
  */

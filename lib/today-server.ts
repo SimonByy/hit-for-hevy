@@ -1,6 +1,7 @@
 import "server-only";
 import { getDb } from "@/lib/db";
 import { formatLastReceived, RETENTION_DAYS } from "@/lib/health";
+import { easedDatesOf, layoffOf, type Layoff } from "@/lib/layoff";
 import {
   BASELINE_DAYS,
   badNightsInARow,
@@ -16,7 +17,7 @@ import { finishedSteps, planOn, type DayPlan, type Slot } from "@/lib/rotation";
 import { loadRotationState, type RecentWorkout } from "@/lib/rotation-server";
 import { addDays } from "@/lib/schedule";
 import { loadTimezone, readClock, type TargetOptions } from "@/lib/targets-server";
-import { nextTrainingDay, resolveChoice, showRoughPanel, type DayChoice } from "@/lib/today";
+import { choiceOfDay, nextTrainingDay, showRoughPanel, type DayChoice } from "@/lib/today";
 
 /** Everything Today and the write path need to know about today, computed in one place. */
 export type TodayContext = {
@@ -48,6 +49,10 @@ export type TodayContext = {
   rough: ReturnType<typeof isRoughNight>;
   /** The rough-night panel is shown. */
   panel: boolean;
+  /** Today is the first time of this workout after a break. */
+  layoff: Layoff | null;
+  /** Recent days on which Ease back in counted. */
+  easedDates: Set<string>;
   /** The rule-1 choice used for the targets. */
   choice: RoughChoice;
   /** Local dates of bad nights in the last 60 days, today included. */
@@ -118,6 +123,8 @@ export async function loadTodayContext(userId: string): Promise<TodayContext> {
   const rough = isRoughNight(today, samples, ratings);
   const panel = showRoughPanel({ training, logged, rough: rough.rough });
 
+  const layoff = plan.routineId === null || logged ? null : layoffOf(plan.routineId, today, recentWorkouts, slots, timezone);
+
   const badNightDates = new Set<string>();
   for (let back = 0; back < JUDGED_NIGHTS; back++) {
     const date = addDays(today, -back);
@@ -142,7 +149,9 @@ export async function loadTodayContext(userId: string): Promise<TodayContext> {
     ratings,
     rough,
     panel,
-    choice: resolveChoice(panel, stored),
+    layoff,
+    easedDates: easedDatesOf(recentWorkouts, slots, timezone, rotation.plannedDates),
+    choice: choiceOfDay({ layoff: layoff !== null, panel, stored }),
     badNightDates,
     badNightsInARow: badNightsInARow(today, samples, ratings),
     health: pickNightSample(today, samples),
@@ -162,5 +171,7 @@ export function targetOptionsOf(ctx: TodayContext): TargetOptions {
     badNightDates: ctx.badNightDates,
     badNightsInARow: ctx.badNightsInARow,
     choice: ctx.choice,
+    layoff: ctx.layoff,
+    easedDates: ctx.easedDates,
   };
 }

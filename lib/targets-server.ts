@@ -3,6 +3,7 @@ import { io } from "next/cache";
 import { getDb } from "@/lib/db";
 import { isoWeekdayInZone, localDateString } from "@/lib/dates";
 import { hevyFetch } from "@/lib/hevy/client";
+import type { Layoff } from "@/lib/layoff";
 import { buildTargetNote, DEFAULT_STYLE } from "@/lib/notes";
 import { loadRepRanges } from "@/lib/rep-ranges-server";
 import {
@@ -38,6 +39,10 @@ export type TargetOptions = {
   /** Consecutive bad nights ending last night. Phase 3 fills this in. */
   badNightsInARow?: number;
   choice?: RoughChoice;
+  /** The break before this workout, for the choice "ease". */
+  layoff?: Layoff | null;
+  /** Local dates on which Ease back in counted. */
+  easedDates?: ReadonlySet<string>;
   /** Only the history before this moment (ISO), to see what the targets were then. */
   before?: string;
   /** Answers of Hevy per exercise, shared so nothing is asked twice. */
@@ -220,7 +225,10 @@ function targetsFromInputs(
     logged.filter((entry) => !(Date.parse(entry.workout_start_time) >= until)),
   );
 
-  const sessions = sessionsFromHistory(entries, options.badNightDates ?? new Set<string>(), settings.timezone);
+  const sessions = sessionsFromHistory(entries, options.badNightDates ?? new Set<string>(), settings.timezone, options.easedDates);
+  // An exercise that was already trained after the break, in another workout, is not eased twice.
+  const since = Date.parse(options.layoff?.since ?? "");
+  const trainedSince = sessions.some((session) => Date.parse(session.startTime) > since);
   const stepKg = settings.stepOverrides.get(templateId) ?? settings.defaultStepKg;
   const customReps = settings.repRanges.get(templateId) ?? null;
   const ctx: Ctx = {
@@ -228,7 +236,8 @@ function targetsFromInputs(
     customRepRange: customReps ?? undefined,
     stepKg,
     kind,
-    choice: options.choice ?? "none",
+    choice: options.choice === "ease" && trainedSince ? "none" : (options.choice ?? "none"),
+    layoffDays: options.layoff?.days,
     badNightsInARow: options.badNightsInARow ?? 0,
     unit: settings.unit,
   };

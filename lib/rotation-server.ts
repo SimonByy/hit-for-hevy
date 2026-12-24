@@ -25,6 +25,8 @@ const FIRST_PAGES = 2;
 const MAX_PAGES = 8;
 /** A skip older than this can't matter: the workouts after it decide. */
 const SKIP_DAYS = 30;
+/** Choices are kept this long. */
+const CHOICE_DAYS = 60;
 
 /** week: seven steps, or empty when fixed days were never used. */
 export type PlanSettings = { mode: PlanMode; rotation: Slot[]; week: Slot[] };
@@ -82,6 +84,8 @@ export type RotationState = {
   /** From today on. Empty when Hevy could not be asked: without the last workout, what comes next is a guess. */
   days: Map<string, DayPlan>;
   workouts: RecentWorkout[];
+  /** Days on which the user chose to train as planned, after a rough night or a break. */
+  plannedDates: Set<string>;
   hevyError: unknown;
 };
 
@@ -95,7 +99,7 @@ export async function loadRotationState(userId: string, timezone: string, today:
       .from("day_choices")
       .select("date, choice, schedule_overrides(date, routine_id, routine_title)")
       .eq("user_id", userId)
-      .gte("date", addDays(today, -SKIP_DAYS)),
+      .gte("date", addDays(today, -CHOICE_DAYS)),
     loadRecent(userId, slots).then(
       (workouts) => ({ workouts, error: null as unknown }),
       (error: unknown) => ({ workouts: [] as RecentWorkout[], error: error ?? new Error("Hevy") }),
@@ -109,7 +113,7 @@ export async function loadRotationState(userId: string, timezone: string, today:
     schedule_overrides: { date: string; routine_id: string | null; routine_title: string | null }[];
   }[];
   const skips = rows
-    .filter((row) => row.choice === "skip")
+    .filter((row) => row.choice === "skip" && String(row.date) >= addDays(today, -SKIP_DAYS))
     .flatMap((row) =>
       row.schedule_overrides.flatMap(({ date, routine_id, routine_title }) =>
         routine_id === null ? [] : [{ date: String(date), routineId: routine_id, title: routine_title ?? "" }],
@@ -119,10 +123,11 @@ export async function loadRotationState(userId: string, timezone: string, today:
   const picked = rows.find((row) => String(row.date) === today && row.choice !== "skip" && row.choice !== "move")?.schedule_overrides[0];
   const own = picked?.routine_id ? { routineId: picked.routine_id, title: picked.routine_title ?? "" } : null;
   const putOff = rows.some((row) => String(row.date) === today && (row.choice === "skip" || row.choice === "move"));
-  if (recent.error !== null) return { plan, slots, own, putOff, days: new Map(), workouts: [], hevyError: recent.error };
+  const plannedDates = new Set(rows.filter((row) => row.choice === "train").map((row) => String(row.date)));
+  if (recent.error !== null) return { plan, slots, own, putOff, plannedDates, days: new Map(), workouts: [], hevyError: recent.error };
 
   const moved = new Set(rows.filter((row) => row.choice === "move").map((row) => String(row.date)));
   const done = finishedSteps(recent.workouts, skips, slots, timezone, today);
   const days = plan.mode === "week" ? forecastWeek(slots, done, today, { moved, own }) : forecast(slots, done, today, moved.has(today), own);
-  return { plan, slots, own, putOff, days, workouts: recent.workouts, hevyError: null };
+  return { plan, slots, own, putOff, plannedDates, days, workouts: recent.workouts, hevyError: null };
 }

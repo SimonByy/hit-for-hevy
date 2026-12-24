@@ -7,6 +7,7 @@ import { LargeTitlePage } from "@/components/ui/LargeTitlePage";
 import { Row } from "@/components/ui/Row";
 import { Spinner } from "@/components/ui/Spinner";
 import { dayOffset, dayWord, earlierSameRoutine, isDateParam, PREVIEW_DAYS_AHEAD } from "@/lib/days";
+import { layoffOf } from "@/lib/layoff";
 import { planOn } from "@/lib/rotation";
 import { loadRoutinePreview } from "@/lib/targets-server";
 import { loadTodayContext, type TodayContext } from "@/lib/today-server";
@@ -78,13 +79,15 @@ async function DayTargetsScreen({ date, backHref }: { date: string; backHref: st
     );
   }
 
-  let preview: Awaited<ReturnType<typeof loadRoutinePreview<"match" | "none">>>;
+  let preview: Awaited<ReturnType<typeof loadRoutinePreview<"match" | "none" | "ease">>>;
+  // The first time after a break: easier, whatever the night was like.
+  const layoff = layoffOf(plan.routineId, date, ctx.recentWorkouts, ctx.slots, ctx.timezone);
   try {
     preview = await loadRoutinePreview(
       viewer.userId,
       plan.routineId,
-      { badNightDates: ctx.badNightDates, badNightsInARow: 0 },
-      ["match", "none"] as const,
+      { badNightDates: ctx.badNightDates, badNightsInARow: 0, layoff, easedDates: ctx.easedDates },
+      ["match", "none", "ease"] as const,
     );
   } catch {
     return (
@@ -99,8 +102,8 @@ async function DayTargetsScreen({ date, backHref }: { date: string; backHref: st
   return (
     <LargeTitlePage title={preview.routine.title} left={back}>
       <PlanPreview
-        rough={preview.byChoice.match}
-        good={preview.byChoice.none}
+        rough={layoff ? preview.byChoice.ease : preview.byChoice.match}
+        good={layoff ? preview.byChoice.ease : preview.byChoice.none}
         unit={viewer.settings.unit}
         dayWord={dayWord(ctx.today, date)}
       />

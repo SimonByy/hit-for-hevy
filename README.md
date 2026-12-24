@@ -49,6 +49,7 @@ No AI and no paid APIs: the same history always gives the same target.
 
 - **Basis:** what you did last session. If that was 2 or more reps below the average of your last 3 sessions at that weight, the average is used instead, so one off day doesn't set you back.
 - **One lighter session:** if you went lighter once and your usual weight is higher, the target goes back to that weight, with your average reps there. Lighter twice in a row is your new level. More weight counts at once.
+- **Back after a break:** after 14 days or more without strength training, **Ease back in** takes about 10% off (20% from six weeks on). Reach that, and the next target is your old level again; after six weeks or more you build up from there. Or pick **Continue as planned**.
 - **In range:** one more rep than the basis.
 - **Top of the range:** add one weight step and go back to the bottom of the range. The range is your own for that exercise (**Settings → Training → Custom rep ranges**), else the one of your routine in Hevy, else your default.
 - **Warm-ups:** yours to pick. Turn on **Advise warm-ups** in Settings to get them too (`Warm-up: 🔥 42.5 x 5`): 50% × 5 (one set), 50% × 5 and 70% × 3 (two sets), or 40% × 6, 60% × 4 and 80% × 2 (three sets) of the first work set. **Drop sets:** 75% of the set before, one more rep.

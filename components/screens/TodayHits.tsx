@@ -1,7 +1,9 @@
 import { CircleCheck } from "lucide-react";
+import { ShareButton } from "@/components/screens/ShareButton";
 import { TargetHeld, TargetMark, TargetMissed } from "@/components/ui/TargetMark";
 import { summaryOf, type Hits } from "@/lib/hits";
 import { formatSet } from "@/lib/progress-format";
+import { workoutCard } from "@/lib/share";
 import type { WeightUnit } from "@/lib/units";
 
 /** The finished workout: PRs first, then the targets, then every work set with its mark. */
@@ -11,6 +13,7 @@ export function TodayHits({
   unit,
   checking = false,
   header,
+  date,
 }: {
   title: string;
   hits: Hits;
@@ -18,9 +21,12 @@ export function TodayHits({
   checking?: boolean;
   /** The day, where the page doesn't say it. */
   header?: string;
+  /** The day it was done, to share it. */
+  date?: string;
 }) {
   let order = 0;
   const { headline, rest } = summaryOf(hits);
+  const card = checking || date === undefined ? null : workoutCard(title, date, hits, unit);
   return (
     <section aria-label={`${title} done`} className="mx-4 mb-6">
       {header ? <h2 className="px-4 pb-2 text-[13px] leading-[18px] uppercase text-secondary">{header}</h2> : null}
@@ -40,6 +46,7 @@ export function TodayHits({
             {checking ? <p className="text-[13px] leading-[18px] text-secondary">Checking your targets…</p> : null}
           </div>
         </div>
+        {card !== null ? <ShareButton card={card} label="Share workout" /> : null}
         {hits.exercises.map((exercise, i) => (
           <div key={i} className="px-4 py-2.5">
             <div className="flex items-start justify-between gap-3">

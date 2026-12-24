@@ -453,3 +453,45 @@ describe("one lighter session", () => {
     expect(goal(sets, { kind: "reps" })).toEqual([59, 9]);
   });
 });
+
+describe("back after a break", () => {
+  const plan: PlanSet[] = [{ type: "normal", repRange: null }];
+  const next = (rows: [number, number | null, number][], over: Partial<Ctx> = {}, eased = true) =>
+    computeTargets(plan, rows.map(([day, kg, reps], i) => ({ ...session(day, [set(kg, reps)]), eased: eased && i === rows.length - 1 })), ctx(over))[0] as SetTarget;
+
+  it("eases about 10%, on a whole weight step, with the same reps", () => {
+    const t = next([[1, 100, 8]], { choice: "ease", layoffDays: 18 });
+    expect(t.target).toEqual({ weightKg: 90, reps: 8 });
+    expect(t.reason).toBe("ease");
+    expect(explain(t, ctx({ layoffDays: 18 }))).toContain("10% easier");
+  });
+  it("eases about 20% from six weeks on", () => {
+    expect(next([[1, 100, 8]], { choice: "ease", layoffDays: 42 }).target).toEqual({ weightKg: 80, reps: 8 });
+  });
+  it("takes reps off when a weight step is too big, or without weight", () => {
+    expect(next([[1, 8, 10]], { choice: "ease", layoffDays: 18, stepKg: 2 }).target).toEqual({ weightKg: 8, reps: 9 });
+    expect(next([[1, null, 12]], { choice: "ease", layoffDays: 18, kind: "reps" }).target).toEqual({ weightKg: null, reps: 10 });
+    expect(next([[1, null, 1]], { choice: "ease", layoffDays: 50, kind: "reps" }).target).toEqual({ weightKg: null, reps: 1 });
+  });
+  it("goes back to the old level the time after", () => {
+    const t = next([[1, 100, 7], [5, 100, 8], [23, 90, 8]]);
+    expect(t.target).toEqual({ weightKg: 100, reps: 8 });
+    expect(t.reason).toBe("after_break");
+    expect(explain(t, ctx())).toBe("You took it easier after your break, so go back to 100 × 8.");
+    expect(next([[1, null, 12], [20, null, 10]], { kind: "reps" }).target).toEqual({ weightKg: null, reps: 12 });
+  });
+  it("then goes on as always", () => {
+    expect(next([[5, 100, 8], [23, 90, 8], [27, 100, 8]]).target).toEqual({ weightKg: 100, reps: 9 });
+  });
+  it("does not jump back after a long break, a missed easy target, or without an eased day", () => {
+    expect(next([[1, 100, 8], [50, 80, 8]]).target).toEqual({ weightKg: 80, reps: 9 });
+    expect(next([[1, 100, 8], [20, 90, 6]]).target).toEqual({ weightKg: 90, reps: 7 });
+    expect(next([[1, 100, 8], [20, 70, 8]]).target).toEqual({ weightKg: 70, reps: 9 });
+    expect(next([[1, 100, 8], [20, 90, 8]], {}, false).target).toEqual({ weightKg: 90, reps: 9 });
+  });
+  it("gives a drop set no extra rep", () => {
+    const both: PlanSet[] = [...plan, { type: "dropset", repRange: null }];
+    const out = computeTargets(both, [session(1, [set(100, 8), set(75, 10, "dropset")])], ctx({ choice: "ease", layoffDays: 18 }));
+    expect(out[1]?.target).toEqual({ weightKg: 67.5, reps: 10 });
+  });
+});

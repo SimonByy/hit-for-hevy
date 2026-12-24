@@ -2,9 +2,9 @@ import { formatWeight } from "./notes";
 
 export type SetType = "warmup" | "normal" | "failure" | "dropset";
 export type ExerciseKind = "weight" | "reps" | "skip"; // reps = bodyweight (no weight), skip = duration/distance/assisted
-export type RoughChoice = "none" | "match" | "train"; // "match" = Match last time, "train" = Train as planned
+export type RoughChoice = "none" | "match" | "train" | "ease"; // "match" = Match last time, "train" = Train as planned, "ease" = Ease back in after a break
 export type HistSet = { type: SetType; weightKg: number | null; reps: number | null };
-export type Session = { workoutId: string; startTime: string; sets: HistSet[]; badNight: boolean }; // sets in logged order
+export type Session = { workoutId: string; startTime: string; sets: HistSet[]; badNight: boolean; eased?: boolean }; // sets in logged order
 export type PlanSet = { type: SetType; repRange: { start: number | null; end: number | null } | null };
 export type RepRange = { min: number; max: number };
 export type Ctx = {
@@ -13,12 +13,13 @@ export type Ctx = {
   stepKg: number; // weight step for this exercise
   kind: ExerciseKind;
   choice: RoughChoice;
+  layoffDays?: number; // with "ease": days since this routine
   badNightsInARow: number; // consecutive bad nights ending last night (0 if no data)
   unit?: "kg" | "lb"; // display unit for explanations (targets are always stored in kg)
 };
 export type Reason =
   | "match_choice" | "two_bad_nights" | "bad_night_failure"
-  | "top_of_range" | "plus_one" | "one_off"
+  | "top_of_range" | "plus_one" | "one_off" | "ease" | "after_break"
   | "warmup" | "drop" | "no_history" | "skipped_kind" | "extra_warmup" | "own_warmup";
 export type SetTarget = {
   type: SetType;
@@ -34,7 +35,7 @@ type Target = NonNullable<SetTarget["target"]>;
 type Basis = NonNullable<SetTarget["basis"]>;
 
 /** A matched set from one session, and when that was. */
-type Hit = { weightKg: number | null; reps: number; at: number };
+type Hit = { weightKg: number | null; reps: number; at: number; eased: boolean };
 
 const round3 = (value: number): number => Math.round(value * 1000) / 1000;
 
@@ -54,7 +55,7 @@ function hitsFor(oldestFirst: Session[], type: SetType, occurrence: number): Hit
     const set = session.sets.filter((s) => s.type === type)[occurrence];
     // 0 reps is a failed try: nothing to repeat or to build on.
     if (set && set.reps !== null && set.reps > 0) {
-      hits.push({ weightKg: set.weightKg, reps: set.reps, at: Date.parse(session.startTime) });
+      hits.push({ weightKg: set.weightKg, reps: set.reps, at: Date.parse(session.startTime), eased: session.eased ?? false });
     }
   }
   return hits;
@@ -101,6 +102,37 @@ function backToUsual(hits: Hit[], maxReps: number): Target | null {
   return { weightKg: before.weightKg, reps: Math.min(maxReps, Math.round(reps.reduce((a, b) => a + b, 0) / reps.length)) };
 }
 
+/** From this many days on, strength is really lost: a bigger step down, and no jump back to the old weight. */
+export const LONG_BREAK_DAYS = 42;
+/** This many days without strength training is a break. */
+export const BREAK_DAYS = 14;
+const easePercent = (days: number) => (days >= LONG_BREAK_DAYS ? 20 : 10);
+
+/** The lighter version of a set. When one weight step is already more than that, the reps go down instead. */
+function eased(b: Basis, days: number, stepKg: number): Target {
+  const share = 1 - easePercent(days) / 100;
+  const weightKg = b.weightKg ? roundToStep(b.weightKg * share, stepKg) : 0;
+  if (b.weightKg && weightKg > 0 && weightKg < b.weightKg) return { weightKg, reps: b.reps };
+  return { weightKg: b.weightKg, reps: Math.max(1, Math.floor(b.reps * share)) };
+}
+
+/**
+ * The session after an eased one: back to the level of before the break. Only when the eased target was reached,
+ * and not after a long break. Only a day on which Ease back in counted: going lighter by choice is not a break.
+ */
+function backAfterBreak(hits: Hit[], stepKg: number): Target | null {
+  const last = hits[hits.length - 1];
+  const before = hits[hits.length - 2];
+  if (!last || !before || !last.eased) return null;
+  const days = Math.round((last.at - before.at) / 86_400_000);
+  if (days < BREAK_DAYS || days >= LONG_BREAK_DAYS) return null;
+  const [now, then] = [last.weightKg ?? 0, before.weightKg ?? 0];
+  const easier = now < then ? true : now === then && last.reps < before.reps;
+  const goal = eased(before, days, stepKg);
+  if (!easier || now < (goal.weightKg ?? 0) - 0.06 || last.reps < goal.reps) return null;
+  return { weightKg: before.weightKg, reps: before.reps };
+}
+
 function rangeOf(p: PlanSet, ctx: Ctx): { min: number; max: number } {
   if (ctx.customRepRange) return ctx.customRepRange;
   const r = p.repRange;
@@ -119,12 +151,16 @@ function workDecision(
   const b = info.basis;
   const keepBasis = (reason: Reason) => ({ target: { weightKg: b.weightKg, reps: b.reps }, reason });
 
+  // Rule 0: back after a break
+  if (ctx.choice === "ease") return { target: eased(b, ctx.layoffDays ?? BREAK_DAYS, ctx.stepKg), reason: "ease" };
   // Rule 1: rough-night choices
   if (ctx.choice === "match") return keepBasis("match_choice");
   if (ctx.choice !== "train") {
     if (type === "failure" && ctx.badNightsInARow >= 1) return keepBasis("bad_night_failure");
     if (type === "normal" && ctx.badNightsInARow >= 2) return keepBasis("two_bad_nights");
   }
+  const old = backAfterBreak(hits, ctx.stepKg);
+  if (old !== null) return { target: old, reason: "after_break" };
   // Rule 2: one lighter session, weight exercises only
   const usual = ctx.kind === "weight" ? backToUsual(hits, range.max) : null;
   if (usual !== null) return { target: usual, reason: "one_off" };
@@ -232,7 +268,8 @@ export function computeTargets(plan: PlanSet[], sessions: Session[], ctx: Ctx, e
       before && before.weightKg !== null
         ? roundToStep(before.weightKg * 0.75, ctx.stepKg)
         : b.weightKg;
-    return { ...head, basis: b, target: { weightKg, reps: b.reps + 1 }, reason: "drop", ...withDetail };
+    const more = ctx.choice === "ease" ? 0 : 1;
+    return { ...head, basis: b, target: { weightKg, reps: b.reps + more }, reason: more === 0 ? "ease" : "drop", ...withDetail };
   };
 
   const firstNormal = plan.findIndex((p) => p.type === "normal");
@@ -271,6 +308,14 @@ export function explain(t: SetTarget, ctx: Ctx): string {
       return t.basis && t.target
         ? `Last time (${basisText(t.basis)}) was lighter than usual. One session doesn't change your level, so go back to ${basisText(t.target)}.`
         : "Last time was lighter than usual, so go back to your usual weight.";
+    case "ease": {
+      const days = ctx.layoffDays ?? BREAK_DAYS;
+      return days >= LONG_BREAK_DAYS
+        ? `You are back after a long break, so this is about ${easePercent(days)}% easier. You build up again from here.`
+        : `You are back after a break, so this is about ${easePercent(days)}% easier. Next time you go back to your old level.`;
+    }
+    case "after_break":
+      return t.target ? `You took it easier after your break, so go back to ${basisText(t.target)}.` : "Go back to your level from before the break.";
     case "plus_one": {
       if (t.basis && t.target && t.detail?.average !== undefined && t.detail.lastReps !== undefined) {
         return `Your last session (${t.detail.lastReps}) was well below your recent average (${t.detail.average.toFixed(1)}), so the base is ${t.basis.reps}, and you try ${t.target.reps}.`;

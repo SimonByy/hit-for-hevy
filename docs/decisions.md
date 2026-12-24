@@ -290,3 +290,14 @@ Wensen van Simon na het eerste gebruik van Soft glass op zijn iPhone.
 - Niet gekozen: `black-translucent` (pagina loopt door onder de klok). Daarvan zijn in iOS 26 fouten gemeld met een strook die leeg blijft, en het geldt pas na opnieuw toevoegen aan het beginscherm.
 - **Eigen rep range per oefening** (`exercise_rep_ranges`), in Settings > Training > Custom rep ranges en in het infovenster van een oefening op Today. Volgorde: eigen range, dan die van de routine in Hevy, dan de standaard uit Settings. De range in Hevy zelf verandert niet. Alleen voor oefeningen waar gewicht bij kan. Zoeken op naam of spiergroep en filteren per spiergroep, zoals bij Progress. SLDL, RDL en OHP vinden de volledige naam, ook bij Progress.
 - **Cut, Maintain, Bulk is weg.** Het veranderde sinds D26 niets meer. De onboarding heeft nu 3 stappen; de mapstap bewaart de tijdzone en lb voor Amerikaanse gebruikers. De kolom `settings.goal` blijft ongebruikt staan.
+
+## D34. Rustig terugkomen, weekoverzicht en delen (2026-12-24)
+
+Drie wensen van Simon, gekozen uit een lijst met ideeën.
+
+- **Pauze = 14 dagen zonder krachttraining.** Het telt per workout: is Upper al geweest, dan krijgt Lower ook nog de kaart. Een routine die maar eens in de twee weken komt is geen pauze, en een gelogde looptraining beëindigt er geen.
+- **Ease back in staat vooraf aangeduid**, omdat een rep meer na een pauze te zwaar is. Ongeveer 10% lichter met evenveel reps, vanaf 42 dagen 20%. Is een gewichtsstap al te groot, of is er geen gewicht, dan gaan de reps omlaag.
+- **Daarna terug naar het oude niveau**, als het lichtere target gehaald is. Niet na 42 dagen of meer, en niet als die dag "Continue as planned" gekozen was. Wijzigt D29 niet: twee keer na elkaar lichter blijft het nieuwe niveau.
+- Geen nieuwe waarde in de database: na een pauze betekent `train` "Continue as planned", en al de rest "Ease back in". Is het ook een slechte nacht, dan staat alles in een kaart, met Move en Skip.
+- **Weekoverzicht** (`/progress/week`): deze en vorige week. Trainingen, sets, volume en records komen uit de opgeslagen trainingen. De targets worden zoals op Today opnieuw nagerekend bij Hevy, dus alleen voor twee weken. Bovenaan Progress, en op zondag en maandag ook op Today.
+- **Delen**: de afbeelding (1080 x 1350) wordt op de telefoon zelf getekend en gaat nergens heen voor iemand deelt. Nooit slaap, gezondheid of een naam erop. Kan een browser niet delen, dan staat er "Save image".

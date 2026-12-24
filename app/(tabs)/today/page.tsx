@@ -141,9 +141,21 @@ async function TodayScreen() {
           <Row label="Set up your plan" href="/plan" chevron />
         )}
       </InsetGroup>
+      <WeekLink today={ctx.today} />
       {moved === null ? <TrainAnyway workouts={workoutsOf(ctx.slots)} fixedDays={ctx.fixedDays} /> : null}
       {moved !== null ? <UndoChoice stored={moved} /> : null}
     </LargeTitlePage>
+  );
+}
+
+/** On Sunday the week is nearly over, on Monday it is: then the overview is one tap away. */
+function WeekLink({ today }: { today: string }) {
+  const weekday = isoWeekdayOf(today);
+  if (weekday !== 7 && weekday !== 1) return null;
+  return (
+    <InsetGroup>
+      <Row label={weekday === 7 ? "Your week" : "Your last week"} href={`/progress/week?from=today${weekday === 1 ? "&week=last" : ""}`} chevron />
+    </InsetGroup>
   );
 }
 
@@ -191,6 +203,7 @@ function TodayDone({
           {nextDate !== null ? <Row label={`Next ${title} targets`} href={`/today/${nextDate}/targets`} chevron /> : null}
         </InsetGroup>
       ) : null}
+      <WeekLink today={ctx.today} />
     </LargeTitlePage>
   );
 }
@@ -209,9 +222,10 @@ async function TodayRoutine({ userId, ctx, routineId, fallbackTitle, unit, defau
   const top = (
     <>
       {lastNight(ctx)}
-      {ctx.panel && ctx.rough.trigger !== null ? (
+      {ctx.layoff !== null || (ctx.panel && ctx.rough.trigger !== null) ? (
         <RoughNightCard
-          trigger={ctx.rough.trigger}
+          trigger={ctx.panel ? ctx.rough.trigger : null}
+          layoff={ctx.layoff}
           stored={ctx.stored}
           routineTitle={fallbackTitle}
           own={ctx.own}

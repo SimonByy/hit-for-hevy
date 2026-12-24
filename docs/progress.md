@@ -220,3 +220,10 @@ CHECK:
 - Aparte review: een mislukte opslag bleef als bewaard staan, en Settings viel om als het aantal eigen ranges niet laadde. Beide opgelost.
 - Niet te testen vanaf hier: de kleur van de statusbalk op een echte iPhone.
 - Daarna: zoekveld en spiergroepen op Rep ranges. CHECK: Vitest 426/426, Playwright 60/60, rep ranges 100/100, nagebouwde Hevy 105/105 en 88/88. Review: geen fouten.
+
+## 2026-12-24: Ease back in, weekoverzicht, delen (D34)
+
+- Gebouwd zonder wijziging aan de database.
+- CHECK: Vitest 448/448, Playwright 60/60, nieuwe schermen op nagebouwde Hevy 31/31 (ook 320 breed, licht en donker), oude suites 105/105, 88/88, 100/100 en 40/40.
+- Gevonden en opgelost: het deelvenster bleef in Soft glass binnen de kaart; een pauze werd niet gezien bij een nieuwe routine; aparte review: zelf lichter gaan zonder pauze telde als een pauze.
+- Niet te testen vanaf hier: het deelmenu op een echte iPhone.

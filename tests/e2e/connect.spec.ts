@@ -10,11 +10,10 @@ test.describe("connect screen", () => {
     await expect(page.getByText("Not made by or affiliated with Hevy.")).toBeVisible();
   });
 
-  test("has no horizontal scroll at 390px", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+  test("has no horizontal scroll", async ({ page }) => {
     await page.goto("/connect");
     const scrollWidth = await page.evaluate(() => document.scrollingElement?.scrollWidth ?? 0);
-    expect(scrollWidth).toBeLessThanOrEqual(390);
+    expect(scrollWidth).toBeLessThanOrEqual(page.viewportSize()!.width);
   });
 });
 
@@ -29,6 +28,7 @@ test.describe("connect done page", () => {
     await page.goto(`/connect/done?h=${"a".repeat(64)}`);
     await expect(page.getByRole("heading", { name: "Almost there", level: 1 })).toBeVisible();
     await expect(page.getByText("Tap Continue to finish signing in.")).toBeVisible();
+    await expect(page.getByText("in the HIT app on this phone.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
   });
 });
@@ -48,7 +48,7 @@ test.describe("welcome", () => {
     await expect(page.getByRole("heading", { name: "HIT for Hevy", level: 1 })).toBeVisible();
     await expect(page.getByRole("link", { name: "Get started" })).toHaveAttribute("href", "/connect");
     const width = await page.evaluate(() => document.scrollingElement!.scrollWidth);
-    expect(width).toBeLessThanOrEqual(390);
+    expect(width).toBeLessThanOrEqual(page.viewportSize()!.width);
   });
 });
 

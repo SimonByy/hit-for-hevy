@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { closeOnBack } from "@/lib/sheet-back";
 
 type BottomSheetProps = {
   open: boolean;
@@ -11,7 +12,7 @@ type BottomSheetProps = {
 
 const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
-/** Modal sheet from the bottom. Escape closes it, focus stays inside, and focus returns on close. */
+/** Modal sheet from the bottom. Escape and the Android back button close it, focus stays inside, and focus returns on close. */
 export function BottomSheet({ open, onClose, title, children }: BottomSheetProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -69,6 +70,8 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
       previous?.focus();
     };
   }, [open]);
+
+  useEffect(() => (open ? closeOnBack(() => onCloseRef.current()) : undefined), [open]);
 
   if (!open) {
     return null;

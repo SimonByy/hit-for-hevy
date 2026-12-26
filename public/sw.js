@@ -13,7 +13,7 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification(message.title || "HIT for Hevy", {
       body: message.body || "Check out today's workout!",
       icon: "/icon-192",
-      badge: "/icon-192",
+      badge: "/badge-96",
       tag: message.url ? "workout" : "morning-reminder",
       data: { url: typeof message.url === "string" && /^\/(?![\/\\])/.test(message.url) ? message.url : "/today" },
     }),

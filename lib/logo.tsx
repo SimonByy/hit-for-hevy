@@ -19,3 +19,17 @@ export function LogoShapes() {
     </>
   );
 }
+
+/** The logo in one color, for the Android badge. The gaps between the rings are real openings. */
+export function BadgeShapes() {
+  return (
+    <>
+      <rect x="10" y="46" width="17" height="8" rx="4" fill={WHITE} />
+      <rect x="73" y="46" width="17" height="8" rx="4" fill={WHITE} />
+      <rect x="16" y="31" width="9" height="38" rx="3" fill={WHITE} />
+      <rect x="75" y="31" width="9" height="38" rx="3" fill={WHITE} />
+      <circle cx="50" cy="50" r="15.5" fill="none" stroke={WHITE} strokeWidth="7" />
+      <circle cx="50" cy="50" r="5.5" fill={WHITE} />
+    </>
+  );
+}

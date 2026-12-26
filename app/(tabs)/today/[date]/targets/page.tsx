@@ -86,7 +86,7 @@ async function DayTargetsScreen({ date, backHref }: { date: string; backHref: st
     preview = await loadRoutinePreview(
       viewer.userId,
       plan.routineId,
-      { badNightDates: ctx.badNightDates, badNightsInARow: 0, layoff, easedDates: ctx.easedDates },
+      { badNightDates: ctx.badNightDates, badNightsInARow: 0, layoff, easedDates: ctx.easedDates, workouts: ctx.recentWorkouts },
       ["match", "none", "ease"] as const,
     );
   } catch {

@@ -20,13 +20,14 @@ import {
   planFromExercise,
   rangeOfSets,
   readHistory,
-  setsBefore,
+  sessionsAtPlace,
   sessionsFromHistory,
   type HevyExercise,
   type HevyHistoryEntry,
   type HevyRoutine,
 } from "@/lib/routine";
 import type { WeightUnit } from "@/lib/units";
+import type { HevyWorkout } from "@/lib/workout-data";
 
 export const LOOKUP_CONCURRENCY = 3;
 
@@ -43,6 +44,8 @@ export type TargetOptions = {
   layoff?: Layoff | null;
   /** Local dates on which Ease back in counted. */
   easedDates?: ReadonlySet<string>;
+  /** The newest workouts, to know which sets belong to which place of an exercise that is in the routine twice. */
+  workouts?: readonly HevyWorkout[];
   /** Only the history before this moment (ISO), to see what the targets were then. */
   before?: string;
   /** Answers of Hevy per exercise, shared so nothing is asked twice. */
@@ -242,7 +245,7 @@ function targetsFromInputs(
     unit: settings.unit,
   };
   // Every set keeps its place in the list: changes point at it.
-  const targets = computeTargets(planFromExercise(ex), sessions, ctx, setsBefore(routine, ex)).map(
+  const targets = computeTargets(planFromExercise(ex), sessionsAtPlace(sessions, routine, ex, options.workouts ?? []), ctx).map(
     (t): SetTarget => (t.type === "warmup" && !settings.adviseWarmups ? { ...t, target: null, reason: "own_warmup" } : t),
   );
 

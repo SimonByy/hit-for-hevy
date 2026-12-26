@@ -194,10 +194,9 @@ function warmupSpec(total: number, idx: number): { pct: number; reps: number } {
 }
 
 /**
- * One target per planned set. `earlier` holds the sets per type of the same exercise higher up in the routine:
- * the history has them all in one row, so the second time starts counting after those.
+ * One target per planned set. The sessions hold only the sets of this place in the routine.
  */
-export function computeTargets(plan: PlanSet[], sessions: Session[], ctx: Ctx, earlier: Partial<Record<SetType, number>> = {}): SetTarget[] {
+export function computeTargets(plan: PlanSet[], sessions: Session[], ctx: Ctx): SetTarget[] {
   const oldestFirst = sortOldestFirst(sessions);
 
   const totals: Record<SetType, number> = { warmup: 0, normal: 0, failure: 0, dropset: 0 };
@@ -224,7 +223,7 @@ export function computeTargets(plan: PlanSet[], sessions: Session[], ctx: Ctx, e
     if (ctx.kind === "skip") {
       return { ...head, basis: null, target: null, reason: "skipped_kind" };
     }
-    const hits = hitsFor(oldestFirst, p.type, occurrence[i] + (earlier[p.type] ?? 0));
+    const hits = hitsFor(oldestFirst, p.type, occurrence[i]);
 
     if (p.type === "warmup") {
       const last = hits[hits.length - 1];

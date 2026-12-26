@@ -9,6 +9,7 @@ import {
   routineShape,
   sameNotes,
   sameShape,
+  sessionsAtPlace,
   sessionsFromHistory,
   takesRepRange,
   type HevyExercise,
@@ -266,5 +267,35 @@ describe("rep range of an exercise", () => {
     for (const type of ["reps_only", "duration", "bodyweight_assisted"]) expect(takesRepRange(type, [])).toBe(false);
     expect(takesRepRange(undefined, [{ duration_seconds: 60, distance_meters: null }])).toBe(false);
     expect(takesRepRange(undefined, [{ duration_seconds: null, distance_meters: null }])).toBe(true);
+  });
+});
+
+describe("the same exercise twice in a routine", () => {
+  const sets = (count: number) => Array.from({ length: count }, (_, index) => ({ ...squat.sets[0]!, index, type: "normal" as const }));
+  const first = { ...squat, sets: sets(3) };
+  const second = { ...squat, sets: sets(1) };
+  const twice = { ...routine, exercises: [first, exercise, second] };
+  const done = (...kg: number[]) => [
+    { workoutId: "w", startTime: "2026-12-20T10:00:00Z", badNight: false, sets: kg.map((weightKg) => ({ type: "normal" as const, weightKg, reps: 8 })) },
+  ];
+  const logged = (...counts: number[]) => [
+    { id: "w", start_time: "2026-12-20T10:00:00Z", exercises: counts.map((count) => ({ title: "x", exercise_template_id: squat.exercise_template_id, sets: sets(count) })) },
+  ];
+  const kgOf = (ex: HevyExercise, sessions: ReturnType<typeof done>, workouts: ReturnType<typeof logged> = []) =>
+    sessionsAtPlace(sessions, twice, ex, workouts)[0]?.sets.map((set) => set.weightKg);
+
+  it("gives each place its own sets when fewer or more were done than planned", () => {
+    expect(kgOf(first, done(100, 100, 60), logged(2, 1))).toEqual([100, 100]);
+    expect(kgOf(second, done(100, 100, 60), logged(2, 1))).toEqual([60]);
+    expect(kgOf(second, done(100, 100, 100, 100, 60), logged(4, 1))).toEqual([60]);
+  });
+  it("counts the planned sets when the workout doesn't say it", () => {
+    expect(kgOf(second, done(100, 100, 100, 60))).toEqual([60]);
+    expect(kgOf(second, done(100, 100, 100, 60), logged(4))).toEqual([60]);
+    expect(kgOf(second, done(100, 100, 100, 60), logged(3, 2))).toEqual([60]);
+  });
+  it("leaves an exercise that is in the routine once as it is", () => {
+    const sessions = done(100, 60);
+    expect(sessionsAtPlace(sessions, routine, squat, logged(1, 1))).toBe(sessions);
   });
 });

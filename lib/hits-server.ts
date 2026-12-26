@@ -52,6 +52,7 @@ async function loadTargetsOf(
     choice: choiceOfDay({ layoff: layoff !== null, panel: isRoughNight(date, ctx.samples, ctx.ratings).rough, stored }),
     layoff,
     easedDates: ctx.easedDates,
+    workouts: ctx.recentWorkouts,
     before,
     inputs,
   });

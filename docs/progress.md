@@ -184,7 +184,7 @@ Status: fase 3 klaar. Wacht op akkoord voor fase 4.
   - Verwijderde routine in de rotatie: Today legt het uit en verwijst naar Plan.
   - Hevy traag of in onderhoud: duidelijke melding.
 - Aanname: Hevy geeft de sets van een training in volgorde terug, ook als een oefening er twee keer in staat.
-- Bekende grens: staat een oefening twee keer in een routine en deed je de eerste keer minder sets dan gepland, dan kan de tweede een set te ver kijken. Hevy zegt niet bij welke van de twee een set hoort.
+- Bekende grens: staat een oefening twee keer in een routine en deed je de eerste keer minder sets dan gepland, dan kan de tweede een set te ver kijken. Hevy zegt niet bij welke van de twee een set hoort. Opgelost op 2026-12-26 voor de nieuwste trainingen: de training zelf zegt het wel.
 - Review verwerkt: na een time-out blijft Undo mogelijk, stappen worden nooit dubbel omgerekend, tijdzone vergelijkt met de server.
 
 ## 2026-12-20: Targets hit, tempo bij Goals, ochtendmelding

@@ -1,4 +1,5 @@
 import { localDateString } from "@/lib/dates";
+import type { HevyWorkout } from "@/lib/workout-data";
 import type { ExerciseKind, PlanSet, RepRange, Session, SetType } from "@/lib/progression";
 
 /** Shapes of the Hevy routine and history responses that we use. */
@@ -110,7 +111,7 @@ export function readHistory(type: string, entries: readonly HevyHistoryEntry[]):
 }
 
 /** Sets per type of the same exercise higher up in the routine, for an exercise that is in it more than once. */
-export function setsBefore(routine: HevyRoutine, ex: HevyExercise): Partial<Record<SetType, number>> {
+function setsBefore(routine: HevyRoutine, ex: HevyExercise): Partial<Record<SetType, number>> {
   const counts: Partial<Record<SetType, number>> = {};
   for (const other of routine.exercises) {
     if (other === ex) break;
@@ -118,6 +119,35 @@ export function setsBefore(routine: HevyRoutine, ex: HevyExercise): Partial<Reco
     for (const set of other.sets) counts[set.type] = (counts[set.type] ?? 0) + 1;
   }
   return counts;
+}
+
+/**
+ * The sessions with only the sets of this place in the routine, for an exercise that is in it more than once: Hevy's
+ * history has all its sets in one row. The logged workout says where each part ends. Without it, or when it doesn't
+ * fit, the planned sets higher up are counted.
+ */
+export function sessionsAtPlace(sessions: Session[], routine: HevyRoutine, ex: HevyExercise, workouts: readonly HevyWorkout[]): Session[] {
+  const same = routine.exercises.filter((other) => other.exercise_template_id === ex.exercise_template_id);
+  if (same.length < 2) return sessions;
+  const place = same.indexOf(ex);
+  const before = setsBefore(routine, ex);
+  return sessions.map((session) => {
+    const parts = (workouts.find((workout) => workout.id === session.workoutId)?.exercises ?? [])
+      .filter((other) => other.exercise_template_id === ex.exercise_template_id)
+      .map((other) => other.sets?.length ?? 0);
+    const sum = (counts: number[]) => counts.reduce((a, b) => a + b, 0);
+    if (parts.length > 1 && sum(parts) === session.sets.length) {
+      const start = sum(parts.slice(0, place));
+      return { ...session, sets: session.sets.slice(start, start + (parts[place] ?? 0)) };
+    }
+    const skip = { ...before };
+    const sets = session.sets.filter(({ type }) => {
+      const left = skip[type] ?? 0;
+      skip[type] = left - 1;
+      return left <= 0;
+    });
+    return { ...session, sets };
+  });
 }
 
 /** Kind of exercise from the Hevy template type. "skip" gets no targets. */

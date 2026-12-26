@@ -173,5 +173,6 @@ export function targetOptionsOf(ctx: TodayContext): TargetOptions {
     choice: ctx.choice,
     layoff: ctx.layoff,
     easedDates: ctx.easedDates,
+    workouts: ctx.recentWorkouts,
   };
 }

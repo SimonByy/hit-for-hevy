@@ -1,4 +1,4 @@
-import { defineConfig } from "@playwright/test";
+import { defineConfig, devices } from "@playwright/test";
 
 const iphoneViewport = { width: 390, height: 844 };
 
@@ -39,5 +39,6 @@ export default defineConfig({
         colorScheme: "dark",
       },
     },
+    { name: "android", use: { ...devices["Pixel 7"] } },
   ],
 });

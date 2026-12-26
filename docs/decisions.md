@@ -301,3 +301,9 @@ Drie wensen van Simon, gekozen uit een lijst met ideeën.
 - Geen nieuwe waarde in de database: na een pauze betekent `train` "Continue as planned", en al de rest "Ease back in". Is het ook een slechte nacht, dan staat alles in een kaart, met Move en Skip.
 - **Weekoverzicht** (`/progress/week`): deze en vorige week. Trainingen, sets, volume en records komen uit de opgeslagen trainingen. De targets worden zoals op Today opnieuw nagerekend bij Hevy, dus alleen voor twee weken. Bovenaan Progress, en op zondag en maandag ook op Today.
 - **Delen**: de afbeelding (1080 x 1350) wordt op de telefoon zelf getekend en gaat nergens heen voor iemand deelt. Nooit slaap, gezondheid of een naam erop. Kan een browser niet delen, dan staat er "Save image".
+
+## D35 (2026-12-26): Android-terugknop sluit de sheet
+
+- **Een extra stap in de geschiedenis zolang een sheet open is**, alleen op Android (`lib/sheet-back.ts`). Op iPhone verandert niets.
+- **De router merkt de stap niet**: de stap van de pagina zelf is intussen leeg, en die slaat Next.js over. Wat de router intussen schrijft, wacht tot de extra stap weg is. Bij een update van Next.js: `tests/e2e/sheet.spec.ts` draaien.
+- **Testpagina alleen in `next dev`**: `app/dev-sheet/page.dev.tsx`. De extensie `.dev.tsx` telt niet mee in een build.

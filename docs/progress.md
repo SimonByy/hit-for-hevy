@@ -227,3 +227,13 @@ CHECK:
 - CHECK: Vitest 448/448, Playwright 60/60, nieuwe schermen op nagebouwde Hevy 31/31 (ook 320 breed, licht en donker), oude suites 105/105, 88/88, 100/100 en 40/40.
 - Gevonden en opgelost: het deelvenster bleef in Soft glass binnen de kaart; een pauze werd niet gezien bij een nieuwe routine; aparte review: zelf lichter gaan zonder pauze telde als een pauze.
 - Niet te testen vanaf hier: het deelmenu op een echte iPhone.
+
+## 2026-12-26: Drie Android-fouten, en dubbele oefening per plek (D35)
+
+- Terugknop: met een sheet open verliet terug de hele pagina. Nu sluit alleen de sheet. Sluiten op een andere manier laat geen extra stap achter, en een link of navigatie vanuit een sheet werkt.
+- Melding: eigen badge `/badge-96` (wit, doorzichtige achtergrond en ringen). Het icoon blijft `/icon-192`.
+- Tekst bij het inloggen: "on this phone" in plaats van "on this iPhone".
+- Dubbele oefening in een routine: de sets komen nu per plek uit de training zelf.
+- CHECK: Vitest 450/450, Playwright 110 geslaagd en 25 bewust overgeslagen (Android-tests op iPhone en omgekeerd), typecheck, lint en build groen. De terugknoptests faalden eerst. Ook geslaagd op een productiebuild en op nagebouwde Hevy (Goals, Share, Today, Settings, Train anyway).
+- Gevonden en opgelost: Chrome geeft `popstate` eerst aan de router, die dan een lopende navigatie liet vallen; aparte review: herladen met een sheet open brak later teruggaan.
+- Alleen getest in Chromium met de maten van een Pixel 7, niet op een echt Android-toestel.

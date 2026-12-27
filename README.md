@@ -38,8 +38,9 @@ Live: **https://hit-for-hevy.vercel.app** (open it on your iPhone and add it to 
 7. **Plan.** A week strip shows what you logged and what comes next. Tap a day for its exercises, with the targets you hit on past days. Below it you change the folder, and the rotation or the fixed days. Want to train on a rest day? **Train anyway**, on Today or Plan, gives you any workout of your plan for that day.
 8. **PRs and targets hit.** Once today's routine is logged in Hevy, Today starts with your PRs, then how many targets you hit and how many sets matched last time. Every set is listed, with the HIT mark next to each target you reached. A PR is a new best est. 1RM or heaviest set for that exercise. More weight than the target always counts, also with fewer reps.
 9. **Progress.** Search for an exercise or muscle group, or filter by view, muscle group, exercise, period (from one week to everything) and metric (strength, heaviest set, volume, reps, est. 1RM). Strength is growth in %. Tap a lift to see its chart in a sheet. Four tabs: Overall, Muscles, Exercise and Body. Charts show strength for everything or per muscle group, weekly volume with its trend, each exercise with its PRs, and bodyweight with a 7-day average. Tap a week to see your main lifts of that week: best set and change against the week before. Tap a day of one exercise to see its sets.
-10. **Goals.** Set a target est. 1RM for a lift, or a target bodyweight. Each goal shows how far you are from start to target, roughly when you get there at your current pace, and opens its chart.
-11. **Notifications (optional).** In the morning, at your own time, HIT tells you which workout is ready, never on a rest day. After a workout it tells you your PRs and targets, within a few minutes of saving it in Hevy. On iPhone this needs HIT on your Home Screen (iOS 16.4 or later).
+10. **Muscles.** A body, front and back, shows which muscles are fresh, almost ready or not ready, from your work sets of the last 7 days. Tap a muscle for when it is fresh again and which exercises worked it.
+11. **Goals.** Set a target est. 1RM for a lift, or a target bodyweight. Each goal shows how far you are from start to target, roughly when you get there at your current pace, and opens its chart.
+12. **Notifications (optional).** In the morning, at your own time, HIT tells you which workout is ready, never on a rest day. After a workout it tells you your PRs and targets, within a few minutes of saving it in Hevy. On iPhone this needs HIT on your Home Screen (iOS 16.4 or later).
 
 HIT never writes to Hevy, moves or skips anything on its own.
 
@@ -59,7 +60,9 @@ No AI and no paid APIs: the same history always gives the same target.
 
 - **Goal pace:** a straight line through your last 12 weeks, without the running week. Too little data, or a line that moves away from the goal, means no estimate.
 
-All rules are pure functions in `lib/progression.ts`, `lib/recovery.ts`, `lib/rotation.ts` and `lib/stats.ts`, covered by unit tests.
+- **Muscles:** a work set is 1 point for its main muscle and 0.5 for each assisting muscle. Points halve every 16 hours. Over 1 is not ready, 0.5 to 1 is almost, less is fresh. The half-life and limits are our own estimate, not a research result or medical advice.
+
+All rules are pure functions in `lib/progression.ts`, `lib/recovery.ts`, `lib/freshness.ts`, `lib/rotation.ts` and `lib/stats.ts`, covered by unit tests.
 
 ## Privacy and security
 

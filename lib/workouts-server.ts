@@ -3,12 +3,14 @@ import { localDateString } from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { hevyFetch } from "@/lib/hevy/client";
 import { HevyApiError } from "@/lib/hevy/errors";
-import type { ExerciseInfos, LoggedExercise, LoggedWorkout, Weighing } from "@/lib/stats";
+import type { TimedWorkout } from "@/lib/freshness";
+import type { ExerciseInfos, LoggedExercise, Weighing } from "@/lib/stats";
 import { loadTimezone, readClock } from "@/lib/targets-server";
 import type { WeightUnit } from "@/lib/units";
 import { compactExercises, foldEvents, type HevyWorkout, type HevyWorkoutEvent } from "@/lib/workout-data";
 
 const PAGE_SIZE = 10;
+const TEMPLATES_PER_PAGE = 100;
 /** Pages of the first import per request, so each request stays short and the screen can show progress. */
 const PAGES_PER_STEP = 8;
 const CONCURRENCY = 4;
@@ -44,7 +46,13 @@ async function inParallel<T, R>(items: readonly T[], run: (item: T) => Promise<R
   const worker = async () => {
     while (next < items.length) {
       const i = next++;
-      results[i] = await run(items[i] as T);
+      try {
+        results[i] = await run(items[i] as T);
+      } catch (e) {
+        // One failure ends the work: after a 429 the others must not go on asking.
+        next = items.length;
+        throw e;
+      }
     }
   };
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, items.length) }, worker));
@@ -70,12 +78,12 @@ async function saveWorkouts(userId: string, workouts: readonly HevyWorkout[]): P
   if (error) throw new Error("Could not store workouts");
 }
 
-type Template = { id: string; type: string; primary_muscle_group: string };
+type Template = { id: string; type: string; primary_muscle_group: string; secondary_muscle_groups?: string[] };
 
 const saveExerciseInfo = (userId: string, workouts: readonly HevyWorkout[]) =>
   saveInfoOf(userId, workouts.flatMap((workout) => (workout.exercises ?? []).map((e) => e.exercise_template_id)));
 
-/** Looks up type and muscle group of exercises that were not seen before. */
+/** Looks up type and muscle groups of exercises that were not seen before. */
 export async function saveInfoOf(userId: string, templateIds: readonly string[]): Promise<void> {
   const used = new Set(templateIds);
   if (used.size === 0) return;
@@ -85,25 +93,69 @@ export async function saveInfoOf(userId: string, templateIds: readonly string[])
   for (const row of data ?? []) used.delete(String(row.template_id));
   if (used.size === 0) return;
 
-  const found = await inParallel([...used], async (id): Promise<Template> => {
-    try {
-      return await hevyFetch<Template>(userId, `/v1/exercise_templates/${encodeURIComponent(id)}`);
-    } catch (e) {
-      // A custom exercise the user deleted later: its sets still count.
-      if (e instanceof HevyApiError && e.status === 404) return { id, type: "weight_reps", primary_muscle_group: "other" };
-      throw e;
-    }
-  });
+  const found = await inParallel([...used], (id) => fetchTemplate(userId, id));
   const { error: saveError } = await db.from("exercise_info").upsert(
     found.map((template, i) => ({
       user_id: userId,
       template_id: [...used][i],
       type: template.type ?? "weight_reps",
       muscle: template.primary_muscle_group ?? "other",
+      secondary_muscles: template.secondary_muscle_groups ?? [],
     })),
     { onConflict: "user_id,template_id" },
   );
   if (saveError) throw new Error("Could not store exercises");
+}
+
+async function fetchTemplate(userId: string, id: string): Promise<Template> {
+  try {
+    return await hevyFetch<Template>(userId, `/v1/exercise_templates/${encodeURIComponent(id)}`);
+  } catch (e) {
+    // A custom exercise the user deleted later: its sets still count.
+    if (e instanceof HevyApiError && e.status === 404) return { id, type: "weight_reps", primary_muscle_group: "other" };
+    throw e;
+  }
+}
+
+/**
+ * Exercises from before Muscles existed have no assisting muscles yet. Reads them from Hevy's list of exercises, 100
+ * at a time: a handful of requests, once. Returns whether anything was filled in.
+ */
+async function fillSecondaryMuscles(userId: string): Promise<boolean> {
+  const db = getDb();
+  const { data, error } = await db
+    .from("exercise_info")
+    .select("template_id, type, muscle")
+    .eq("user_id", userId)
+    .is("secondary_muscles", null)
+    .limit(ROWS);
+  if (error) throw new Error("Could not load exercises");
+  const rows = (data ?? []) as { template_id: string; type: string; muscle: string }[];
+  if (rows.length === 0) return false;
+
+  type Page = { page_count: number; exercise_templates?: Template[] };
+  const load = (page: number) => hevyFetch<Page>(userId, `/v1/exercise_templates?page=${page}&pageSize=${TEMPLATES_PER_PAGE}`);
+  const first = await load(1);
+  const rest = await inParallel(Array.from({ length: Math.max(0, first.page_count - 1) }, (_, i) => i + 2), load);
+  const listed = new Map([first, ...rest].flatMap((page) => (page.exercise_templates ?? []).map((template) => [template.id, template] as const)));
+
+  // Only the new column changes: type and main muscle stay as Progress knows them.
+  const fill = (row: (typeof rows)[number], template: Template) => ({ user_id: userId, ...row, secondary_muscles: template.secondary_muscle_groups ?? [] });
+  const filled = rows.flatMap((row) => {
+    const template = listed.get(row.template_id);
+    return template ? [fill(row, template)] : [];
+  });
+  const missing = rows.filter((row) => !listed.has(row.template_id));
+  await inParallel(missing, async (row) => {
+    filled.push(fill(row, await fetchTemplate(userId, row.template_id)));
+  }).catch((e: unknown) => {
+    // What did come in is kept; the rest is asked again at the next check.
+    console.error("Could not read some exercises", e instanceof Error ? e.message : "");
+  });
+  if (filled.length === 0) return false;
+  const { error: saveError } = await db.from("exercise_info").upsert(filled, { onConflict: "user_id,template_id" });
+  if (saveError) throw new Error("Could not store exercises");
+  return true;
 }
 
 /**
@@ -153,7 +205,13 @@ export async function syncWorkouts(userId: string): Promise<SyncStep> {
       await release({});
       return { done: true, changed: false, pages: row.page_count ?? 0, pageCount: row.page_count };
     }
-    const changed = await applyEvents(userId, row.events_since);
+    const applied = await applyEvents(userId, row.events_since);
+    // Progress works without it, so a busy Hevy only means trying again at the next check.
+    const filled = await fillSecondaryMuscles(userId).catch((e: unknown) => {
+      console.error("Could not fill in assisting muscles", e instanceof Error ? e.message : "");
+      return false;
+    });
+    const changed = applied || filled;
     await release({ events_since: new Date(now.getTime() - OVERLAP_MS).toISOString(), checked_at: now.toISOString() });
     return { done: true, changed, pages: row.page_count ?? 0, pageCount: row.page_count };
   } catch (e) {
@@ -230,8 +288,11 @@ export type GoalRow = {
 
 export type ProgressData = {
   today: string;
+  /** The moment of this answer, and the user's time zone: for how fresh each muscle is. */
+  now: string;
+  timezone: string;
   unit: WeightUnit;
-  workouts: LoggedWorkout[];
+  workouts: TimedWorkout[];
   exercises: ExerciseInfos;
   bodyweight: Weighing[];
   goals: GoalRow[];
@@ -254,7 +315,7 @@ async function readAll<T>(
 export async function loadProgress(userId: string): Promise<ProgressData> {
   const db = getDb();
   const timezone = await loadTimezone(userId);
-  const { localDate: today } = await readClock(timezone);
+  const { localDate: today, now } = await readClock(timezone);
   const [workouts, infos, weighings, goals, settings] = await Promise.all([
     readAll<{ started_at: string; title: string; exercises: LoggedExercise[] }>((from, to) =>
       db
@@ -265,8 +326,8 @@ export async function loadProgress(userId: string): Promise<ProgressData> {
         .order("workout_id")
         .range(from, to),
     ),
-    readAll<{ template_id: string; type: string; muscle: string }>((from, to) =>
-      db.from("exercise_info").select("template_id, type, muscle").eq("user_id", userId).order("template_id").range(from, to),
+    readAll<{ template_id: string; type: string; muscle: string; secondary_muscles: string[] | null }>((from, to) =>
+      db.from("exercise_info").select("template_id, type, muscle, secondary_muscles").eq("user_id", userId).order("template_id").range(from, to),
     ),
     readAll<{ date: string; weight_kg: number | string }>((from, to) =>
       db.from("bodyweight").select("date, weight_kg").eq("user_id", userId).order("date").range(from, to),
@@ -289,17 +350,23 @@ export async function loadProgress(userId: string): Promise<ProgressData> {
   const titles = new Map(workouts.flatMap((workout) => workout.exercises.map((e) => [e.id, e.title] as const)));
   return {
     today,
+    now: now.toISOString(),
+    timezone,
     unit: settings.data?.unit === "lb" ? "lb" : "kg",
     // A workout can be logged with a date that is still to come. It counts from that day on.
     workouts: workouts
       .map((workout) => ({
         date: localDateString(new Date(workout.started_at), timezone),
+        startedAt: workout.started_at,
         title: workout.title,
         exercises: workout.exercises,
       }))
       .filter((workout) => workout.date <= today),
     exercises: Object.fromEntries(
-      infos.map((info) => [info.template_id, { title: titles.get(info.template_id) ?? "Exercise", type: info.type, muscle: info.muscle }]),
+      infos.map((info) => [
+        info.template_id,
+        { title: titles.get(info.template_id) ?? "Exercise", type: info.type, muscle: info.muscle, secondaryMuscles: info.secondary_muscles },
+      ]),
     ),
     bodyweight: weighings.map((row) => [row.date, Number(row.weight_kg)] as const),
     goals: goals.map((goal) => ({

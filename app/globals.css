@@ -39,6 +39,12 @@
   --m-legs: #2c7a33;
   --m-core: #8a6500;
   --m-other: #6b6b72;
+  /* The body on Muscles. Red also means "not ready" there, always with a pattern and a name. */
+  --body: #d3d8e0;
+  --body-line: rgba(255, 255, 255, 0.5);
+  --fresh: #2a9d4a;
+  --almost: #e07b00;
+  --not-ready: #d92d20;
 }
 
 :root[data-theme="dark"] {
@@ -71,6 +77,11 @@
   --m-legs: #6ddb74;
   --m-core: #ffd257;
   --m-other: #a3a8b4;
+  --body: #434b59;
+  --body-line: rgba(20, 22, 27, 0.42);
+  --fresh: #30d158;
+  --almost: #ff9f0a;
+  --not-ready: #ff453a;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -104,6 +115,11 @@
     --m-legs: #6ddb74;
     --m-core: #ffd257;
     --m-other: #a3a8b4;
+    --body: #434b59;
+    --body-line: rgba(20, 22, 27, 0.42);
+    --fresh: #30d158;
+    --almost: #ff9f0a;
+    --not-ready: #ff453a;
   }
 }
 
@@ -406,4 +422,14 @@ body {
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* The browser draws an outline as a box around all parts of a muscle. This follows its shape. */
+.muscle {
+  outline: none;
+}
+
+.muscle:focus-visible path {
+  stroke: var(--label);
+  stroke-width: 2.5;
 }

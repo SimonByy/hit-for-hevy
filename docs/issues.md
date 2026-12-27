@@ -28,3 +28,4 @@
 - **I14. Statusbalk op iPhone (D33).** Opgelost op basis van bronnen en metingen in Chromium, nog te bevestigen op een echt toestel. Na het wisselen van stijl of thema kan iOS de oude kleur houden tot de app opnieuw opent.
 - **I15. Android: terugknop, badge en tekst (D35).** Opgelost en getest in Chromium met een nagebootste Pixel 7. Nog te bevestigen op een echt toestel: de terugknop en veeg terug in de geïnstalleerde app, en hoe de badge in de statusbalk staat.
 - **I16. Terugknop: kleine grenzen.** Browsers zonder Navigation API houden het oude gedrag. Na herladen met een sheet open kost teruggaan één extra stap.
+- **I17. Classic donker: vlakken in een sheet vallen weg.** `.sheet-surface` zet `--color-group`, maar door `@theme inline` gebruikt `bg-group` rechtstreeks `--group`. Bestond al voor Muscles, geldt voor elke sheet.

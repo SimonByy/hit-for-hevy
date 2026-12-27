@@ -307,3 +307,18 @@ Drie wensen van Simon, gekozen uit een lijst met ideeën.
 - **Een extra stap in de geschiedenis zolang een sheet open is**, alleen op Android (`lib/sheet-back.ts`). Op iPhone verandert niets.
 - **De router merkt de stap niet**: de stap van de pagina zelf is intussen leeg, en die slaat Next.js over. Wat de router intussen schrijft, wacht tot de extra stap weg is. Bij een update van Next.js: `tests/e2e/sheet.spec.ts` draaien.
 - **Testpagina alleen in `next dev`**: `app/dev-sheet/page.dev.tsx`. De extensie `.dev.tsx` telt niet mee in een build.
+
+## D36. Tab Muscles: hoe fris is elke spier (2026-12-27)
+
+Opdracht van Simon. Alles staat in `lib/freshness.ts`, met de 16 uur en de grenzen als constanten bovenaan.
+
+- **Punten**: werkset = 1 voor de hoofdspier, 0,5 voor elke helpende spier, warm-up 0. Gewicht telt niet. Elke training halveert per 16 uur, over de laatste 7 dagen. Rood boven 1, oranje van 0,5 tot en met 1, groen eronder. Gerekend vanaf het begin van de training.
+- **De 16 uur en de kleuren zijn een eigen schatting**, geen onderzoek. Dat staat ook in de app. Keuze van Simon: 16 uur houden en uitleggen dat 6 sets pas na ongeveer 57 uur groen zijn, terwijl Refalo et al. herstel binnen 48 uur waarschijnlijk vonden.
+- **Bronnen gecontroleerd.** Pelland et al. (doi 10.1007/s40279-025-02344-w): halve sets pasten het best, maar dat gaat over volume voor groei en kracht, niet over herstel. Refalo et al. (doi 10.1186/s40798-023-00554-y): 24 mensen, 6 sets bench press aan 75%, gemeten met de snelheid van de stang; spierpijn was er na 48 uur nog wel.
+- **Neck en full body** staan niet op het lichaam. Keuze van Simon: hun helpende spieren tellen wel voor 0,5. Is er geen enkele spier op het lichaam, dan staat de oefening bij "Not counted", net als "other". Cardio telt niet en staat nergens.
+- **Rood** is in de app verder alleen voor verwijderen. Hier vroeg Simon het voor "not ready". Kleur is nooit het enige signaal: oranje heeft strepen, rood ruitjes, en de lijst "All muscles" toont het in woorden.
+- **De lijst "All muscles"** is er extra bij: kleine spieren zijn op 320 px smaller dan een vinger. Op het lichaam is het tikvlak wel breder dan de spier zelf.
+- **"Fresh from" is naar boven afgerond op een uur**: het is een schatting en belooft zo nooit te vroeg.
+- **Eigen tekening** in `lib/body-map.ts`: punten voor een helft, de andere helft is het spiegelbeeld.
+- **Helpende spieren** staan in `exercise_info.secondary_muscles` (migratie `0013`). `null` = nog niet opgehaald. De eerstvolgende synchronisatie vult dat in een keer aan uit Hevy's lijst met 100 oefeningen per aanvraag, en haalt alleen op wat daar niet in staat. Is Hevy bezet, dan werkt de rest gewoon en probeert de app het bij de volgende controle opnieuw.
+- `muscleOf()` en de zes groepen van Progress zijn niet gewijzigd.

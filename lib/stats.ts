@@ -6,7 +6,13 @@ import { addDays, isoWeekdayOf } from "@/lib/schedule";
 export type LoggedSet = readonly ["w" | "n" | "f" | "d", number | null, number | null];
 export type LoggedExercise = { id: string; title: string; sets: LoggedSet[] };
 export type LoggedWorkout = { date: string; title: string; exercises: LoggedExercise[] };
-export type ExerciseInfo = { title: string; type: string; muscle: string };
+export type ExerciseInfo = {
+  title: string;
+  type: string;
+  muscle: string;
+  /** Hevy's assisting muscles. Null or absent = not read from Hevy yet. */
+  secondaryMuscles?: readonly string[] | null;
+};
 export type ExerciseInfos = Record<string, ExerciseInfo>;
 
 export const MUSCLES = ["Chest", "Back", "Shoulders", "Arms", "Legs", "Core", "Other"] as const;

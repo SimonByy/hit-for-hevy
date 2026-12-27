@@ -12,7 +12,7 @@ export function rememberTab(href: string): void {
 export function lastTab(): string {
   try {
     const href = window.sessionStorage.getItem(KEY);
-    return href !== null && /^\/(today|plan|progress|goals)$/.test(href) ? href : "/today";
+    return href !== null && /^\/(today|plan|progress|muscles|goals)$/.test(href) ? href : "/today";
   } catch {
     return "/today";
   }

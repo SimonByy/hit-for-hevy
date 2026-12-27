@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect } from "react";
-import { CalendarDays, ChartLine, Dumbbell, Target, type LucideIcon } from "lucide-react";
+import { BicepsFlexed, CalendarDays, ChartLine, Dumbbell, Target, type LucideIcon } from "lucide-react";
 import { rememberTab } from "@/lib/last-tab";
 
 const TABS: readonly { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/today", label: "Today", icon: Dumbbell },
   { href: "/plan", label: "Plan", icon: CalendarDays },
   { href: "/progress", label: "Progress", icon: ChartLine },
+  { href: "/muscles", label: "Muscles", icon: BicepsFlexed },
   { href: "/goals", label: "Goals", icon: Target },
 ];
 

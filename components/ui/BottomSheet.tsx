@@ -26,7 +26,9 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
     if (!open) {
       return;
     }
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const active = document.activeElement;
+    // The muscles on the body are SVG elements.
+    const previous = active instanceof HTMLElement || active instanceof SVGElement ? active : null;
     const panel = panelRef.current;
     const focusables = () => (panel ? Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)) : []);
     const first = focusables()[0];

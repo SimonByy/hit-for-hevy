@@ -6,15 +6,17 @@ import { changeFilters, DEFAULT_FILTERS, parseFilters, type FilterChange, type F
 import { muscleOf } from "@/lib/stats";
 import type { ProgressData, SyncStep } from "@/lib/workouts-server";
 
-/** Shared by Progress and Goals: the data is loaded once, and both tabs see a change at the same time. */
+/** Shared by Progress, Muscles and Goals: the data is loaded once, and all tabs see a change at the same time. */
 export type ProgressState = {
   data: ProgressData | null;
+  /** Milliseconds the clock of the server is ahead of the one of this device. */
+  clockOffset: number;
   /** Share of the first import that is in, 0 to 1. Null once everything is loaded. */
   importing: number | null;
   error: { code: string; message: string } | null;
 };
 
-const EMPTY: ProgressState = { data: null, importing: null, error: null };
+const EMPTY: ProgressState = { data: null, clockOffset: 0, importing: null, error: null };
 const CHECK_EVERY_MS = 60_000;
 const BUSY_WAIT_MS = 2000;
 
@@ -36,7 +38,7 @@ function subscribe(listener: () => void): () => void {
 /** Reads the stored data again, for example after saving a goal. Returns false when that failed. */
 export async function reloadProgress(): Promise<boolean> {
   const result = await apiRequest<ProgressData>("/api/progress");
-  if (result.ok) set({ data: result.data });
+  if (result.ok) set({ data: result.data, clockOffset: Date.parse(result.data.now) - Date.now() });
   else set({ error: { code: result.code, message: result.message } });
   return result.ok;
 }

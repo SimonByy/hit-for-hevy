@@ -242,7 +242,7 @@ CHECK:
 
 - Nieuwe tab tussen Progress en Goals: lichaam met 16 spieren, legenda, sheet per spier, uitleg met bronnen, "Not counted". Migratie `0013` staat op de database.
 - Vooraf gecontroleerd: opgeslagen sets tonen wat een warm-up is.
-- CHECK: Vitest 466/466, Playwright 122 geslaagd en 25 bewust overgeslagen, typecheck, lint en build groen. Nagebouwde Hevy 40/40 (320 en 390 breed, licht en donker, Classic en Soft glass, met open sheet) en weekoverzicht 31/31.
+- CHECK: Vitest 467/467, Playwright 122 geslaagd en 25 bewust overgeslagen, typecheck, lint en build groen. Nagebouwde Hevy 40/40 (320 en 390 breed, licht en donker, Classic en Soft glass, met open sheet) en weekoverzicht 31/31.
 - Aanvullen van bestaande oefeningen getest: 4 aanvragen voor een account met 238 oefeningen, daarna geen meer. Bij een bezette Hevy blijft het scherm werken en volgt er geen directe herhaling.
 - Gevonden en opgelost: na sluiten met het toetsenbord ging de focus niet terug naar de spier, en met een schermlezer was de sheet niet te sluiten. Aparte review: bij het aanvullen hield een mislukte oefening alle andere tegen, en na een 429 liepen andere aanvragen nog door.
-- Gezien, niet gewijzigd: in Classic donker hebben de vlakken in elke sheet dezelfde kleur als de sheet zelf (I17).
+- Ook opgelost: in Classic donker hadden de vlakken in elke sheet dezelfde kleur als de sheet zelf (I17), en "Fresh from" was geen heel uur in tijdzones met een half uur verschil.

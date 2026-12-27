@@ -93,7 +93,7 @@ export function MusclesView({ data, now }: { data: Pick<ProgressData, "workouts"
         <HowItWorks />
       </div>
       {notCounted.length > 0 ? (
-        <InsetGroup header="Not counted" footer="Hevy gives no muscle on this body for these exercises.">
+        <InsetGroup header="Not counted" footer="No muscle on this body is known for these exercises.">
           {notCounted.map((line) => (
             <ExerciseRow key={`${line.id} ${line.startedAt}`} title={line.title} detail={`${dayLabel(today, line.date)} · ${workSets(line.sets)}`} />
           ))}

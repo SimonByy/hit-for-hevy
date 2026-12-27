@@ -408,7 +408,12 @@ body {
 /* Bottom sheets: iOS grouped sheet, so groups inside stand out from the sheet. */
 .sheet-surface {
   background: var(--sheet);
-  --color-group: var(--group-on-sheet);
+  --group: var(--group-on-sheet);
+}
+
+/* Dots in a chart on such a group. Soft glass has its own solid color for them. */
+:root:not([data-look="glass"]) .sheet-surface {
+  --dot: var(--group-on-sheet);
 }
 
 /* The page already has a side margin, so groups directly on it use the full width, like on every tab. */

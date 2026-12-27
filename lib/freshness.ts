@@ -71,7 +71,10 @@ export const hoursUntilFresh = (points: number) => (points <= FRESH_BELOW ? 0 : 
 /** "Fresh from tomorrow 08:00". Rounded up to a whole hour: it is an estimate, and never promises too early. */
 export function freshFrom(hours: number, now: number, timeZone: string): string {
   if (hours <= 0) return "Fresh now";
-  const at = new Date(Math.ceil((now + hours * HOUR_MS) / HOUR_MS) * HOUR_MS);
+  const exact = now + hours * HOUR_MS;
+  // Some time zones are half an hour or 45 minutes off: the hour is the one on the user's clock.
+  const shift = Number(new Intl.DateTimeFormat("en-GB", { timeZone, minute: "numeric" }).format(new Date(Math.floor(exact / HOUR_MS) * HOUR_MS))) * 60_000;
+  const at = new Date(Math.ceil((exact + shift) / HOUR_MS) * HOUR_MS - shift);
   const day = dayLabel(localDateString(new Date(now), timeZone), localDateString(at, timeZone));
   const time = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit" }).format(at);
   return `Fresh from ${day === "Today" || day === "Tomorrow" ? day.toLowerCase() : day} ${time}`;

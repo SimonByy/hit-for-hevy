@@ -47,6 +47,12 @@ describe("freshFrom", () => {
     expect(from(57.4)).toBe("Fresh from Tue 29 Dec 23:00");
     expect(from(11)).toBe("Fresh from tomorrow 00:00");
   });
+  it("is a whole hour on the clock in half-hour time zones too", () => {
+    // 12:00 UTC is 17:30 in India and 17:45 in Nepal.
+    expect(from(0.4, NOW, "Asia/Kolkata")).toBe("Fresh from today 18:00");
+    expect(from(0.6, NOW, "Asia/Kolkata")).toBe("Fresh from today 19:00");
+    expect(from(0.2, NOW, "Asia/Kathmandu")).toBe("Fresh from today 18:00");
+  });
   it("rounds up to the hour, also when summer time starts", () => {
     expect(from(0.01)).toBe("Fresh from today 14:00");
     expect(from(16, Date.parse("2027-03-27T16:00:00Z"))).toBe("Fresh from tomorrow 10:00");

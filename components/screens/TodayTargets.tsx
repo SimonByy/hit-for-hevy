@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Info } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { InsetGroup } from "@/components/ui/InsetGroup";
 import { RepRangeGroup, useRepRanges } from "@/components/screens/RepRange";
@@ -15,6 +15,7 @@ import { Row } from "@/components/ui/Row";
 import { Stepper } from "@/components/ui/Stepper";
 import { apiRequest } from "@/lib/client-api";
 import { EDIT_LIMITS } from "@/lib/edits";
+import { HEVY_WAIT_MS, hevyWaitStep, waitClock } from "@/lib/hevy-wait";
 import { formatWeight } from "@/lib/notes";
 import type { SetTarget } from "@/lib/progression";
 import type { ExerciseTargets } from "@/lib/targets-server";
@@ -24,7 +25,7 @@ const DEBOUNCE_MS = 400;
 /** Height of the action bar before it has been measured. */
 const BAR_FALLBACK_PX = 74;
 
-type Phase = "idle" | "saving" | "added" | "undoing" | "unchanged" | "restored";
+type Phase = "idle" | "saving" | "waiting" | "added" | "undoing" | "unchanged" | "restored";
 type ErrorState = { code: string; message: string };
 type ApplyResponse = { status: "unchanged"; backupId: string | null } | { status: "written"; backupId: string };
 
@@ -114,6 +115,9 @@ export function TodayTargets({
   const [phase, setPhase] = useState<Phase>(initialBackupId === null ? "idle" : "added");
   const [backupId, setBackupId] = useState<string | null>(initialBackupId);
   const [error, setError] = useState<ErrorState | null>(null);
+  // Hevy's limit was reached: when to try again, and how long that still takes.
+  const [retryAt, setRetryAt] = useState(0);
+  const [leftMs, setLeftMs] = useState(0);
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   // The user's own numbers per set ("exercise:set"), used instead of the computed targets on Add to Hevy.
   const [own, setOwn] = useState<Record<string, SetValue>>({});
@@ -231,7 +235,8 @@ export function TodayTargets({
     }
   }
 
-  async function addToHevy() {
+  /** `again` is the one automatic try after Hevy's limit. */
+  async function addToHevy(again = false) {
     setPhase("saving");
     setError(null);
     const result = await apiRequest<ApplyResponse>("/api/targets/apply", {
@@ -244,6 +249,12 @@ export function TodayTargets({
         }),
       },
     });
+    if (!result.ok && result.code === "rate_limited" && !again) {
+      setRetryAt(Date.now() + HEVY_WAIT_MS);
+      setLeftMs(HEVY_WAIT_MS);
+      setPhase("waiting");
+      return;
+    }
     if (!result.ok) {
       setError({ code: result.code, message: result.message });
       setPhase("idle");
@@ -261,6 +272,21 @@ export function TodayTargets({
     setBackupId(result.data.backupId);
     setPhase("added");
   }
+
+  const checkWait = useEffectEvent(() => {
+    const now = Date.now();
+    const step = hevyWaitStep(retryAt, now);
+    if (step === "wait") setLeftMs(retryAt - now);
+    else if (step === "retry") void addToHevy(true);
+    else setPhase("idle");
+  });
+
+  // The clock decides, not the number of ticks: a locked phone stops the timer.
+  useEffect(() => {
+    if (phase !== "waiting") return;
+    const tick = setInterval(() => checkWait(), 1000);
+    return () => clearInterval(tick);
+  }, [phase]);
 
   async function undo() {
     if (backupId === null) {
@@ -301,6 +327,19 @@ export function TodayTargets({
         </button>
       </div>
     );
+  } else if (phase === "waiting") {
+    bar = (
+      <div className="glassy flex h-[50px] items-center justify-between gap-3 glass:rounded-full glass:px-4">
+        <span className="tnum text-[17px] text-label">Trying again in {waitClock(leftMs)}</span>
+        <button
+          type="button"
+          onClick={() => setPhase("idle")}
+          className="flex min-h-[44px] items-center px-2 text-[17px] font-semibold text-accent"
+        >
+          Cancel
+        </button>
+      </div>
+    );
   } else if (phase === "unchanged") {
     bar = (
       <div className="glassy flex h-[50px] items-center glass:rounded-full glass:px-5">
@@ -312,7 +351,7 @@ export function TodayTargets({
       <div className="glassy flex items-center gap-3 glass:rounded-full glass:pl-5">
         <span role="status" className="shrink-0 text-[15px] text-secondary">Notes restored</span>
         <div className="min-w-0 flex-1">
-          <PrimaryButton onClick={addToHevy} disabled={!hasTargets}>
+          <PrimaryButton onClick={() => void addToHevy()} disabled={!hasTargets}>
             Add to Hevy
           </PrimaryButton>
         </div>
@@ -320,7 +359,7 @@ export function TodayTargets({
     );
   } else {
     bar = (
-      <PrimaryButton onClick={addToHevy} disabled={!hasTargets || phase === "saving"}>
+      <PrimaryButton onClick={() => void addToHevy()} disabled={!hasTargets || phase === "saving"}>
         {phase === "saving" ? "Adding…" : "Add to Hevy"}
       </PrimaryButton>
     );
@@ -382,6 +421,11 @@ export function TodayTargets({
                 </Link>
               </>
             ) : null}
+          </p>
+        ) : null}
+        {phase === "waiting" ? (
+          <p role="status" className="glassy pb-2 text-[15px] leading-[20px] text-label glass:mb-2 glass:rounded-[22px] glass:px-4 glass:pt-2">
+            Hevy takes no more changes right now. Keep this screen open and we add your targets in a few minutes.
           </p>
         ) : null}
         {bar}

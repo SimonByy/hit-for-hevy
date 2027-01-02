@@ -46,7 +46,8 @@ Geen `read-profile`: `username` komt al mee bij de token-uitwisseling. kg/lb kie
 - Alle requests: 1.000 per 5 min **per IP** (Vercel-server deelt dit over alle gebruikers).
 - `PUT /v1/routines/{id}`: **20 per 5 min per account** (gedeeld met andere apps van die gebruiker).
 - Vast venster vanaf eerste request. Overschrijding: HTTP 429, lege body, **geen Retry-After**.
-- Gevolg: één "Add to Hevy" = 1 PUT (+ GET's). Undo = 1 PUT. Bij 429: niet automatisch herhalen, nette fout tonen ("Hevy is busy, try again in a few minutes").
+- Gevolg: één "Add to Hevy" = 1 PUT (+ GET's). Undo = 1 PUT. Bij 429 op de server: niet herhalen.
+- Aangepast op 2027-01-02, in opdracht van Simon: bij 429 op "Add to Hevy" wacht Today zelf 5 minuten (het hele venster), met aftellen en **Cancel**, en probeert het dan één keer opnieuw. Faalt dat ook, dan staat er "Hevy is busy. Try again in a few minutes." Alleen zolang Today open is. Wie tijdens het wachten een target wijzigt, tikt zelf opnieuw. Was de telefoon langer dan een uur na het wachten vergrendeld, dan schrijft HIT niets meer vanzelf. Undo toont alleen de melding. Code: `lib/hevy-wait.ts`.
 - Paginatie: `pageSize` max **10** voor workouts, routines, folders, events.
 
 ## D6. Settypes
